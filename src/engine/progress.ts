@@ -1,7 +1,8 @@
 import type { ContentIndex } from '../content/index.ts';
 import type { WrittenModule } from '../content/schema.ts';
 import { FORMAT_DEFS } from '../formats/defs.ts';
-import { aplicarConquistas } from './achievements.ts';
+import { CONQUISTAS } from './achievements.ts';
+import { aplicarConquistas as aplicar } from './internal/conquistas.ts';
 import { levelInfo } from './levels.ts';
 import { defaultState } from './state.ts';
 import type { PlaygroundDraft, Progress, ProjectState, ReviewFeedback } from './state.ts';
@@ -73,7 +74,7 @@ export function solve(s0: Progress, idx: ContentIndex, id: string, mode: Mode, o
   if (mode === 'review') {
     s.review = s.review.filter((x) => x !== id);
     if (!o.revealed) { s.reviewCleared++; award(s, now, events, XP.review, 'revisão'); }
-    aplicarConquistas(s, idx, now, events);
+    aplicar(CONQUISTAS, s, idx, now, events);
     return { state: s, events };
   }
   if (mode === 'practice' || s.done[id]) {
@@ -81,7 +82,7 @@ export function solve(s0: Progress, idx: ContentIndex, id: string, mode: Mode, o
     return { state: s, events };
   }
   completeExercise(s, idx, now, events, id, o);
-  aplicarConquistas(s, idx, now, events);
+  aplicar(CONQUISTAS, s, idx, now, events);
   return { state: s, events };
 }
 
@@ -133,7 +134,7 @@ export function registerProjectReview(s0: Progress, idx: ContentIndex, moduleId:
     ps.done = true; ps.by = 'claude'; ps.at = now.getTime();
     award(s, now, events, XP.projectClaude, 'projeto aprovado');
     checkModule(s, idx, now, events, m);
-    aplicarConquistas(s, idx, now, events);
+    aplicar(CONQUISTAS, s, idx, now, events);
   }
   return { state: s, events };
 }
@@ -149,7 +150,7 @@ export function selfCompleteProject(s0: Progress, idx: ContentIndex, moduleId: s
   ps.code = code;
   award(s, now, events, XP.projectSelf, 'projeto entregue');
   checkModule(s, idx, now, events, m);
-  aplicarConquistas(s, idx, now, events);
+  aplicar(CONQUISTAS, s, idx, now, events);
   return { state: s, events };
 }
 

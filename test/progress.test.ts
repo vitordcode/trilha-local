@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import { deepStrictEqual as eq, ok } from 'node:assert/strict';
 import { defaultState } from '../src/engine/state.ts';
 import type { Progress } from '../src/engine/state.ts';
+import { checkAchievements } from '../src/engine/achievements.ts';
 import { registerProjectReview, resetProgress, selfCompleteProject, setProjectCheck, solve } from '../src/engine/progress.ts';
 import { IDX_MINI as idx } from './fixtures/conteudo-mini.ts';
 
@@ -83,4 +84,9 @@ test('solve não muta o estado de entrada', () => {
 test('setProjectCheck não muta a entrada', () => {
   const s = vazio(); const r = setProjectCheck(s, 'a-p', 1, true);
   eq(r.projects['a-p'].checks, { 1: true }); eq(s.projects, {});
+});
+test('checkAchievements não muta a entrada', () => {
+  const s = feito(['a-l1-e1']); const antes = structuredClone(s);
+  const r = checkAchievements(s, idx, now);
+  eq(s, antes); ok(r.state.achievements.primeiro);
 });

@@ -3,6 +3,7 @@ import { JORNADA } from '../content/jornada.ts';
 import type { Progress } from './state.ts';
 import { bestStreak } from './streak.ts';
 import { doneCount, etapaStats } from './stats.ts';
+import { aplicarConquistas } from './internal/conquistas.ts';
 import type { EngineEvent, Result } from './progress.ts';
 
 export interface Conquista {
@@ -49,19 +50,9 @@ export const CONQUISTAS: Conquista[] = [
   })),
 ];
 
-// Versão que muta `s` (usada dentro das funções que já trabalham numa cópia).
-export function aplicarConquistas(s: Progress, idx: ContentIndex, now: Date, events: EngineEvent[]): void {
-  for (const a of CONQUISTAS) {
-    if (!s.achievements[a.id] && a.test(s, idx)) {
-      s.achievements[a.id] = now.getTime();
-      events.push({ kind: 'conquista', name: a.name.replace(/`/g, '') });
-    }
-  }
-}
-
 export function checkAchievements(s: Progress, idx: ContentIndex, now: Date): Result {
   const state = structuredClone(s);
   const events: EngineEvent[] = [];
-  aplicarConquistas(state, idx, now, events);
+  aplicarConquistas(CONQUISTAS, state, idx, now, events);
   return { state, events };
 }
