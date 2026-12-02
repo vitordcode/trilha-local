@@ -1,9 +1,10 @@
 // Cliente do servidor local. Quando a resposta não é ok, lança Error com o `erro` que o servidor mandou.
 import type { ChallengeResult, ScriptResult } from '../../lib/runner.js';
+import type { Capability } from '../formats/types.ts';
 import type { Progress } from '../engine/index.ts';
 
 export type { ChallengeResult, ScriptResult };
-export interface Health { ok: boolean; node: string; platform: string; dataFile: string }
+export interface Health { ok: boolean; node: string; platform: string; dataFile: string; capacidades: Capability[] }
 
 // O navegador recusa `keepalive` com corpo acima de 64 KiB; aí o PUT sai sem ele
 // (a cópia do localStorage cobre esse caso na próxima abertura).
@@ -16,7 +17,7 @@ const LIMITE_MS = 10_000;
 
 async function api<T>(path: string, init: RequestInit = {}, limiteMs?: number): Promise<T> {
   const signal = limiteMs ? AbortSignal.timeout(limiteMs) : undefined;
-  const res = await fetch(path, { ...init, signal, headers: { 'content-type': 'application/json' } });
+  const res = await fetch(path, { ...init, signal, headers: { 'content-type': 'application/json', 'x-trilha': '1' } });
   // Resposta ok com corpo que não chegou inteiro (o tempo acabou no meio dele) é falha: um `{}` aqui viraria
   // "sem progresso no disco" na abertura. Num erro HTTP, o corpo só serve para a mensagem.
   const data = await res.json().catch((err: unknown) => {

@@ -1,5 +1,6 @@
 // Persistência do progresso: a abertura (disco × cópias do navegador), as alterações e a gravação no disco.
 // Não conhece React nem o DOM: servidor, localStorage, relógio e timers entram por `deps` (testável no Node).
+import type { Capability } from '../formats/types.ts';
 import { escolherEstadoInicial, migrate } from '../engine/index.ts';
 import type { EngineEvent, Progress, Result } from '../engine/index.ts';
 
@@ -11,7 +12,7 @@ export const LS_V1 = 'trilha-node:v1';
 export const DEBOUNCE_MS = 1200;
 
 export interface PersistenciaDeps {
-  health(): Promise<{ node: string; dataFile: string }>;
+  health(): Promise<{ node: string; dataFile: string; capacidades?: Capability[] }>;
   getProgress(): Promise<{ state: unknown }>;
   putProgress(s: Progress, opts?: { keepalive?: boolean }): Promise<unknown>;
   /** Valor já convertido de uma chave do localStorage; ausente ou JSON quebrado → null. */
@@ -27,7 +28,7 @@ export interface PersistenciaDeps {
 export interface Ouvintes {
   estado(s: Progress): void;
   sync(s: Sync): void;
-  servidor(h: { node: string; dataFile: string }): void;
+  servidor(h: { node: string; dataFile: string; capacidades?: Capability[] }): void;
   eventos(events: EngineEvent[], s: Progress): void;
 }
 

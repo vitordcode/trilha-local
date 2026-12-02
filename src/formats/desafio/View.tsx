@@ -6,7 +6,7 @@ import { IDX } from '../../content/index.ts';
 import type { Apoio } from '../../content/schema.ts';
 import { runTests } from '../../web/api.ts';
 import type { ChallengeResult } from '../../web/api.ts';
-import { Logs, Revelada } from '../../web/exercise/partes.tsx';
+import { Resultados, Revelada } from '../../web/exercise/partes.tsx';
 import type { FormatViewProps } from '../../web/exercise/types.ts';
 import { CodeBlock } from '../../web/ui/CodeBlock.tsx';
 import { EditorLazy } from '../../web/ui/EditorLazy.tsx';
@@ -95,9 +95,6 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
     onReveal();
   }
 
-  const resultados = res?.results ?? [];
-  const certos = resultados.filter((t) => t.pass).length;
-  const todos = certos > 0 && certos === resultados.length;
   return (
     <>
       <span className="label">Seu código</span>
@@ -114,23 +111,7 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
       </details>
       <div className="fb" aria-live="polite">
         {rodando && <p className="muted small">Rodando testes…</p>}
-        {res?.fatal && (
-          <>
-            <p className="status bad">Seu código não rodou: {res.fatal}</p>
-            {res.stderr && res.stderr !== res.fatal && <div><span className="label">stderr</span><div className="logs">{res.stderr.slice(0, 4000)}</div></div>}
-          </>
-        )}
-        {res && !res.fatal && (
-          <>
-            <p className={`status ${todos ? 'ok' : 'bad'}`}>{certos}/{resultados.length} testes passando.</p>
-            <div className="results">
-              {resultados.map((t, i) => (
-                <div key={i} className={t.pass ? 'pass' : 'fail'}>{t.pass ? '✓' : '✗'} {t.name}{t.pass ? '' : ` — ${t.error ?? ''}`}</div>
-              ))}
-            </div>
-          </>
-        )}
-        {res && <Logs logs={res.logs} />}
+        {res && <Resultados res={res} />}
         {revelado && <Revelada />}
         {!solved && missed >= 3 && ex.solution && <div className="row"><button className="btn ghost" onClick={revelar}>Ver resposta</button></div>}
       </div>

@@ -26,7 +26,7 @@ function portaLivre(): Promise<number> {
 }
 
 function put(state: object) {
-  return fetch(`${base}/api/progress`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ state }) });
+  return fetch(`${base}/api/progress`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-trilha': '1' }, body: JSON.stringify({ state }) });
 }
 
 before(async () => {
@@ -57,8 +57,23 @@ test('health responde', async () => {
   ok(((await r.json()) as { ok: boolean }).ok);
 });
 
+test('POST sem x-trilha é recusado', async () => {
+  const r = await fetch(`${base}/api/run`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: '', tests: '' }) });
+  eq(r.status, 403);
+});
+
+test('Origin null é recusado', async () => {
+  const r = await fetch(`${base}/api/run`, { method: 'POST', headers: { origin: 'null', 'x-trilha': '1', 'content-type': 'application/json' }, body: '{}' });
+  eq(r.status, 403);
+});
+
+test('health lista as capacidades', async () => {
+  const h = (await (await fetch(`${base}/api/health`)).json()) as { capacidades: string[] };
+  ok(h.capacidades.includes('node') && h.capacidades.includes('tela'));
+});
+
 test('origem estranha é recusada', async () => {
-  const r = await fetch(`${base}/api/run`, { method: 'POST', headers: { origin: 'http://exemplo.com', 'content-type': 'application/json' }, body: '{}' });
+  const r = await fetch(`${base}/api/run`, { method: 'POST', headers: { origin: 'http://exemplo.com', 'x-trilha': '1', 'content-type': 'application/json' }, body: '{}' });
   eq(r.status, 403);
 });
 

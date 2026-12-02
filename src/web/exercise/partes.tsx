@@ -6,7 +6,7 @@ import type { ExemploEx } from '../../formats/exemplo/schema.ts';
 import type { SaidaEx } from '../../formats/saida/schema.ts';
 import { execLang } from '../../formats/types.ts';
 import { exec } from '../api.ts';
-import type { ScriptResult } from '../api.ts';
+import type { ChallengeResult, ScriptResult } from '../api.ts';
 import { useTrilha } from '../store.tsx';
 
 /** Referências: título, link e, se houver, o termo para procurar com Ctrl+F na página. */
@@ -30,6 +30,30 @@ export function Refs({ refs, label = 'Onde consultar' }: { refs: Ref[] | undefin
 export function Logs({ logs }: { logs: string[] | undefined }) {
   if (!logs?.length) return null;
   return <div><span className="label">console.log</span><div className="logs">{logs.slice(0, 60).join('\n')}</div></div>;
+}
+
+/** Resultado de um executor de testes: falha fatal, erros, x/y testes passando, lista e console.log. */
+export function Resultados({ res }: { res: ChallengeResult }) {
+  const resultados = res.results ?? [];
+  const certos = resultados.filter((t) => t.pass).length;
+  const todos = certos > 0 && certos === resultados.length;
+  return (
+    <>
+      {res.fatal && <p className="status bad">Seu código não rodou: {res.fatal}</p>}
+      {res.stderr && res.stderr !== res.fatal && <div><span className="label">Erros</span><div className="logs">{res.stderr.slice(0, 4000)}</div></div>}
+      {!res.fatal && (
+        <>
+          <p className={`status ${todos ? 'ok' : 'bad'}`}>{certos}/{resultados.length} testes passando.</p>
+          <div className="results">
+            {resultados.map((t, i) => (
+              <div key={i} className={t.pass ? 'pass' : 'fail'}>{t.pass ? '✓' : '✗'} {t.name}{t.pass ? '' : ` — ${t.error ?? ''}`}</div>
+            ))}
+          </div>
+        </>
+      )}
+      <Logs logs={res.logs} />
+    </>
+  );
 }
 
 export const Revelada = () => <p className="status bad">Resposta revelada. Esse exercício vai para a Revisar.</p>;

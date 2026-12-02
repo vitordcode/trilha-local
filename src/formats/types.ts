@@ -1,6 +1,6 @@
 import type { ChallengeResult, ScriptResult } from '../../lib/runner.d.ts';
 
-export type Capability = 'node' | 'tela' | 'tsc' | 'oficina';
+export type Capability = 'node' | 'tsc' | 'tela' | 'vitest' | 'oficina';
 
 export interface ExBase {
   id: string;

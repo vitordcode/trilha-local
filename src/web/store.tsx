@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { IDX } from '../content/index.ts';
 import type { ContentIndex } from '../content/index.ts';
 import type { EngineEvent, Progress, Result } from '../engine/index.ts';
+import type { Capability } from '../formats/types.ts';
 import { getProgress, health, putProgress } from './api.ts';
 import { criarPersistencia, LS_V2 } from './persistencia.ts';
 import type { PersistenciaDeps, Sync } from './persistencia.ts';
@@ -18,6 +19,8 @@ export interface Trilha {
   state: Progress;
   idx: ContentIndex;
   node: string | null;
+  /** O que o servidor local sabe fazer; null enquanto o health não respondeu (não bloqueia nada). */
+  capacidades: Capability[] | null;
   dataFile: string | null;
   sync: Sync;
   /** `fn` deve ser pura: antes de a abertura terminar, ela roda de novo sobre o estado escolhido. */
@@ -64,6 +67,7 @@ export function TrilhaProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Progress>(() => p.estado);
   const [sync, setSync] = useState<Sync>('loading');
   const [node, setNode] = useState<string | null>(null);
+  const [capacidades, setCapacidades] = useState<Capability[] | null>(null);
   const [dataFile, setDataFile] = useState<string | null>(null);
   const [practice, setPracticeSet] = useState<Set<string>>(() => new Set());
   const [subida, setSubida] = useState<Subida | null>(null);
@@ -74,7 +78,7 @@ export function TrilhaProvider({ children }: { children: ReactNode }) {
     p.ouvir({
       estado: setState,
       sync: setSync,
-      servidor: (h) => { setNode(h.node); setDataFile(h.dataFile); },
+      servidor: (h) => { setNode(h.node); setCapacidades(h.capacidades ?? []); setDataFile(h.dataFile); },
       eventos: (events, s) => avisar(events, s.xp, setSubida),
     });
     void p.abrir(() => vivo);
@@ -106,8 +110,8 @@ export function TrilhaProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<Trilha>(
-    () => ({ state, idx: IDX, node, dataFile, sync, apply, practice, setPractice, antesDeSair }),
-    [state, node, dataFile, sync, apply, practice, setPractice, antesDeSair],
+    () => ({ state, idx: IDX, node, capacidades, dataFile, sync, apply, practice, setPractice, antesDeSair }),
+    [state, node, capacidades, dataFile, sync, apply, practice, setPractice, antesDeSair],
   );
 
   return (
