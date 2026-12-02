@@ -1,0 +1,16 @@
+import type { ExBase, FormatDef } from '../types.ts';
+
+export interface QuizEx extends ExBase {
+  type: 'quiz';
+  q: string;
+  options: string[];
+  answer: number;
+  code?: string;
+}
+
+export const def: FormatDef<'quiz'> = {
+  type: 'quiz',
+  label: 'Quiz',
+  plural: 'Quizzes',
+  xp: { base: 5, firstTry: 5 },
+};
