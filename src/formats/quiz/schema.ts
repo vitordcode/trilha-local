@@ -11,6 +11,6 @@ export interface QuizEx extends ExBase {
 export const def: FormatDef<'quiz'> = {
   type: 'quiz',
   label: 'quiz',
-  plural: 'quizzes',
+  plural: 'quiz',
   xp: { base: 5, firstTry: 5 },
 };

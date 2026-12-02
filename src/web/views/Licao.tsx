@@ -9,6 +9,7 @@ import { Refs } from '../exercise/partes.tsx';
 import { useTrilha } from '../store.tsx';
 import { Markdown } from '../ui/Markdown.tsx';
 import { TecTag } from '../ui/TecTag.tsx';
+import { MigalhasModulo, ModuloFechado } from './partes.tsx';
 
 const cls = (...c: (string | false | undefined)[]): string => c.filter(Boolean).join(' ');
 
@@ -21,41 +22,13 @@ function irPara(exId: string, focar = false): void {
   if (focar) card.querySelector<HTMLElement>('input:not(:disabled), textarea:not(:disabled), .cm-content, button:not(:disabled)')?.focus({ preventScroll: true });
 }
 
-function Migalhas({ module, lesson }: { module: WrittenModule; lesson?: Lesson }) {
-  const { idx } = useTrilha();
-  const etapa = idx.etapaOf.get(module.id);
-  const tec = idx.tec.get(module.tecnologia)?.nome ?? module.tecnologia;
-  return (
-    <div className="crumbs">
-      <a href="#painel">Painel</a><span>/</span>
-      {etapa && <><a href={`#etapa-${etapa.num}`}>Etapa {etapa.num}</a><span>/</span></>}
-      <a href={`#${module.id}`}>{tec} · Módulo {module.num}</a>
-      {lesson && <><span>/</span><span>Lição {module.lessons.indexOf(lesson) + 1}</span></>}
-    </div>
-  );
-}
-
 export function Licao({ id }: { id: string }) {
   const { state, idx } = useTrilha();
   const hit = idx.lessons.get(id);
   if (!hit) return null;
   const { lesson, module } = hit;
-  if (!isModuleOpen(state, idx, module.id)) {
-    const etapa = idx.etapaOf.get(module.id);
-    return (
-      <>
-        <Migalhas module={module} />
-        <div className="head"><h1>{lesson.title}</h1></div>
-        <div className="card">
-          <h3>Módulo bloqueado</h3>
-          <p className="muted">
-            Esta lição é do módulo {module.title}{etapa ? `, na Etapa ${etapa.num}, que ainda está fechada` : ''}. Avance na etapa anterior
-            para liberar ou, se preferir estudar fora de ordem, ative o modo livre em Ajustes.
-          </p>
-        </div>
-      </>
-    );
-  }
+  // como na v1 (public/app.js:660), lição de etapa fechada mostra a tela de módulo bloqueado
+  if (!isModuleOpen(state, idx, module.id)) return <ModuloFechado module={module} />;
   return <LicaoAberta lesson={lesson} module={module} />;
 }
 
@@ -73,7 +46,7 @@ function LicaoAberta({ lesson, module }: { lesson: Lesson; module: WrittenModule
 
   return (
     <>
-      <Migalhas module={module} lesson={lesson} />
+      <MigalhasModulo module={module} fim={`Lição ${i + 1}`} />
       <div className="head">
         <h1>{module.num}.{i + 1} {lesson.title}</h1>
         <div className="row">

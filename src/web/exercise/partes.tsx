@@ -1,5 +1,5 @@
-// Pedaços repetidos entre os formatos e a lição: "Onde consultar", "Executar no Node", console.log
-// e o aviso de resposta revelada (public/app.js:686-689, 858-861, 902-926).
+// Pedaços repetidos entre os formatos e a lição: "Onde consultar", "Executar no Node" (e a saída dele,
+// que o playground também usa), console.log e o aviso de resposta revelada (public/app.js:686-689, 858-861, 902-926).
 import { useState } from 'react';
 import type { Ref } from '../../content/schema.ts';
 import type { ExemploEx } from '../../formats/exemplo/schema.ts';
@@ -64,17 +64,22 @@ export function ExecBox({ ex, label, nota }: { ex: ExemploEx | SaidaEx; label: s
       <div className="exec-out" aria-live="polite">
         {rodando && <p className="muted small">Executando…</p>}
         {erro && <p className="status bad">Falhou: {erro}</p>}
-        {saida && (
-          <>
-            {saida.stdout && <><span className="label">stdout</span><div className="logs">{saida.stdout.slice(0, 8000)}</div></>}
-            {saida.stderr && <><span className="label">stderr</span><div className="logs err">{saida.stderr.slice(0, 8000)}</div></>}
-            {!saida.stdout && !saida.stderr && <span className="muted small">Sem saída.</span>}
-            <span className="muted small mono">
-              {saida.killed ? 'interrompido por tempo (8 s)' : `código de saída ${saida.exitCode}`} · {saida.ms} ms{node ? ` · Node ${node}` : ''}
-            </span>
-          </>
-        )}
+        {saida && <SaidaExec saida={saida} node={node} />}
       </div>
     </div>
+  );
+}
+
+/** stdout, stderr, código de saída, tempo e versão do Node de uma execução (public/app.js:906-913). */
+export function SaidaExec({ saida, node }: { saida: ScriptResult; node: string | null }) {
+  return (
+    <>
+      {saida.stdout && <><span className="label">stdout</span><div className="logs">{saida.stdout.slice(0, 8000)}</div></>}
+      {saida.stderr && <><span className="label">stderr</span><div className="logs err">{saida.stderr.slice(0, 8000)}</div></>}
+      {!saida.stdout && !saida.stderr && <span className="muted small">Sem saída.</span>}
+      <span className="muted small mono">
+        {saida.killed ? 'interrompido por tempo (8 s)' : `código de saída ${saida.exitCode}`} · {saida.ms} ms{node ? ` · Node ${node}` : ''}
+      </span>
+    </>
   );
 }

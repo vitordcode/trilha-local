@@ -9,7 +9,7 @@ import type { ChallengeResult } from '../../web/api.ts';
 import { Logs, Revelada } from '../../web/exercise/partes.tsx';
 import type { FormatViewProps } from '../../web/exercise/types.ts';
 import { CodeBlock } from '../../web/ui/CodeBlock.tsx';
-import { Editor } from '../../web/ui/Editor.tsx';
+import { EditorLazy } from '../../web/ui/EditorLazy.tsx';
 import { PromptModal } from '../../web/ui/PromptModal.tsx';
 import type { DesafioEx } from './schema.ts';
 
@@ -101,7 +101,7 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
   return (
     <>
       <span className="label">Seu código</span>
-      <Editor value={codigo} onChange={mudar} onRun={rodar} minRows={10} ariaLabel="Seu código" />
+      <EditorLazy value={codigo} onChange={mudar} onRun={rodar} minRows={10} ariaLabel="Seu código" />
       <div className="row">
         <button className="btn primary" onClick={rodar} disabled={rodando}>Rodar testes no Node</button>
         <button className="btn" onClick={() => setDica(promptDica(ex, atual.current))}>Pedir dica ao Claude</button>

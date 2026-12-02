@@ -1,6 +1,7 @@
 // Editor de código: CodeMirror 6 com JavaScript, Tab indenta e Ctrl/Cmd+Enter executa (`onRun`).
 // Sempre escuro, com as cores de realce da v1 (as .tk-* de base.css). Linhas longas rolam dentro do editor.
 // O documento é do CodeMirror: `value` só entra quando muda por fora (restaurar o código inicial, por exemplo).
+// Este arquivo traz o CodeMirror inteiro: as telas usam o EditorLazy, que o carrega sob demanda.
 import { useEffect, useRef } from 'react';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { javascript } from '@codemirror/lang-javascript';
@@ -34,19 +35,26 @@ const tema = EditorView.theme({
 
 /** Marca as mudanças que vieram de `value`, para não voltarem como `onChange`. */
 const deFora = Annotation.define<boolean>();
+/** Quantos valores emitidos ainda sem eco guardar (o pai que não devolve `value` não acumula memória). */
+const MAX_ECOS = 50;
 
-export function Editor({ value, onChange, onRun, minRows = 8, ariaLabel }: {
+export interface EditorProps {
   value: string;
   onChange(v: string): void;
   /** Ctrl+Enter (ou Cmd+Enter). */
   onRun?(): void;
   minRows?: number;
   ariaLabel: string;
-}) {
+}
+
+export function Editor({ value, onChange, onRun, minRows = 8, ariaLabel }: EditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const cb = useRef({ onChange, onRun });
   useEffect(() => { cb.current = { onChange, onRun }; });
+  // O que o editor emitiu pelo `onChange` e ainda não voltou como `value`. Um `value` que está aqui é eco
+  // do que o aluno digitou, mesmo atrasado (uma tecla entre o commit e o efeito): não reescreve o documento.
+  const emitidos = useRef<string[]>([]);
 
   // Cria o editor uma vez; `value`, `minRows` e `ariaLabel` valem do jeito que estavam ao montar.
   useEffect(() => {
@@ -76,7 +84,11 @@ export function Editor({ value, onChange, onRun, minRows = 8, ariaLabel }: {
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
           EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
           EditorView.updateListener.of((u) => {
-            if (u.docChanged && !u.transactions.some((tr) => tr.annotation(deFora))) cb.current.onChange(u.state.doc.toString());
+            if (!u.docChanged || u.transactions.some((tr) => tr.annotation(deFora))) return;
+            const v = u.state.doc.toString();
+            emitidos.current.push(v);
+            if (emitidos.current.length > MAX_ECOS) emitidos.current.shift();
+            cb.current.onChange(v);
           }),
         ],
       }),
@@ -88,8 +100,16 @@ export function Editor({ value, onChange, onRun, minRows = 8, ariaLabel }: {
   useEffect(() => {
     const v = view.current;
     if (!v) return;
+    const eco = emitidos.current.lastIndexOf(value);
+    if (eco >= 0) {
+      // eco: ele e os emitidos antes dele já passaram pelo pai
+      emitidos.current.splice(0, eco + 1);
+      return;
+    }
     const atual = v.state.doc.toString();
-    if (value !== atual) v.dispatch({ changes: { from: 0, to: atual.length, insert: value }, annotations: deFora.of(true) });
+    if (value === atual) return;
+    emitidos.current = [];
+    v.dispatch({ changes: { from: 0, to: atual.length, insert: value }, annotations: deFora.of(true) });
   }, [value]);
 
   return <div ref={host} className="cm-host" />;
