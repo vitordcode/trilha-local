@@ -1,5 +1,6 @@
 // Módulos já mapeados, ainda sem lições. Para liberar um deles, peça ao Claude
-// para escrever o arquivo content/mXX.js no mesmo formato dos módulos 1 a 7.
+// para escrever um módulo TS em src/content/modulos/<tecnologia>/ com defineModule,
+// no mesmo formato dos módulos já convertidos (m00 a m07).
 import { c, definePlanned } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
@@ -94,6 +95,18 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Deploy e variáveis de ambiente em produção',
     ],
     project: { title: 'API em produção', brief: c`Coloque a API completa (Fastify ou Express, Postgres, Redis, filas) em produção num VPS ou PaaS, com Docker Compose, CI, healthcheck, logs centralizados e um runbook de incidentes.` },
+  },
+  {
+    id: 'm15', num: 15, title: 'Scripts Node em TypeScript',
+    summary: 'Rodar e organizar scripts Node tipados, do ´node arquivo.ts´ ao ´tsc --noEmit´.',
+    topics: [
+      'Rodar ´.ts´ direto no Node e quando ainda vale usar ´tsx´',
+      '´tsconfig.json´ para scripts: ´module´, ´strict´ e ´noEmit´',
+      'Tipar ´process.argv´, variáveis de ambiente e a leitura de JSON do disco',
+      'Tipos do Node com ´@types/node´ e importações com ´import type´',
+      'Conferir tipos com ´tsc --noEmit´ antes de rodar o script',
+    ],
+    project: { title: 'CLI de tarefas tipada', brief: c`Reescreva em TypeScript o script que lê e grava o JSON de tarefas: argumentos tipados, tipo ´Tarefa´ compartilhado e ´tsc --noEmit´ rodando limpo antes de cada execução.` },
   },
 ];
 export const PLANEJADOS_NODE: PlannedModule[] = planned.map((m) =>
