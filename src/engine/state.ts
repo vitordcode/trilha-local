@@ -55,6 +55,7 @@ export function migrate(raw: unknown): Progress {
     settings: { ...d.settings, ...((r.settings as object | undefined) ?? {}) },
   } as Progress;
   if (!Array.isArray(s.review)) s.review = [];
+  if (typeof s.updatedAt !== 'number' || !Number.isFinite(s.updatedAt)) s.updatedAt = 0;
   return s;
 }
 
@@ -74,5 +75,7 @@ export function escolherEstadoInicial(i: {
   let melhor = candidatos[0];
   for (const c of candidatos) if (c.state.updatedAt > melhor.state.updatedAt) melhor = c;
   const discoTinhaV2 = typeof i.disco === 'object' && i.disco !== null && (i.disco as { v?: unknown }).v === 2;
-  return { state: melhor.state, gravarNoDisco: !i.discoFalhou && (!melhor.doDisco || !discoTinhaV2) };
+  // disco presente mas inválido conta como leitura falha: nunca sobrescrever
+  const discoInvalido = i.disco != null && !candidatos.some((c) => c.doDisco);
+  return { state: melhor.state, gravarNoDisco: !i.discoFalhou && !discoInvalido && (!melhor.doDisco || !discoTinhaV2) };
 }

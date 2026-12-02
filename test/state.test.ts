@@ -17,6 +17,16 @@ test('disco com falha nunca é sobrescrito', () => {
   const r = escolherEstadoInicial({ disco: null, discoFalhou: true, lsV1: null, lsV2: { ...fixture(), updatedAt: 5 } });
   eq(r.gravarNoDisco, false); eq(r.state.updatedAt, 5);
 });
+test('disco inválido não é sobrescrito', () => {
+  const r = escolherEstadoInicial({ disco: { v: 2, xp: '10' }, discoFalhou: false, lsV1: null, lsV2: { ...fixture(), updatedAt: 9 } });
+  eq(r.gravarNoDisco, false); eq(r.state.updatedAt, 9);
+});
+test('disco v2 vencedor não é regravado', () => {
+  const r = escolherEstadoInicial({ disco: { ...fixture(), v: 2, updatedAt: 9 }, discoFalhou: false, lsV1: { ...fixture(), updatedAt: 1 }, lsV2: null });
+  eq(r.gravarNoDisco, false);
+});
+test('updatedAt inválido vira 0', () => { eq(migrate({ ...fixture(), updatedAt: 'abc' }).updatedAt, 0); });
+test('erro de backup inválido tem mensagem', () => { assert.throws(() => migrate(null), /backup inválido/); });
 test('tudo vazio dá o padrão sem gravar', () => { const r = escolherEstadoInicial({ disco: null, discoFalhou: false, lsV1: null, lsV2: null }); eq(r.gravarNoDisco, false); eq(r.state.xp, 0); });
 test('disco v1 é escolhido e regravado como v2', () => { const r = escolherEstadoInicial({ disco: fixture(), discoFalhou: false, lsV1: null, lsV2: null }); eq(r.state.xp, 275); eq(r.gravarNoDisco, true); });
 test('navegador mais novo ganha e vai para o disco', () => {
