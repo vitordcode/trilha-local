@@ -44,19 +44,35 @@ export const defaultState = (): Progress => ({
   settings: { freeMode: false, dailyGoal: 60, sidebarCollapsed: false }, updatedAt: 0,
 });
 
+const objeto = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+// O valor tem o tipo do padrão: mapa com objeto, lista com array, contador com número finito, ajuste com o mesmo typeof.
+function mesmoTipo(v: unknown, padrao: unknown): boolean {
+  if (Array.isArray(padrao)) return Array.isArray(v);
+  if (objeto(padrao)) return objeto(v);
+  if (typeof padrao === 'number') return typeof v === 'number' && Number.isFinite(v);
+  return typeof v === typeof padrao;
+}
+
+// Os campos de `base` com o tipo errado em `s` voltam ao valor de `base` (menos as chaves em `fora`).
+function corrigirTipos(s: Record<string, unknown>, base: object, fora: string[] = []): void {
+  for (const [k, padrao] of Object.entries(base)) if (!fora.includes(k) && !mesmoTipo(s[k], padrao)) s[k] = padrao;
+}
+
+/**
+ * Backup da v1 ou da v2 → progresso v2. Sem `xp` numérico, lança erro (não é backup). Um campo com o tipo
+ * errado (`done: null`, `review: 5`, `settings.dailyGoal: 'muito'`) volta ao padrão, para a tela não quebrar;
+ * os campos válidos e as chaves que a v2 não conhece passam como vieram.
+ */
 export function migrate(raw: unknown): Progress {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw) || typeof (raw as { xp?: unknown }).xp !== 'number') {
-    throw new Error('backup inválido');
-  }
-  const r = raw as Record<string, unknown>;
+  if (!objeto(raw) || typeof raw.xp !== 'number') throw new Error('backup inválido');
   const d = defaultState();
-  const s = {
-    ...d, ...r, v: 2,
-    settings: { ...d.settings, ...((r.settings as object | undefined) ?? {}) },
-  } as Progress;
-  if (!Array.isArray(s.review)) s.review = [];
-  if (typeof s.updatedAt !== 'number' || !Number.isFinite(s.updatedAt)) s.updatedAt = 0;
-  return s;
+  const s: Record<string, unknown> = { ...d, ...raw, v: 2 };
+  corrigirTipos(s, d, ['xp', 'settings']);
+  const settings: Record<string, unknown> = { ...d.settings, ...(objeto(raw.settings) ? raw.settings : {}) };
+  corrigirTipos(settings, d.settings);
+  s.settings = settings;
+  return s as unknown as Progress;
 }
 
 function tentar(raw: unknown): Progress | null {

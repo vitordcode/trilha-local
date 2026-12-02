@@ -1,9 +1,12 @@
 // Raiz da interface: estado, moldura e a tela de cada rota. A `key` remonta a tela ao trocar de etapa,
 // tecnologia, módulo, projeto ou lição, para o estado local (rascunho, revisão aberta) não vazar entre elas.
+// Um erro ao desenhar a moldura ou a tela mostra ErroNaTela (com o arquivo do progresso) em vez de uma tela branca.
+import type { ReactNode } from 'react';
 import { useRoute } from './router.ts';
 import type { Route } from './router.ts';
 import { Layout } from './shell/Layout.tsx';
-import { TrilhaProvider } from './store.tsx';
+import { TrilhaProvider, useTrilha } from './store.tsx';
+import { ErroNaTela } from './ui/ErroNaTela.tsx';
 import { Ajustes } from './views/Ajustes.tsx';
 import { Conquistas } from './views/Conquistas.tsx';
 import { Etapa } from './views/Etapa.tsx';
@@ -35,6 +38,11 @@ function Rotas() {
   return <Layout route={route}><Tela route={route} /></Layout>;
 }
 
+function Protegido({ children }: { children: ReactNode }) {
+  const { dataFile } = useTrilha();
+  return <ErroNaTela dataFile={dataFile}>{children}</ErroNaTela>;
+}
+
 export function App() {
-  return <TrilhaProvider><Rotas /></TrilhaProvider>;
+  return <TrilhaProvider><Protegido><Rotas /></Protegido></TrilhaProvider>;
 }

@@ -297,3 +297,7 @@ a.tec-tag:hover { border-color: var(--tec); }
 .proj-fb { display: flex; flex-direction: column; gap: 10px; }
 .proj-fb:empty { display: none; }
 .editor-carregando { white-space: pre; overflow-x: auto; opacity: .85; }
+
+/* Erro ao desenhar a página (ErroNaTela): uma mensagem no lugar da tela branca */
+.erro-tela { max-width: 680px; margin: 12vh auto 0; padding: 0 16px; }
+.erro-tela .mono { overflow-wrap: anywhere; }
