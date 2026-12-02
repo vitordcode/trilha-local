@@ -9,6 +9,7 @@ import { View as Exemplo } from './exemplo/View.tsx';
 import { View as Lacuna } from './lacuna/View.tsx';
 import { View as Quiz } from './quiz/View.tsx';
 import { View as Saida } from './saida/View.tsx';
+import { View as Tela } from './tela/View.tsx';
 
 export type FormatViews = {
   [T in ExerciseType]: {
@@ -23,4 +24,5 @@ export const FORMAT_VIEWS: FormatViews = {
   lacuna: { View: Lacuna, layout: 'split' },
   saida: { View: Saida, layout: 'split' },
   desafio: { View: Desafio, layout: 'split' },
+  tela: { View: Tela, layout: 'stack' },
 };

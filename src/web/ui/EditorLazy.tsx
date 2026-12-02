@@ -1,5 +1,5 @@
 // O Editor carregado sob demanda: o CodeMirror fica num pedaço separado do bundle e só desce quando uma
-// tela com editor aparece (desafio, projeto, playground). Enquanto isso, o código aparece só para leitura.
+// tela com editor aparece (desafio, tela, projeto, playground). Enquanto isso, o código aparece só para leitura.
 // Se o pedaço não descer (servidor fora do ar, build novo com outro nome de arquivo), fica uma caixa de texto
 // simples com o mesmo contrato (value, onChange e Ctrl/Cmd+Enter), em vez de a página inteira sumir.
 import { Component, lazy, Suspense } from 'react';
@@ -16,7 +16,7 @@ function Carregando({ value, minRows = 8, ariaLabel }: EditorProps) {
   );
 }
 
-function EditorSimples({ value, onChange, onRun, minRows = 8, ariaLabel }: EditorProps) {
+function EditorSimples({ value, onChange, onRun, minRows = 8, ariaLabel, readOnly }: EditorProps) {
   function tecla(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && onRun) {
       e.preventDefault();
@@ -27,7 +27,7 @@ function EditorSimples({ value, onChange, onRun, minRows = 8, ariaLabel }: Edito
     <>
       <textarea
         className="editor" value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={tecla}
-        rows={minRows} aria-label={ariaLabel} spellCheck={false} autoCapitalize="off" autoCorrect="off"
+        rows={minRows} aria-label={ariaLabel} readOnly={readOnly} spellCheck={false} autoCapitalize="off" autoCorrect="off"
       />
       <p className="muted small">O editor completo não carregou; esta é uma caixa de texto simples. Recarregue a página para tentar de novo.</p>
     </>

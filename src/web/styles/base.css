@@ -261,6 +261,29 @@ a.tec-tag:hover { border-color: var(--tec); }
 .fb:empty, .exec-out:empty { display: none; }
 .logs.err { color: var(--bad); }
 .cm-host { min-width: 0; }
+/* Tela: abas dos arquivos, prévia num iframe isolado (larguras e escala) e o console dela. A grade fica em layout.css. */
+.tag.tela { background: #DCEAF1; color: #23617D; }
+:root[data-theme="dark"] .tag.tela { background: #1B2D36; color: #8DC5DD; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.tela { background: #1B2D36; color: #8DC5DD; } }
+.tela-codigo, .tela-lado, .tela-painel, .tela-console, .tela-solucao { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tela-painel[hidden] { display: none; }
+.tela-abas { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); }
+.tela-aba { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 0; border-radius: 6px 6px 0 0; background: none; cursor: pointer; font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.tela-aba:hover { color: var(--ink); background: var(--surface-2); }
+.tela-aba[aria-selected="true"] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.tela-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 33px; }
+.tela-larguras { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.tela-largura { border: 0; border-left: 1px solid var(--line); background: var(--surface); padding: 4px 10px; cursor: pointer; font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); }
+.tela-largura:first-child { border-left: 0; }
+.tela-largura:hover { background: var(--surface-2); color: var(--ink); }
+.tela-largura[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.tela-medida { margin-left: auto; }
+/* content-box: a altura da prévia (600px vezes a escala) é a do iframe, sem contar a borda.
+   A página do aluno tem fundo branco, como num navegador, nos dois temas. */
+.tela-palco { box-sizing: content-box; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.tela-frame { display: block; border: 0; background: #FFFFFF; transform-origin: 0 0; }
+.tela-parada { padding: 16px; }
+.tela-console .erro { color: var(--bad); }
 .lesson-index { gap: 12px; padding: 16px; }
 .lesson-index ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .lesson-index li button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 6px; background: none; cursor: pointer; text-align: left; }

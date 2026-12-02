@@ -21,6 +21,10 @@
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 22px; align-items: start; }
 .ex-card .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
 .ex-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+/* Tela (formato): editor à esquerda e prévia à direita a partir de 1100px; abaixo disso, a prévia vai para baixo.
+   Não é .tela: a etiqueta do cartão já usa essa classe (.tag.tela, do tipo do exercício). */
+.tela-grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px 22px; align-items: start; }
+@media (min-width: 1100px) { .tela-grade { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 
 /* Telas com uma coluna principal e uma lateral (etapa, módulo, conquistas): a partir de 1280px a lateral
    fica à direita (.fixa acompanha a rolagem); abaixo disso, tudo numa coluna, na ordem do HTML. */

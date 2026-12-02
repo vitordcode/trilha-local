@@ -1,9 +1,12 @@
-// Editor de código: CodeMirror 6 com JavaScript, Tab indenta e Ctrl/Cmd+Enter executa (`onRun`).
+// Editor de código: CodeMirror 6 com JavaScript, HTML ou CSS (`lang`), Tab indenta e Ctrl/Cmd+Enter executa (`onRun`).
 // Sempre escuro, com as cores de realce da v1 (as .tk-* de base.css). Linhas longas rolam dentro do editor.
+// `readOnly`: dá para ler, selecionar e copiar, mas não mudar (arquivos que já vêm prontos na tela).
 // O documento é do CodeMirror: `value` só entra quando muda por fora (restaurar o código inicial, por exemplo).
 // Este arquivo traz o CodeMirror inteiro: as telas usam o EditorLazy, que o carrega sob demanda.
 import { useEffect, useRef } from 'react';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { css } from '@codemirror/lang-css';
+import { html } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
 import { bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import { Annotation, EditorState, Prec } from '@codemirror/state';
@@ -17,6 +20,19 @@ const realce = HighlightStyle.define([
   { tag: t.number, color: '#F2B66D' },
   { tag: [t.function(t.variableName), t.function(t.propertyName)], color: '#8FC3F5' },
 ]);
+// HTML e CSS: tags e propriedades com a cor das palavras-chave, atributos e seletores em azul, valores como strings.
+// Fica de fora do JavaScript para não pintar cada `obj.prop`.
+const realceMarcacao = HighlightStyle.define([
+  { tag: [t.tagName, t.propertyName], color: '#E6A2F0' },
+  { tag: [t.attributeName, t.className, t.labelName], color: '#8FC3F5' },
+  { tag: t.attributeValue, color: '#A8DB8F' },
+  { tag: t.unit, color: '#F2B66D' },
+]);
+const LINGUAGENS = {
+  js: () => [javascript()],
+  html: () => [html(), syntaxHighlighting(realceMarcacao)],
+  css: () => [css(), syntaxHighlighting(realceMarcacao)],
+};
 
 const tema = EditorView.theme({
   '&': { backgroundColor: 'var(--code-bg)', color: 'var(--code-ink)', border: '1px solid var(--code-line)', borderRadius: '8px', fontSize: '13.5px' },
@@ -45,9 +61,12 @@ export interface EditorProps {
   onRun?(): void;
   minRows?: number;
   ariaLabel: string;
+  /** Linguagem do realce e da indentação (padrão: 'js'). */
+  lang?: 'js' | 'html' | 'css';
+  readOnly?: boolean;
 }
 
-export function Editor({ value, onChange, onRun, minRows = 8, ariaLabel }: EditorProps) {
+export function Editor({ value, onChange, onRun, minRows = 8, ariaLabel, lang = 'js', readOnly = false }: EditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const cb = useRef({ onChange, onRun });
@@ -56,7 +75,7 @@ export function Editor({ value, onChange, onRun, minRows = 8, ariaLabel }: Edito
   // do que o aluno digitou, mesmo atrasado (uma tecla entre o commit e o efeito): não reescreve o documento.
   const emitidos = useRef<string[]>([]);
 
-  // Cria o editor uma vez; `value`, `minRows` e `ariaLabel` valem do jeito que estavam ao montar.
+  // Cria o editor uma vez; `value`, `minRows`, `ariaLabel`, `lang` e `readOnly` valem do jeito que estavam ao montar.
   useEffect(() => {
     const rodar = (): boolean => {
       if (!cb.current.onRun) return false;
@@ -75,14 +94,15 @@ export function Editor({ value, onChange, onRun, minRows = 8, ariaLabel }: Edito
           indentOnInput(),
           bracketMatching(),
           highlightActiveLine(),
-          javascript(),
+          LINGUAGENS[lang](),
           syntaxHighlighting(realce),
           tema,
           EditorView.theme({ '.cm-content, .cm-gutter': { minHeight: `${minRows * 1.6}em` } }),
           EditorState.tabSize.of(2),
+          EditorState.readOnly.of(readOnly),
           Prec.highest(keymap.of([{ key: 'Mod-Enter', run: rodar }, { key: 'Ctrl-Enter', run: rodar }])),
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-          EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
+          EditorView.contentAttributes.of({ 'aria-label': ariaLabel, ...(readOnly ? { 'aria-readonly': 'true' } : {}) }),
           EditorView.updateListener.of((u) => {
             if (!u.docChanged || u.transactions.some((tr) => tr.annotation(deFora))) return;
             const v = u.state.doc.toString();

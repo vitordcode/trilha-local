@@ -3,6 +3,7 @@ import type { ExemploEx } from '../formats/exemplo/schema.ts';
 import type { LacunaEx } from '../formats/lacuna/schema.ts';
 import type { QuizEx } from '../formats/quiz/schema.ts';
 import type { SaidaEx } from '../formats/saida/schema.ts';
+import type { TelaEx } from '../formats/tela/schema.ts';
 
 export type Nivel = 1 | 2 | 3;
 
@@ -15,7 +16,7 @@ export interface Apoio {
   dicas?: string[];
 }
 
-export type ExerciseBody = ExemploEx | QuizEx | LacunaEx | SaidaEx | DesafioEx;
+export type ExerciseBody = ExemploEx | QuizEx | LacunaEx | SaidaEx | DesafioEx | TelaEx;
 export type ExerciseType = ExerciseBody['type'];
 export type Exercise = ExerciseBody & Apoio;
 export type LegacyExercise = ExerciseBody & Partial<Apoio>;

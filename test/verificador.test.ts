@@ -3,8 +3,10 @@ import { deepStrictEqual as eq, ok } from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { CONTEUDO } from '../src/content/index.ts';
-import type { Conteudo, TecSlug, WrittenModule } from '../src/content/schema.ts';
+import type { Conteudo, Exercise, TecSlug, WrittenModule } from '../src/content/schema.ts';
+import type { VerifyCtx } from '../src/formats/types.ts';
 import { verificarEstrutura } from '../src/verificador/estrutura.ts';
+import { verificarExecucao } from '../src/verificador/execucao.ts';
 
 const escrito = (c: Conteudo, id: string) => c.modulos.find((m) => m.id === id) as WrittenModule;
 const acha = (c: Conteudo, id: string) => {
@@ -65,6 +67,46 @@ test('só um módulo: entram os problemas das lições e dos exercícios dele', 
   eq(verificarEstrutura(comDicas('m02-l1-e4', 2), 'm03'), []);
   ok(verificarEstrutura(comExercicioDuplicado(), 'm01').some((p) => /repetido/.test(p.msg)));
   eq(verificarEstrutura(comExercicioDuplicado(), 'm02'), []);
+});
+// Um módulo só com um quiz e uma tela; o ctx falso conta quem chamou o navegador.
+function comTela(): { c: Conteudo; ctx: VerifyCtx; telas: () => number } {
+  const c = structuredClone(CONTEUDO);
+  const m = escrito(c, 'm01');
+  const quiz: Exercise = { id: 'm01-q', type: 'quiz', q: 'q', options: ['a', 'b'], answer: 0, nivel: 1, refs: [] };
+  const tela: Exercise = {
+    id: 'm01-t', type: 'tela', prompt: 'p', tests: 't', nivel: 1, refs: [],
+    arquivos: [{ nome: 'index.html', starter: '<p>', solucao: '<p>ok</p>' }],
+  };
+  m.lessons = [{ ...m.lessons[0]!, exercises: [quiz, tela] }];
+  let telas = 0;
+  const nao = () => { throw new Error('não devia rodar no Node'); };
+  const ctx: VerifyCtx = {
+    runChallenge: nao, runScript: nao, checkSyntax: nao,
+    async runTela({ arquivos }) {
+      telas++;
+      const pass = arquivos[0]!.codigo.includes('ok');
+      return { results: [{ name: 'ok', pass, ...(pass ? {} : { error: 'não' }) }], logs: [] };
+    },
+  };
+  return { c, ctx, telas: () => telas };
+}
+test('semNavegador pula telas e conta', async () => {
+  const { c, ctx, telas } = comTela();
+  const r = await verificarExecucao(c, ctx, 'm01', { semNavegador: true });
+  eq({ checked: r.checked, pulados: r.pulados, problems: r.problems }, { checked: 1, pulados: 1, problems: [] });
+  eq(telas(), 0);
+});
+test('sem a flag, a tela roda no navegador (solução e código inicial)', async () => {
+  const { c, ctx, telas } = comTela();
+  const r = await verificarExecucao(c, ctx, 'm01');
+  eq({ checked: r.checked, pulados: r.pulados, problems: r.problems }, { checked: 2, pulados: 0, problems: [] });
+  eq(telas(), 2);
+});
+test('npm run verificar -- --opcao-errada: avisa e sai com 1', () => {
+  const r = spawnSync(process.execPath, ['scripts/verificar.ts', '--sem-navegdor'], { cwd: path.join(import.meta.dirname, '..'), encoding: 'utf8' });
+  eq(r.status, 1);
+  ok(/--sem-navegdor/.test(r.stderr) && /--sem-navegador/.test(r.stderr), r.stderr);
+  ok(!/exercícios conferidos/.test(r.stdout), r.stdout);
 });
 test('npm run verificar -- <id que não existe>: mostra o erro e sai com 1, sem rodar nada', () => {
   const r = spawnSync(process.execPath, ['scripts/verificar.ts', 'zz99'], { cwd: path.join(import.meta.dirname, '..'), encoding: 'utf8' });
