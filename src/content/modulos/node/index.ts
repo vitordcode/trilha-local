@@ -1,3 +1,4 @@
+import { craseEmTudo } from '../../helpers.ts';
 import type { LegacyModule, Module, WrittenModule } from '../../schema.ts';
 import m00 from './m00.ts';
 import m01 from './m01.ts';
@@ -31,6 +32,9 @@ for (const m of ESCRITOS) {
     }
   }
 }
+// 4. Os textos escritos fora do c`` (objetivos, opções de quiz, requisitos e "ir além" do projeto) seguem a
+//    mesma convenção: ´ vira crase e §{ vira ${. Na v1 eles apareciam com o ´ na tela.
+for (const m of ESCRITOS) craseEmTudo(m);
 
 // Confere em tempo de execução o que o tipo promete: todo exercício com nivel e refs.
 function asWritten(m: LegacyModule): WrittenModule {

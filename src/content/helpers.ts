@@ -1,13 +1,25 @@
 import type { Etapa, LegacyModule, Module, PlannedModule, TecSlug } from './schema.ts';
 
-// Convenção do conteúdo: c`...` é String.raw; ´ vira crase e §{ vira ${ no texto final.
-export const c = (s: TemplateStringsArray, ...v: unknown[]): string =>
-  String.raw(s, ...v).replace(/´/g, '`').replace(/§\{/g, '${');
+// Convenção do conteúdo: ´ vira crase e §{ vira ${ no texto final.
+export const crase = (s: string): string => s.replace(/´/g, '`').replace(/§\{/g, '${');
+
+// c`...` é String.raw com a convenção acima.
+export const c = (s: TemplateStringsArray, ...v: unknown[]): string => crase(String.raw(s, ...v));
+
+/** Aplica `crase` em todo texto de `x`, em qualquer profundidade (troca no lugar e devolve `x`). */
+export function craseEmTudo<T>(x: T): T {
+  if (Array.isArray(x)) {
+    x.forEach((v, i) => { x[i] = typeof v === 'string' ? crase(v) : craseEmTudo(v); });
+  } else if (x && typeof x === 'object') {
+    const o = x as Record<string, unknown>;
+    for (const [k, v] of Object.entries(o)) o[k] = typeof v === 'string' ? crase(v) : craseEmTudo(v);
+  }
+  return x;
+}
 
 export const defineModule = <M extends Module>(m: M): M => m;
 export const defineLegacyModule = (m: LegacyModule): LegacyModule => m;
 export const definePlanned = (m: PlannedModule): PlannedModule => m;
-const crase = (s: string): string => s.replace(/´/g, '`').replace(/§\{/g, '${');
 
 // Monta os módulos "em breve" de uma tecnologia: converte ´ e §{ em summary, topics e project.brief.
 export const planejados = (

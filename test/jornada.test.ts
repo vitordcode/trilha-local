@@ -39,3 +39,18 @@ test('módulos em breve não têm ´ solto nos textos', () => {
     for (const t of [m.summary, ...m.topics, m.project?.brief ?? '']) ok(!t.includes('´'), m.id + ': ' + t);
   }
 });
+test('nenhum texto do conteúdo tem ´ ou §{ solto', () => {
+  const soltos: string[] = [];
+  const visitar = (x: unknown, onde: string): void => {
+    if (typeof x === 'string') {
+      if (x.includes('´') || x.includes('§{')) soltos.push(`${onde}: ${x.slice(0, 60)}`);
+    } else if (Array.isArray(x)) {
+      x.forEach((v, i) => visitar(v, `${onde}[${i}]`));
+    } else if (x && typeof x === 'object') {
+      const id = (x as { id?: unknown }).id;
+      for (const [k, v] of Object.entries(x)) visitar(v, `${typeof id === 'string' ? id : onde}.${k}`);
+    }
+  };
+  visitar(CONTEUDO, 'CONTEUDO');
+  ok(soltos.length === 0, `${soltos.length} textos com ´ ou §{ solto, por exemplo:\n${soltos.slice(0, 5).join('\n')}`);
+});
