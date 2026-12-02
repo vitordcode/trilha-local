@@ -1,16 +1,18 @@
-// Estado da trilha na interface: progresso, sincronização com o disco e os avisos dos eventos do engine.
-// O engine é puro; quem carimba `updatedAt` e grava (localStorage na hora, disco com debounce) é este arquivo.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+// Estado da trilha na interface: liga a persistência (persistencia.ts) ao React e mostra os eventos
+// do engine como avisos (toasts) e o modal de subida de Nv. O engine é puro; quem carimba `updatedAt`
+// e grava (localStorage na hora, disco com debounce) é a persistência.
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { IDX } from '../content/index.ts';
 import type { ContentIndex } from '../content/index.ts';
-import { escolherEstadoInicial, migrate } from '../engine/index.ts';
 import type { EngineEvent, Progress, Result } from '../engine/index.ts';
 import { getProgress, health, putProgress } from './api.ts';
+import { criarPersistencia, LS_V2 } from './persistencia.ts';
+import type { PersistenciaDeps, Sync } from './persistencia.ts';
 import { Modal } from './ui/Modal.tsx';
 import { Toasts, toast } from './ui/Toasts.tsx';
 
-export type Sync = 'loading' | 'disk' | 'error';
+export type { Sync };
 
 export interface Trilha {
   state: Progress;
@@ -18,156 +20,67 @@ export interface Trilha {
   node: string | null;
   dataFile: string | null;
   sync: Sync;
+  /** `fn` deve ser pura: antes de a abertura terminar, ela roda de novo sobre o estado escolhido. */
   apply(fn: (s: Progress) => Progress | Result): void;
   /** Exercícios refeitos sem XP nesta sessão. */
   practice: Set<string>;
   setPractice(id: string, on: boolean): void;
 }
 
-const LS_V2 = 'trilha-web:v2';
-const LS_V1 = 'trilha-node:v1';
-const DEBOUNCE_MS = 1200;
-
-function lerLocal(key: string): unknown | null {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function salvarLocal(s: Progress): void {
-  try { localStorage.setItem(LS_V2, JSON.stringify(s)); } catch { /* sem storage */ }
-}
-
-const legivel = (raw: unknown): boolean => {
-  try { migrate(raw); return true; } catch { return false; }
-};
-
-const ehResult = (x: Progress | Result): x is Result => 'events' in x;
-
-// Gravação no disco (como o pushRemote da v1): um PUT por vez; uma mudança durante um PUT
-// gera mais um depois dele. Só grava se a leitura do disco na abertura deu certo.
-function criarGravador(setSync: (s: Sync) => void) {
-  let liberado = false;
-  let atual: Progress | null = null;
-  let versao = 0;   // sobe a cada mudança
-  let noDisco = 0;  // última versão que o servidor confirmou
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let gravando = false;
-  let deNovo = false;
-
-  async function gravar(): Promise<void> {
-    clearTimeout(timer);
-    timer = undefined;
-    if (!liberado || !atual) return;
-    if (gravando) { deNovo = true; return; }
-    gravando = true;
-    const v = versao;
+const depsDoNavegador = (): PersistenciaDeps => ({
+  health,
+  getProgress,
+  putProgress,
+  lerLocal(key) {
     try {
-      await putProgress(atual);
-      noDisco = Math.max(noDisco, v);
-      setSync('disk');
-    } catch (err) {
-      console.warn('Falha ao gravar o progresso no disco', err);
-      setSync('error');
-    } finally {
-      gravando = false;
-      if (deNovo) { deNovo = false; void gravar(); }
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
     }
-  }
-
-  return {
-    /** Fim da abertura: sem `podeGravar`, nenhum PUT sai nesta sessão. */
-    inicio(s: Progress, podeGravar: boolean, gravarJa: boolean): void {
-      atual = s;
-      versao++;
-      if (!podeGravar) return;
-      liberado = true;
-      if (gravarJa) void gravar();
-      else { noDisco = versao; setSync('disk'); }
-    },
-    mudou(s: Progress): void {
-      atual = s;
-      versao++;
-      if (!liberado) return;
-      clearTimeout(timer);
-      timer = setTimeout(() => void gravar(), DEBOUNCE_MS);
-    },
-    /** pagehide: o que o disco ainda não confirmou sai na hora, com keepalive. */
-    despedida(): void {
-      if (!liberado || !atual || noDisco >= versao) return;
-      clearTimeout(timer);
-      timer = undefined;
-      putProgress(atual, { keepalive: true }).catch(() => {});
-    },
-  };
-}
+  },
+  salvarLocal(s) {
+    try { localStorage.setItem(LS_V2, JSON.stringify(s)); } catch { /* sem storage */ }
+  },
+  agora: () => Date.now(),
+  agendar(fn, ms) {
+    const t = setTimeout(fn, ms);
+    return () => clearTimeout(t);
+  },
+  aviso: (msg, err) => console.warn(msg, err),
+});
 
 interface Subida { n: number; title: string; next: number | null; xp: number }
 
 const Ctx = createContext<Trilha | null>(null);
 
 export function TrilhaProvider({ children }: { children: ReactNode }) {
-  // Enquanto o servidor não responde, a tela mostra a cópia mais nova do navegador.
-  const [state, setState] = useState<Progress>(
-    () => escolherEstadoInicial({ disco: null, discoFalhou: true, lsV1: lerLocal(LS_V1), lsV2: lerLocal(LS_V2) }).state,
-  );
-  const atual = useRef(state);
+  const [p] = useState(() => criarPersistencia(depsDoNavegador()));
+  const [state, setState] = useState<Progress>(() => p.estado);
   const [sync, setSync] = useState<Sync>('loading');
   const [node, setNode] = useState<string | null>(null);
   const [dataFile, setDataFile] = useState<string | null>(null);
   const [practice, setPracticeSet] = useState<Set<string>>(() => new Set());
   const [subida, setSubida] = useState<Subida | null>(null);
-  const [gravador] = useState(() => criarGravador(setSync));
 
-  // Abertura: health → progresso do disco → escolhe entre disco e as duas cópias do navegador.
   useEffect(() => {
     let vivo = true;
-    (async () => {
-      let disco: unknown = null;
-      let discoFalhou = false;
-      try {
-        const h = await health();
-        if (!vivo) return;
-        setNode(h.node);
-        setDataFile(h.dataFile);
-        disco = (await getProgress()).state;
-      } catch (err) {
-        console.warn('Servidor local indisponível', err);
-        discoFalhou = true;
-      }
-      if (!vivo) return;
-      // as cópias do navegador são lidas agora, para incluir o que mudou durante a espera
-      const { state: inicial, gravarNoDisco } = escolherEstadoInicial({ disco, discoFalhou, lsV1: lerLocal(LS_V1), lsV2: lerLocal(LS_V2) });
-      // disco fora do ar ou ilegível: nada vai para ele nesta sessão (recarregar retoma)
-      const podeGravar = !discoFalhou && (disco == null || legivel(disco));
-      atual.current = inicial;
-      setState(inicial);
-      salvarLocal(inicial);
-      if (!podeGravar) setSync('error');
-      gravador.inicio(inicial, podeGravar, gravarNoDisco);
-    })();
-    return () => { vivo = false; };
-  }, [gravador]);
-
-  useEffect(() => {
-    const sair = () => gravador.despedida();
+    p.ouvir({
+      estado: setState,
+      sync: setSync,
+      servidor: (h) => { setNode(h.node); setDataFile(h.dataFile); },
+      eventos: (events, s) => avisar(events, s.xp, setSubida),
+    });
+    void p.abrir(() => vivo);
+    const sair = () => p.despedida();
     window.addEventListener('pagehide', sair);
-    return () => window.removeEventListener('pagehide', sair);
-  }, [gravador]);
+    return () => {
+      vivo = false;
+      window.removeEventListener('pagehide', sair);
+    };
+  }, [p]);
 
-  const apply = useCallback((fn: (s: Progress) => Progress | Result) => {
-    const out = fn(atual.current);
-    const { state: novo, events }: Result = ehResult(out) ? out : { state: out, events: [] };
-    const carimbado: Progress = { ...novo, updatedAt: Date.now() };
-    atual.current = carimbado;
-    setState(carimbado);
-    salvarLocal(carimbado);
-    gravador.mudou(carimbado);
-    avisar(events, carimbado.xp, setSubida);
-  }, [gravador]);
+  const apply = useCallback((fn: (s: Progress) => Progress | Result) => p.apply(fn), [p]);
 
   const setPractice = useCallback((id: string, on: boolean) => {
     setPracticeSet((prev) => {
