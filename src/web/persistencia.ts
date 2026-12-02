@@ -110,8 +110,9 @@ export function criarPersistencia(deps: PersistenciaDeps): Persistencia {
 
     apply(fn) {
       if (aberto) { aplicar(fn); return; }
-      fila.push(fn);
+      // a prévia primeiro: uma alteração que lança erro não entra na fila (seria refeita, e lançaria, na abertura)
       const out = fn(previa ?? atual);
+      fila.push(fn);
       previa = ehResult(out) ? out.state : out;
       on.estado(previa);
     },

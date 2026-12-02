@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { deepStrictEqual as eq, ok } from 'node:assert/strict';
+import { deepStrictEqual as eq, ok, throws } from 'node:assert/strict';
 import { defaultState, setSettings } from '../src/engine/index.ts';
 import type { EngineEvent, Progress } from '../src/engine/index.ts';
 import { criarPersistencia, DEBOUNCE_MS, LS_V2 } from '../src/web/persistencia.ts';
@@ -101,6 +101,21 @@ test('eventos de uma alteração refeita aparecem uma vez', async () => {
   await abrindo;
   eq(c.eventos, [[xp]]);
   eq(c.p.estado.xp, 5);
+});
+
+test('alteração que lança erro antes da abertura não entra na fila nem quebra a abertura', async () => {
+  const c = cenario({ disco: discoV2(10, 1) });
+  const abrindo = c.p.abrir();
+  throws(() => c.p.apply(() => { throw new Error('quebrou'); }), /quebrou/);
+  c.p.apply(recolher);
+  eq(c.p.estado.settings.sidebarCollapsed, true); // a prévia da alteração boa
+  c.liberarHealth();
+  await abrindo; // a alteração com erro não é refeita aqui
+  eq(c.p.estado.settings.sidebarCollapsed, true); // a boa foi refeita sobre o disco
+  eq(c.p.estado.xp, 10);
+  eq(c.syncs.at(-1), 'disk');
+  await c.rodarTimers();
+  eq(c.puts.map((x) => x.state.settings.sidebarCollapsed), [true]);
 });
 
 test('leitura do disco falhou na abertura: nenhum PUT na sessão inteira', async () => {

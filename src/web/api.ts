@@ -9,21 +9,32 @@ export interface Health { ok: boolean; node: string; platform: string; dataFile:
 // (a cópia do localStorage cobre esse caso na próxima abertura).
 const KEEPALIVE_MAX = 60 * 1024;
 
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(path, { ...init, headers: { 'content-type': 'application/json' } });
-  const data = await res.json().catch(() => ({}));
+// Health, leitura do progresso e PUT normal desistem depois disto: um servidor travado não deixa a abertura
+// girando para sempre (o tempo esgotado conta como leitura que falhou). O PUT do pagehide (keepalive) e
+// /api/run e /api/exec ficam sem limite: o executor já tem o dele.
+const LIMITE_MS = 10_000;
+
+async function api<T>(path: string, init: RequestInit = {}, limiteMs?: number): Promise<T> {
+  const signal = limiteMs ? AbortSignal.timeout(limiteMs) : undefined;
+  const res = await fetch(path, { ...init, signal, headers: { 'content-type': 'application/json' } });
+  // Resposta ok com corpo que não chegou inteiro (o tempo acabou no meio dele) é falha: um `{}` aqui viraria
+  // "sem progresso no disco" na abertura. Num erro HTTP, o corpo só serve para a mensagem.
+  const data = await res.json().catch((err: unknown) => {
+    if (res.ok) throw err;
+    return {};
+  });
   if (!res.ok) throw new Error((data as { erro?: string }).erro || 'HTTP ' + res.status);
   return data as T;
 }
 
-export const health = (): Promise<Health> => api('/api/health');
+export const health = (): Promise<Health> => api('/api/health', {}, LIMITE_MS);
 
-export const getProgress = (): Promise<{ state: unknown }> => api('/api/progress');
+export const getProgress = (): Promise<{ state: unknown }> => api('/api/progress', {}, LIMITE_MS);
 
 export function putProgress(state: Progress, opts: { keepalive?: boolean } = {}): Promise<{ ok: boolean }> {
   const body = JSON.stringify({ state });
   const keepalive = !!opts.keepalive && new TextEncoder().encode(body).length <= KEEPALIVE_MAX;
-  return api('/api/progress', { method: 'PUT', body, keepalive });
+  return api('/api/progress', { method: 'PUT', body, keepalive }, opts.keepalive ? undefined : LIMITE_MS);
 }
 
 export const runTests = (code: string, tests: string): Promise<ChallengeResult> =>

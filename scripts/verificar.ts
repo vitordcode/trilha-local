@@ -11,7 +11,7 @@ import { promisify } from 'node:util';
 import { runChallenge, runScript } from '../lib/runner.js';
 import { CONTEUDO } from '../src/content/index.ts';
 import type { VerifyCtx } from '../src/formats/types.ts';
-import { verificarEstrutura } from '../src/verificador/estrutura.ts';
+import { idsDoModulo, verificarEstrutura } from '../src/verificador/estrutura.ts';
 import { verificarExecucao } from '../src/verificador/execucao.ts';
 
 const execFileP = promisify(execFile);
@@ -34,7 +34,13 @@ async function checkSyntax(code: string, lang: 'mjs' | 'cjs'): Promise<string | 
 const ctx: VerifyCtx = { runChallenge, runScript, checkSyntax };
 const only = process.argv[2];
 
-const estrutura = only ? [] : verificarEstrutura(CONTEUDO);
+if (only !== undefined && !idsDoModulo(CONTEUDO, only)) {
+  const escritos = CONTEUDO.modulos.filter((m) => !m.planned).map((m) => m.id);
+  console.error(`O módulo ${only} não existe. Use o id de um módulo, como ${escritos[0] ?? 'm00'} (escritos: ${escritos.join(', ')}).`);
+  process.exit(1);
+}
+
+const estrutura = verificarEstrutura(CONTEUDO, only);
 const exec = await verificarExecucao(CONTEUDO, ctx, only);
 const todos = [...estrutura, ...exec.problems];
 for (const p of todos) console.log(`✗ ${p.id}\n  ${p.msg.replace(/\n/g, '\n  ')}`);

@@ -2,7 +2,26 @@ import type { Conteudo, WrittenModule } from '../content/schema.ts';
 
 export interface Problema { id: string; msg: string }
 
-export function verificarEstrutura(c: Conteudo): Problema[] {
+/** Os ids de um módulo: ele, as lições, os exercícios e o projeto. Módulo que não existe: null. */
+export function idsDoModulo(c: Conteudo, id: string): Set<string> | null {
+  const m = c.modulos.find((x) => x.id === id);
+  if (!m) return null;
+  const ids = new Set([m.id]);
+  if (!m.planned) {
+    if (m.project) ids.add(m.project.id);
+    for (const l of m.lessons) {
+      ids.add(l.id);
+      for (const ex of l.exercises) ids.add(ex.id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * Regras de estrutura do conteúdo inteiro. Com `only` (npm run verificar -- m03), ficam só os problemas
+ * com ids desse módulo; as regras continuam olhando o conjunto todo (um id repetido em outro módulo aparece).
+ */
+export function verificarEstrutura(c: Conteudo, only?: string): Problema[] {
   const out: Problema[] = [];
   const fail = (id: string, msg: string) => out.push({ id, msg });
   const tecs = new Map(c.tecnologias.map((t) => [t.slug, t]));
@@ -48,5 +67,7 @@ export function verificarEstrutura(c: Conteudo): Problema[] {
     if (n === 0) fail(m.id, 'módulo fora de todas as etapas');
     if (n > 1) fail(m.id, `módulo em mais de uma etapa (${n})`);
   }
-  return out;
+  if (only === undefined) return out;
+  const doModulo = idsDoModulo(c, only) ?? new Set<string>();
+  return out.filter((p) => doModulo.has(p.id));
 }

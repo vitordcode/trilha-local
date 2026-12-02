@@ -12,6 +12,7 @@ let base = '';
 let dir = '';
 let dataFile = '';
 let bak = '';
+let logErro = ''; // o stderr do servidor: fica aqui, fora da saída do npm test
 
 function portaLivre(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -35,7 +36,10 @@ before(async () => {
   await writeFile(dataFile, JSON.stringify({ v: 1, xp: 275, done: {} }));
   const port = await portaLivre();
   base = `http://127.0.0.1:${port}`;
-  child = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(port), TRILHA_DATA: dataFile }, stdio: ['ignore', 'pipe', 'inherit'] });
+  // relógio parado (as cópias "antes" sempre disputam o mesmo nome) e stderr guardado em logErro
+  const relogio = path.join(ROOT, 'test', 'fixtures', 'relogio-fixo.ts');
+  child = spawn(process.execPath, ['--import', relogio, 'server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(port), TRILHA_DATA: dataFile }, stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stderr!.on('data', (d) => { logErro += String(d); });
   await new Promise<void>((resolve, reject) => {
     child.once('exit', (code) => reject(new Error(`servidor saiu com ${code}`)));
     child.stdout!.on('data', (d) => { if (String(d).includes('rodando em')) resolve(); });
@@ -66,6 +70,15 @@ test('gravar v2 sobre um arquivo v1 cria o .bak uma vez só', async () => {
   eq(JSON.parse(await readFile(dataFile, 'utf8')).xp, 290);
   eq(await copias(), []); // xp maior: nenhuma cópia "antes"
 });
+
+// O carimbo de toda cópia com o relógio parado em 2026-12-02T12:00:00.000Z (test/fixtures/relogio-fixo.ts).
+const CARIMBO = '2026-12-02T12-00-00-000Z';
+
+// Espera um trecho aparecer no stderr do servidor (a escrita no pipe pode chegar depois da resposta HTTP).
+async function noLog(trecho: string): Promise<void> {
+  for (let i = 0; i < 100 && !logErro.includes(trecho); i++) await new Promise((r) => setTimeout(r, 20));
+  ok(logErro.includes(trecho), `esperava "${trecho}" no stderr do servidor; veio:\n${logErro}`);
+}
 
 // As cópias de segurança progress.antes-<data>.json, em ordem de criação (o nome leva a data).
 async function copias(): Promise<string[]> {
@@ -110,11 +123,16 @@ test('xp igual ou maior: não guarda cópia', async () => {
   eq(JSON.parse(await readFile(dataFile, 'utf8')).xp, 50);
 });
 
-test('cópias seguidas (mesmo no mesmo milissegundo) não se sobrescrevem', async () => {
+test('cópias no mesmo milissegundo ganham -1, -2… e não se sobrescrevem', async () => {
+  // o relógio do servidor está parado (relogio-fixo.ts): toda cópia disputa o mesmo nome, e as n anteriores
+  // deste arquivo já ocuparam progress.antes-<CARIMBO>.json e os sufixos -1 até -(n - 1)
+  const nome = (k: number) => `progress.antes-${CARIMBO}${k ? '-' + k : ''}.json`;
   const antes = await copias();
+  const n = antes.length;
+  eq(antes, Array.from({ length: n }, (_, k) => nome(k)).sort());
   for (const xp of [40, 30, 20]) eq((await put({ v: 2, xp })).status, 200);
   const novas = (await copias()).filter((f) => !antes.includes(f));
-  eq(novas.length, 3);
+  eq(novas.sort(), [n, n + 1, n + 2].map(nome).sort());
   const xps = await Promise.all(novas.map(async (f) => JSON.parse(await readFile(path.join(dir, f), 'utf8')).xp));
   eq(xps.sort((a, b) => b - a), [50, 40, 30]);
 });
@@ -128,5 +146,6 @@ test('sem conseguir ler o arquivo para a cópia, recusa a gravação e não toca
     await chmod(dataFile, 0o644);
   }
   eq(await readFile(dataFile, 'utf8'), conteudo);
+  await noLog('a gravação foi recusada');
   eq((await put({ v: 2, xp: 60 })).status, 200); // a fila de gravação segue funcionando
 });
