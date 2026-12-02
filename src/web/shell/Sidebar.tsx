@@ -38,7 +38,7 @@ function etapaAberta(route: Route, modulo: string | null, s: Progress, idx: Cont
   return passo ? idx.etapaOf.get(passo.module.id)?.num ?? null : null;
 }
 
-/** O rótulo de sincronização (public/app.js:142-150), também mostrado em Ajustes. */
+/** O rótulo de sincronização, também mostrado em Ajustes. */
 export function syncLabel(sync: Sync, dataFile: string | null): string {
   if (sync === 'loading') return 'Carregando seu progresso…';
   if (sync === 'disk') return `Progresso salvo em ${dataFile || 'data/progress.json'}.`;

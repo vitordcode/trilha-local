@@ -1,4 +1,4 @@
-// Módulo (public/app.js:618-656): "em breve" (conteúdo em preparação, tópicos e projeto), bloqueado (pela
+// Módulo: "em breve" (conteúdo em preparação, tópicos e projeto), bloqueado (pela
 // etapa, em partes.tsx) e o normal, com objetivos, lições e o projeto. A partir de 1280px os objetivos e
 // o progresso ficam fixos à direita das lições.
 import type { ExerciseType, Lesson, PlannedModule, WrittenModule } from '../../content/schema.ts';
@@ -9,7 +9,7 @@ import { Inline, Markdown } from '../ui/Markdown.tsx';
 import { TecTag } from '../ui/TecTag.tsx';
 import { cls, MigalhasModulo, ModuloFechado, pct, rotuloModulo } from './partes.tsx';
 
-/** "2 quiz · 1 lacunas · 1 desafios", como o countTypes da v1 (public/app.js:651-656). */
+/** "2 quiz · 1 lacunas · 1 desafios", como o countTypes da v1. */
 function tipos(l: Lesson): string {
   const c = new Map<ExerciseType, number>();
   for (const e of l.exercises) c.set(e.type, (c.get(e.type) ?? 0) + 1);

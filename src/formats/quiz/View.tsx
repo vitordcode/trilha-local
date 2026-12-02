@@ -1,4 +1,4 @@
-// Quiz: opções A–F. A errada fica marcada e desativada; a certa resolve (public/app.js:718-722, 763-782).
+// Quiz: opções A–F. A errada fica marcada e desativada; a certa resolve.
 import { useState } from 'react';
 import type { Apoio } from '../../content/schema.ts';
 import type { FormatViewProps } from '../../web/exercise/types.ts';

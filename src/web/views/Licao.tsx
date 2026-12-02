@@ -1,4 +1,4 @@
-// Lição (public/app.js:658-673): a teoria e os exercícios numa coluna, e "Nesta lição" fixo à direita
+// Lição: a teoria e os exercícios numa coluna, e "Nesta lição" fixo à direita
 // (a partir de 1280px) com o índice dos exercícios, o progresso e as referências. No fim, o próximo passo.
 import { useState } from 'react';
 import type { Lesson, WrittenModule } from '../../content/schema.ts';
@@ -27,7 +27,7 @@ export function Licao({ id }: { id: string }) {
   const hit = idx.lessons.get(id);
   if (!hit) return null;
   const { lesson, module } = hit;
-  // como na v1 (public/app.js:660), lição de etapa fechada mostra a tela de módulo bloqueado
+  // como na v1, lição de etapa fechada mostra a tela de módulo bloqueado
   if (!isModuleOpen(state, idx, module.id)) return <ModuloFechado module={module} />;
   return <LicaoAberta lesson={lesson} module={module} />;
 }

@@ -1,4 +1,4 @@
-// Projeto do módulo (public/app.js:972-1073): enunciado, estrutura sugerida, requisitos, "Se quiser ir além",
+// Projeto do módulo: enunciado, estrutura sugerida, requisitos, "Se quiser ir além",
 // a entrega no editor (gravada com debounce de 600 ms), o prompt de revisão para o Claude com a resposta em
 // JSON, "Marcar como feito" quando todos os requisitos estão marcados e o retorno da revisão.
 // A partir de 1280px, o enunciado fica à esquerda e a entrega à direita.
@@ -15,7 +15,7 @@ import { Inline, Markdown } from '../ui/Markdown.tsx';
 import { PromptModal } from '../ui/PromptModal.tsx';
 import { MigalhasModulo, ModuloFechado } from './partes.tsx';
 
-/** O prompt da v1 (public/app.js:1016-1038), com o revisor sênior da tecnologia do módulo. */
+/** O prompt da v1, com o revisor sênior da tecnologia do módulo. */
 function promptRevisao(m: WrittenModule, p: Project, code: string, idx: ContentIndex): string {
   const tec = idx.tec.get(m.tecnologia)?.nome ?? m.tecnologia;
   return `Você é um revisor sênior de ${tec} corrigindo o projeto de um desenvolvedor fullstack brasileiro que está aprofundando ${tec}. Seja rigoroso e específico, como num code review de PR. Responda em português do Brasil.
@@ -47,7 +47,7 @@ Responda SOMENTE com JSON válido neste formato:
 const lista = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 const texto = (x: unknown): string => (x == null ? '' : String(x));
 
-/** O retorno da revisão (public/app.js:999-1008). */
+/** O retorno da revisão. */
 function Retorno({ f }: { f: ReviewFeedback }) {
   const fortes = lista(f.pontos_fortes);
   const problemas = lista(f.problemas).filter((p): p is Record<string, unknown> => typeof p === 'object' && p !== null);

@@ -1,4 +1,4 @@
-// Conquistas (public/app.js:1094-1109): a grade de conquistas, "Como o XP funciona" (com os valores de
+// Conquistas: a grade de conquistas, "Como o XP funciona" (com os valores de
 // FORMAT_DEFS e XP) ao lado a partir de 1280px, e os 30 Nv com o XP de cada um.
 import { CONQUISTAS, LEVEL_TITLES, levelInfo, threshold, XP } from '../../engine/index.ts';
 import { FORMAT_DEFS } from '../../formats/defs.ts';

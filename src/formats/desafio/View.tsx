@@ -1,6 +1,6 @@
 // Desafio: editor com o rascunho, testes no Node, dica do Claude (prompt para copiar), restaurar o
 // código inicial e ver os testes. Rodar o código inicial sem mudança não conta como erro; a solução de
-// referência aparece a partir de 3 erros (public/app.js:746-757, 834-876, 878-900, 944-956).
+// referência aparece a partir de 3 erros.
 import { useEffect, useRef, useState } from 'react';
 import { IDX } from '../../content/index.ts';
 import type { Apoio } from '../../content/schema.ts';

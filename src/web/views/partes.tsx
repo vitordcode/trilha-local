@@ -62,7 +62,7 @@ export function MigalhasModulo({ module, fim }: { module: Module; fim?: string }
 }
 
 /**
- * Módulo de uma etapa fechada (public/app.js:630-636, agora com o bloqueio da etapa). Vale para o módulo,
+ * Módulo de uma etapa fechada (como na v1, agora com o bloqueio da etapa). Vale para o módulo,
  * as lições e o projeto. Enquanto a abertura lê o disco, não decide: um navegador sem cópia local
  * mostraria "bloqueado" por um instante antes de o progresso chegar.
  */
@@ -111,7 +111,7 @@ export function ModuloCard({ m, n, liberada }: { m: Module; n: string; liberada:
   );
 }
 
-/** Conquista (public/app.js:1090-1093): o código, o nome e, se ganha, a data. */
+/** Conquista: o código, o nome e, se ganha, a data. */
 export function ConquistaCard({ a }: { a: Conquista }) {
   const { state } = useTrilha();
   const got = state.achievements[a.id];

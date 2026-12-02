@@ -1,4 +1,4 @@
-// Marcação em texto: escape, realce de sintaxe e o markdown mínimo da v1 (public/app.js:154,217-300).
+// Marcação em texto: escape, realce de sintaxe e o markdown mínimo da v1.
 // Devolve HTML como string e não toca no DOM, para rodar também nos testes em Node.
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };

@@ -1,4 +1,4 @@
-// Ajustes (public/app.js:1110-1127 e as ações 1292-1314): modo livre, meta diária, copiar e restaurar o
+// Ajustes: modo livre, meta diária, copiar e restaurar o
 // backup, apagar o progresso e o rótulo de sincronização. Restaurar SUBSTITUI o progresso inteiro; um texto
 // que não é backup mostra o erro e não muda nada.
 import { useEffect, useState } from 'react';

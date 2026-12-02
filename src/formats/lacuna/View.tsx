@@ -1,5 +1,5 @@
 // Lacuna: campos no meio do código, com a largura da maior resposta. Enter verifica; "Ver resposta"
-// aparece a partir de 2 erros (public/app.js:724-737, 784-810).
+// aparece a partir de 2 erros.
 import { useRef, useState } from 'react';
 import type { Apoio } from '../../content/schema.ts';
 import { Revelada } from '../../web/exercise/partes.tsx';

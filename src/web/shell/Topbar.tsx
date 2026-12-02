@@ -1,4 +1,4 @@
-// Topo da v1 (public/app.js:520-536): Nv com a barra de XP, meta do dia e sequência.
+// Topo da v1: Nv com a barra de XP, meta do dia e sequência.
 // Com a barra lateral recolhida, aparece o botão para mostrá-la de novo.
 import { dayKey, levelInfo, streak } from '../../engine/index.ts';
 import { useTrilha } from '../store.tsx';

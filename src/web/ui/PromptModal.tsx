@@ -1,4 +1,4 @@
-// O prompt para colar numa conversa com o Claude (public/app.js:1175-1185 e as ações copy-prompt e accept-answer).
+// O prompt para colar numa conversa com o Claude.
 // Com `acceptJson`, há um segundo campo para colar a resposta em JSON e registrar a revisão.
 import { useRef, useState } from 'react';
 import type { ReviewFeedback } from '../../engine/index.ts';

@@ -1,4 +1,4 @@
-// Playground (public/app.js:1130-1172): qualquer código no Node da máquina, em ESM ou CommonJS, com
+// Playground: qualquer código no Node da máquina, em ESM ou CommonJS, com
 // argumentos. O código, o formato e os argumentos ficam em drafts.__playground (debounce de 600 ms e na
 // hora de executar). A partir de 1280px, o editor fica à esquerda e a saída à direita.
 import { useEffect, useRef, useState } from 'react';

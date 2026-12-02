@@ -1,4 +1,4 @@
-// Exemplo resolvido: o código, a saída esperada, "Executar no Node" e o botão "Entendi" (public/app.js:693-698, 1254-1259).
+// Exemplo resolvido: o código, a saída esperada, "Executar no Node" e o botão "Entendi".
 import { useState } from 'react';
 import type { Apoio } from '../../content/schema.ts';
 import { ExecBox } from '../../web/exercise/partes.tsx';

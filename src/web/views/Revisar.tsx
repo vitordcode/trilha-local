@@ -1,4 +1,4 @@
-// Revisar (public/app.js:1077-1089): um item da fila por vez, no modo revisão (+3 XP por acerto).
+// Revisar: um item da fila por vez, no modo revisão (+3 XP por acerto).
 // O item em tela fica fixo até "Próximo item" ou "Pular por agora", mesmo depois de sair da fila ao ser
 // resolvido. A posição na fila vale para a sessão da aba.
 import { useEffect, useState } from 'react';

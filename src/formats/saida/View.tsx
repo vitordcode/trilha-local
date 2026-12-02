@@ -1,5 +1,5 @@
 // Prever a saída: compara linha a linha, sem diferenciar aspas e espaços; "Ver resposta" a partir
-// de 2 erros e, depois de resolver, "Executar no Node e conferir" (public/app.js:739-744, 812-832, 902-926).
+// de 2 erros e, depois de resolver, "Executar no Node e conferir".
 import { useState } from 'react';
 import type { Apoio } from '../../content/schema.ts';
 import { ExecBox, Revelada } from '../../web/exercise/partes.tsx';

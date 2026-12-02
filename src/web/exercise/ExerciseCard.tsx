@@ -1,4 +1,4 @@
-// Cartão do exercício (public/app.js:700-711): cabeçalho, enunciado, "o que se espera", "Onde consultar",
+// Cartão do exercício: cabeçalho, enunciado, "o que se espera", "Onde consultar",
 // dicas em escada, a tela do formato, a explicação depois de resolver, "Praticar de novo (sem XP)" e
 // "Próximo exercício" / "Próximo item". Aqui moram o XP, `missed`/`hinted` e o rascunho do desafio.
 import { useRef, useState } from 'react';

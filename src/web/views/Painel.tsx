@@ -1,4 +1,4 @@
-// Painel (public/app.js:559-607): "Continuar", as etapas em grade de cartões, a linha "Por tecnologia" e as
+// Painel: "Continuar", as etapas em grade de cartões, a linha "Por tecnologia" e as
 // conquistas recentes. Ao lado, a partir de 1280px, Nv, XP, sequência, exercícios e o mapa de calor de 16 semanas;
 // abaixo disso, esses blocos vêm logo depois do "Continuar".
 import type { ReactNode } from 'react';
@@ -53,7 +53,7 @@ function EtapaCard({ e, atual }: { e: Etapa; atual: boolean }) {
   );
 }
 
-/** Mapa de calor das últimas 16 semanas (public/app.js:584-599), uma coluna por semana. */
+/** Mapa de calor das últimas 16 semanas, uma coluna por semana. */
 function MapaDeCalor() {
   const { state } = useTrilha();
   const semanas = 16;

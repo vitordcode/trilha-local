@@ -1,5 +1,5 @@
 // Pedaços repetidos entre os formatos e a lição: "Onde consultar", "Executar no Node" (e a saída dele,
-// que o playground também usa), console.log e o aviso de resposta revelada (public/app.js:686-689, 858-861, 902-926).
+// que o playground também usa), console.log e o aviso de resposta revelada.
 import { useState } from 'react';
 import type { Ref } from '../../content/schema.ts';
 import type { ExemploEx } from '../../formats/exemplo/schema.ts';
@@ -70,7 +70,7 @@ export function ExecBox({ ex, label, nota }: { ex: ExemploEx | SaidaEx; label: s
   );
 }
 
-/** stdout, stderr, código de saída, tempo e versão do Node de uma execução (public/app.js:906-913). */
+/** stdout, stderr, código de saída, tempo e versão do Node de uma execução. */
 export function SaidaExec({ saida, node }: { saida: ScriptResult; node: string | null }) {
   return (
     <>
