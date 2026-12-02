@@ -105,18 +105,32 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
   }, []);
 
   // Liga o iframe recém-montado: a prévia (com o console) ou os testes. A limpeza solta o ouvinte e cancela a execução.
+  // As duas ligações ficam para a próxima tarefa: ao montar, o StrictMode roda o efeito, limpa e roda de novo na hora,
+  // e um segundo srcdoc logo depois do primeiro às vezes se perde no Chromium (o iframe fica com o documento do token
+  // antigo, as mensagens dele são ignoradas e a prévia "trava" em 8 s). Adiado, só a última rodada mexe no iframe.
+  // Os testes seguem a mesma regra, para nenhuma rodada do efeito pôr dois srcdoc no mesmo iframe.
   useEffect(() => {
     if (!palco) return;
     const el = iframe.current;
     if (palco.modo === 'previa') {
       if (!el) return;
-      return mostrarPrevia(el, palco.arquivos, (l) => setLinhas((ls) => [...ls, l].slice(-MAX_LINHAS)), () => setPalco(null));
+      const arquivos = palco.arquivos;
+      let desligar: (() => void) | undefined;
+      const t = setTimeout(() => {
+        desligar = mostrarPrevia(el, arquivos, (l) => setLinhas((ls) => [...ls, l].slice(-MAX_LINHAS)), () => setPalco(null));
+      }, 0);
+      return () => {
+        clearTimeout(t);
+        desligar?.();
+      };
     }
     const p = palco;
     // Cancela quando o código muda (p.signal, de execucoes.editar) ou quando o React desmonta este iframe.
     const limpeza = new AbortController();
     const signal = AbortSignal.any([p.signal, limpeza.signal]);
-    void (async () => {
+    // Limpo antes de começar, não roda nem solta a trava: é a mesma regra da limpeza abaixo (no StrictMode a rodada
+    // seguinte do efeito faz a execução e solta; ao desmontar não sobra nada para soltar).
+    const t = setTimeout(() => void (async () => {
       try {
         if (!el) return;
         const r = await rodarTela(el, { arquivos: p.arquivos, tests: ex.tests }, { signal });
@@ -126,8 +140,11 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
         // desmontar não sobra nada para soltar. O palco não troca no meio de um teste sem execucoes.editar() antes.
         if (!limpeza.signal.aborted) soltar(p.g);
       }
-    })();
-    return () => limpeza.abort();
+    })(), 0);
+    return () => {
+      clearTimeout(t);
+      limpeza.abort();
+    };
   }, [palco]);
 
   function soltar(g: number) {
