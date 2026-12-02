@@ -85,11 +85,15 @@ export function ModuloFechado({ module }: { module: Module }) {
   );
 }
 
-/** Cartão de módulo na etapa e na tecnologia: etiqueta, rótulo, "Para ir além", resumo e a porcentagem. */
+/**
+ * Cartão de módulo na etapa e na tecnologia: etiqueta, rótulo, "Para ir além", resumo e a porcentagem.
+ * O cadeado espera a abertura ler o disco, como o ModuloFechado.
+ */
 export function ModuloCard({ m, n, liberada }: { m: Module; n: string; liberada: boolean }) {
-  const { state, idx } = useTrilha();
+  const { state, idx, sync } = useTrilha();
   const st = moduleStats(state, m);
-  const fechado = !m.planned && !liberada;
+  const esperando = !m.planned && !liberada && sync === 'loading';
+  const fechado = !m.planned && !liberada && !esperando;
   return (
     <a className={cls('mod-card', fechado && 'locked', m.planned && 'soon')} href={`#${m.id}`} data-mod={m.id}>
       <span className="n">{n}</span>
@@ -102,7 +106,7 @@ export function ModuloCard({ m, n, liberada }: { m: Module; n: string; liberada:
         <span className="muted small">{m.summary}</span>
         {!m.planned && <span className="bar"><i style={{ width: pct(st.pct) }} /></span>}
       </span>
-      <span className="p">{m.planned ? 'em breve' : fechado ? <span title="Etapa fechada"><LockIcon /></span> : pct(st.pct)}</span>
+      <span className="p">{m.planned ? 'em breve' : fechado ? <span title="Etapa fechada"><LockIcon /></span> : esperando ? null : pct(st.pct)}</span>
     </a>
   );
 }

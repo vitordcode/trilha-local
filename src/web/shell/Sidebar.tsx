@@ -50,15 +50,18 @@ export function Sidebar({ route, open, onCollapse }: { route: Route; open: boole
   const revisar = reviewQueue(state, idx).length;
   const modulo = moduloDaRota(route, idx);
   const aberta = etapaAberta(route, modulo, state, idx);
+  // Cadeados só depois de a abertura ler o disco: um navegador sem cópia local mostraria todos por um instante.
+  const decidido = sync !== 'loading';
 
   function linhaModulo(m: Module, liberada: boolean) {
     const ativo = modulo === m.id;
+    const fechado = !m.planned && !liberada && decidido;
     const fim = m.planned
       ? <span className="mod-pct" title="em breve">·</span>
-      : liberada ? <span className="mod-pct">{pct(moduleStats(state, m).pct)}</span> : <LockIcon />;
+      : liberada ? <span className="mod-pct">{pct(moduleStats(state, m).pct)}</span> : fechado ? <LockIcon /> : null;
     return (
       <Fragment key={m.id}>
-        <a href={`#${m.id}`} className={cls(ativo && 'active', m.planned && 'soon', !m.planned && !liberada && 'locked')} title={m.planned ? 'Em breve' : undefined}>
+        <a href={`#${m.id}`} className={cls(ativo && 'active', m.planned && 'soon', fechado && 'locked')} title={m.planned ? 'Em breve' : undefined}>
           <TecTag slug={m.tecnologia} />
           <span className="mod-title">{m.tecnologia === 'node' && <span className="mod-n">{pad(m.num)} </span>}{m.title}</span>
           {fim}
@@ -104,13 +107,14 @@ export function Sidebar({ route, open, onCollapse }: { route: Route; open: boole
         <div className="tree-label">Jornada</div>
         {idx.conteudo.etapas.map((e) => {
           const liberada = isEtapaUnlocked(state, idx, e.num);
+          const fechada = !liberada && decidido;
           const st = etapaStats(state, idx, e);
           return (
             <Fragment key={e.num}>
-              <a href={href({ kind: 'etapa', num: e.num })} className={cls(route.kind === 'etapa' && route.num === e.num && 'active', !liberada && 'locked')} title={liberada ? undefined : 'Etapa bloqueada'}>
+              <a href={href({ kind: 'etapa', num: e.num })} className={cls(route.kind === 'etapa' && route.num === e.num && 'active', fechada && 'locked')} title={fechada ? 'Etapa bloqueada' : undefined}>
                 <span className="mod-num">{e.num}</span>
                 <span className="mod-title">{e.titulo}</span>
-                {!liberada ? <LockIcon /> : <span className="mod-pct">{st.emBreve ? 'em breve' : pct(st.pct)}</span>}
+                {fechada ? <LockIcon /> : liberada && <span className="mod-pct">{st.emBreve ? 'em breve' : pct(st.pct)}</span>}
               </a>
               {aberta === e.num && (
                 <div className="mods">

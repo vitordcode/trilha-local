@@ -1,6 +1,6 @@
-// Gravação com debounce (600 ms, como na v1) para o que se digita num editor: a entrega do projeto e o
-// playground. O que ainda não foi gravado sai na hora ao desmontar e no `pagehide` (o store chama `agora`
-// antes do PUT final), o mesmo caminho do rascunho do desafio em ExerciseCard.
+// Gravação com debounce (600 ms, como na v1) para o que se digita num editor: o rascunho do exercício
+// (ExerciseCard), a entrega do projeto e o playground. O que ainda não foi gravado sai na hora ao desmontar
+// e no `pagehide` (o store chama `agora` antes do PUT final, com keepalive).
 import { useCallback, useEffect, useRef } from 'react';
 import { useTrilha } from './store.tsx';
 

@@ -1,20 +1,20 @@
 // Cartão do exercício (public/app.js:700-711): cabeçalho, enunciado, "o que se espera", "Onde consultar",
 // dicas em escada, a tela do formato, a explicação depois de resolver, "Praticar de novo (sem XP)" e
 // "Próximo exercício" / "Próximo item". Aqui moram o XP, `missed`/`hinted` e o rascunho do desafio.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ComponentType } from 'react';
 import type { Exercise } from '../../content/schema.ts';
 import { FORMAT_DEFS } from '../../formats/defs.ts';
 import { FORMAT_VIEWS } from '../../formats/registry.ts';
 import { recordAttempt, revealInReview, setDraft, solve, XP } from '../../engine/index.ts';
 import type { Mode, Progress } from '../../engine/index.ts';
+import { useAdiado } from '../adiado.ts';
 import { useTrilha } from '../store.tsx';
 import { Inline, Markdown } from '../ui/Markdown.tsx';
 import { Refs } from './partes.tsx';
 import type { FormatViewProps } from './types.ts';
 
 const NIVEL = { 1: 'fácil', 2: 'médio', 3: 'desafiador' } as const;
-const RASCUNHO_MS = 600;
 
 const semRascunho = (s: Progress, id: string): Progress => {
   if (!(id in s.drafts)) return s;
@@ -22,42 +22,6 @@ const semRascunho = (s: Progress, id: string): Progress => {
   delete drafts[id];
   return { ...s, drafts };
 };
-
-/**
- * Rascunho com debounce de 600 ms. O que ainda não foi gravado sai na hora ao desmontar e no `pagehide`:
- * o store chama `gravar` antes do PUT final (com keepalive), e `apply` já grava no localStorage na hora.
- */
-function useRascunho(id: string): { mudar(v: string): void; descartar(): void } {
-  const { apply, antesDeSair } = useTrilha();
-  const pendente = useRef<{ v: string; timer: ReturnType<typeof setTimeout> } | null>(null);
-
-  const descartar = useCallback(() => {
-    if (pendente.current) clearTimeout(pendente.current.timer);
-    pendente.current = null;
-  }, []);
-
-  const gravar = useCallback(() => {
-    const p = pendente.current;
-    if (!p) return;
-    descartar();
-    apply((s) => setDraft(s, id, p.v));
-  }, [apply, id, descartar]);
-
-  useEffect(() => {
-    const cancelar = antesDeSair(gravar);
-    return () => {
-      cancelar();
-      gravar();
-    };
-  }, [antesDeSair, gravar]);
-
-  const mudar = useCallback((v: string) => {
-    descartar();
-    pendente.current = { v, timer: setTimeout(gravar, RASCUNHO_MS) };
-  }, [gravar, descartar]);
-
-  return { mudar, descartar };
-}
 
 export function ExerciseCard({ ex, n, mode, onNext }: {
   ex: Exercise;
@@ -75,7 +39,9 @@ export function ExerciseCard({ ex, n, mode, onNext }: {
   const [fim, setFim] = useState<'solved' | 'revealed' | null>(null);
   // Cópia síncrona de missed/hinted: um teste que termina depois de pedir uma dica não lê valor velho.
   const tentativa = useRef({ missed: 0, hinted: false, fechado: false });
-  const rascunho = useRascunho(ex.id);
+  // Rascunho com debounce de 600 ms; o pendente sai na hora ao desmontar e no `pagehide` (useAdiado).
+  // O cartão tem `key` com o id do exercício, então o id não muda com um rascunho pendente.
+  const rascunho = useAdiado<string>((v) => apply((s) => setDraft(s, ex.id, v)));
 
   const salvo = mode === 'normal' && !!state.done[ex.id];
   const solved = salvo || fim !== null;

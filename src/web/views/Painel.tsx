@@ -22,19 +22,22 @@ function Continuar({ passo }: { passo: NextStep | null }) {
 }
 
 function EtapaCard({ e, atual }: { e: Etapa; atual: boolean }) {
-  const { state, idx } = useTrilha();
+  const { state, idx, sync } = useTrilha();
   const liberada = isEtapaUnlocked(state, idx, e.num);
+  // Enquanto a abertura lê o disco, não decide: um navegador sem cópia local mostraria cadeados por um instante.
+  const fechada = !liberada && sync !== 'loading';
   const st = etapaStats(state, idx, e);
   const mods = e.modulos.map((id) => idx.modules.get(id)).filter((m): m is Module => !!m);
   const breve = mods.filter((m) => m.planned).length;
   const tecs = [...new Set(mods.map((m) => m.tecnologia))];
-  const libera = liberada ? null : etapaQueLibera(state, idx, e.num);
+  const libera = fechada ? etapaQueLibera(state, idx, e.num) : null;
   let status: ReactNode;
-  if (!liberada) status = <span className="etapa-lock"><LockIcon /> abre com {Math.round(UNLOCK_PCT * 100)}% da Etapa {libera?.etapa.num ?? e.num - 1}</span>;
+  if (fechada) status = <span className="etapa-lock"><LockIcon /> abre com {Math.round(UNLOCK_PCT * 100)}% da Etapa {libera?.etapa.num ?? e.num - 1}</span>;
+  else if (!liberada) status = <span className="muted small">Carregando seu progresso…</span>;
   else if (st.emBreve) status = <span className="tag">em breve</span>;
   else status = <><div className="bar"><i style={{ width: pct(st.pct) }} /></div><span className="mono small">{pct(st.pct)}</span></>;
   return (
-    <a className={cls('card etapa-card', !liberada && 'locked', atual && 'atual')} href={`#etapa-${e.num}`} data-etapa={e.num}>
+    <a className={cls('card etapa-card', fechada && 'locked', atual && 'atual')} href={`#etapa-${e.num}`} data-etapa={e.num}>
       <div className="etapa-top">
         <span className="etapa-num">{e.num}</span>
         <h3>{e.titulo}</h3>

@@ -18,7 +18,7 @@ import { MigalhasModulo, ModuloFechado } from './partes.tsx';
 /** O prompt da v1 (public/app.js:1016-1038), com o revisor sênior da tecnologia do módulo. */
 function promptRevisao(m: WrittenModule, p: Project, code: string, idx: ContentIndex): string {
   const tec = idx.tec.get(m.tecnologia)?.nome ?? m.tecnologia;
-  return `Você é um revisor sênior de ${tec} corrigindo o projeto de um desenvolvedor fullstack brasileiro que está aprofundando Node.js. Seja rigoroso e específico, como num code review de PR. Responda em português do Brasil.
+  return `Você é um revisor sênior de ${tec} corrigindo o projeto de um desenvolvedor fullstack brasileiro que está aprofundando ${tec}. Seja rigoroso e específico, como num code review de PR. Responda em português do Brasil.
 
 Módulo ${m.num}: ${m.title}
 Projeto: ${p.title}
@@ -36,7 +36,7 @@ CODIGO>>>
 
 Regras:
 - Aprove somente se TODOS os requisitos obrigatórios forem atendidos e não houver bug grave.
-- Aponte problemas de corretude, tratamento de erros, uso das APIs do Node e legibilidade.
+- Aponte problemas de corretude, tratamento de erros, uso das APIs de ${tec} e legibilidade.
 - Não reescreva o projeto. Sugestões curtas, com no máximo 4 linhas de código cada.
 
 Responda SOMENTE com JSON válido neste formato:
