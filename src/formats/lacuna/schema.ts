@@ -11,7 +11,7 @@ export interface LacunaEx extends ExBase {
 
 export const def: FormatDef<'lacuna'> = {
   type: 'lacuna',
-  label: 'Lacuna',
-  plural: 'Lacunas',
+  label: 'lacuna',
+  plural: 'lacunas',
   xp: { base: 10, firstTry: 5 },
 };

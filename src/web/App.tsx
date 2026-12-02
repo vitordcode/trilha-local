@@ -5,6 +5,8 @@ import { useRoute } from './router.ts';
 import type { Route } from './router.ts';
 import { Layout } from './shell/Layout.tsx';
 import { TrilhaProvider } from './store.tsx';
+import { Licao } from './views/Licao.tsx';
+import { Revisar } from './views/Revisar.tsx';
 
 function titulo(route: Route): string {
   switch (route.kind) {
@@ -22,6 +24,8 @@ function titulo(route: Route): string {
 }
 
 function Tela({ route }: { route: Route }) {
+  if (route.kind === 'licao') return <Licao key={route.id} id={route.id} />;
+  if (route.kind === 'revisar') return <Revisar />;
   return <div className="head"><h1>{titulo(route)}</h1></div>;
 }
 

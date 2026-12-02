@@ -4,15 +4,17 @@
 .main { overflow-y: auto; display: flex; flex-direction: column; min-width: 0; }
 .content { padding: 28px; width: 100%; max-width: 1600px; margin-inline: auto; display: flex; flex-direction: column; gap: 22px; }
 
-/* Lição: texto corrido numa coluna de leitura (~72 caracteres) e painel fixo à direita.
-   Os filhos ficam na coluna do texto; .side vai para a direita e .full ocupa as duas. */
-.page-lesson { display: grid; grid-template-columns: minmax(0, 72ch) 300px; justify-content: space-between; gap: 22px 32px; align-items: start; }
-.page-lesson > * { grid-column: 1; }
-.page-lesson > .side { grid-column: 2; grid-row: 1; position: sticky; top: 78px; }
-.page-lesson > .full { grid-column: 1 / -1; }
+/* Lição: a coluna da lição e o painel "Nesta lição" fixo à direita. Teoria, cartões e o próximo passo
+   ficam todos em .lesson-col, para o painel acompanhar a rolagem da lição inteira. O texto corrido segue
+   na coluna de leitura (.theory, ~72 caracteres); os cartões ocupam a coluna toda. */
+.page-lesson { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 22px 28px; align-items: start; }
+.page-lesson > .lesson-col { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.page-lesson > .side { grid-column: 2; grid-row: 1; position: sticky; top: 78px; max-height: calc(100vh - 96px); overflow-y: auto; }
 
 /* Exercício com código: enunciado à esquerda, editor e resultado à direita */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 22px; align-items: start; }
+.ex-card .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+.ex-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 /* Painel: as etapas em grade de cartões */
 .grid-etapas { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
@@ -23,11 +25,13 @@
   .app.collapsed .sidebar { display: none; }
 }
 
-/* Abaixo de 1280px: uma coluna larga; o painel da lição desce e o editor vai para baixo do enunciado */
+/* Abaixo de 1280px: uma coluna larga; "Nesta lição" vira um índice antes da teoria e o editor vai para baixo do enunciado */
 @media (max-width: 1279px) {
   .page-lesson { grid-template-columns: minmax(0, 1fr); }
-  .page-lesson > .side { grid-column: 1; grid-row: auto; position: static; }
-  .split { grid-template-columns: minmax(0, 1fr); }
+  .page-lesson > .side { grid-column: 1; grid-row: 1; position: static; max-height: none; }
+  .page-lesson > .lesson-col { grid-row: 2; }
+  .lesson-index ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+  .split, .ex-card .split { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Celular, como na v1 (public/index.html:244-252) */

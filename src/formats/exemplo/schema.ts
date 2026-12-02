@@ -14,8 +14,8 @@ export interface ExemploEx extends ExBase {
 
 export const def: FormatDef<'exemplo'> = {
   type: 'exemplo',
-  label: 'Exemplo',
-  plural: 'Exemplos',
+  label: 'exemplo resolvido',
+  plural: 'exemplos resolvidos',
   xp: { base: 3, firstTry: 0 },
   requires: ['node'],
 };

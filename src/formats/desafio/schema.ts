@@ -10,8 +10,8 @@ export interface DesafioEx extends ExBase {
 
 export const def: FormatDef<'desafio'> = {
   type: 'desafio',
-  label: 'Desafio',
-  plural: 'Desafios',
+  label: 'desafio',
+  plural: 'desafios',
   xp: { base: 30, firstTry: 10 },
   requires: ['node'],
 };

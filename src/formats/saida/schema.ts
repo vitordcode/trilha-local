@@ -15,8 +15,8 @@ export interface SaidaEx extends ExBase {
 
 export const def: FormatDef<'saida'> = {
   type: 'saida',
-  label: 'Prever a saída',
-  plural: 'Prever a saída',
+  label: 'prever saída',
+  plural: 'prever saída',
   xp: { base: 10, firstTry: 5 },
   requires: ['node'],
 };

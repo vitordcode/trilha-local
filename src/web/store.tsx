@@ -1,7 +1,7 @@
 // Estado da trilha na interface: liga a persistência (persistencia.ts) ao React e mostra os eventos
 // do engine como avisos (toasts) e o modal de subida de Nv. O engine é puro; quem carimba `updatedAt`
 // e grava (localStorage na hora, disco com debounce) é a persistência.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { IDX } from '../content/index.ts';
 import type { ContentIndex } from '../content/index.ts';
@@ -25,6 +25,11 @@ export interface Trilha {
   /** Exercícios refeitos sem XP nesta sessão. */
   practice: Set<string>;
   setPractice(id: string, on: boolean): void;
+  /**
+   * Quem segura uma alteração com debounce (o rascunho do desafio) registra aqui a função que a grava
+   * na hora: o `pagehide` chama todas antes do PUT final, para ela entrar nele. Devolve o cancelamento.
+   */
+  antesDeSair(fn: () => void): () => void;
 }
 
 const depsDoNavegador = (): PersistenciaDeps => ({
@@ -62,6 +67,7 @@ export function TrilhaProvider({ children }: { children: ReactNode }) {
   const [dataFile, setDataFile] = useState<string | null>(null);
   const [practice, setPracticeSet] = useState<Set<string>>(() => new Set());
   const [subida, setSubida] = useState<Subida | null>(null);
+  const pendentes = useRef(new Set<() => void>());
 
   useEffect(() => {
     let vivo = true;
@@ -72,7 +78,10 @@ export function TrilhaProvider({ children }: { children: ReactNode }) {
       eventos: (events, s) => avisar(events, s.xp, setSubida),
     });
     void p.abrir(() => vivo);
-    const sair = () => p.despedida();
+    const sair = () => {
+      for (const fn of pendentes.current) fn();
+      p.despedida();
+    };
     window.addEventListener('pagehide', sair);
     return () => {
       vivo = false;
@@ -91,9 +100,14 @@ export function TrilhaProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const antesDeSair = useCallback((fn: () => void) => {
+    pendentes.current.add(fn);
+    return () => { pendentes.current.delete(fn); };
+  }, []);
+
   const value = useMemo<Trilha>(
-    () => ({ state, idx: IDX, node, dataFile, sync, apply, practice, setPractice }),
-    [state, node, dataFile, sync, apply, practice, setPractice],
+    () => ({ state, idx: IDX, node, dataFile, sync, apply, practice, setPractice, antesDeSair }),
+    [state, node, dataFile, sync, apply, practice, setPractice, antesDeSair],
   );
 
   return (
