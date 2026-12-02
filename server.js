@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Servidor local da Trilha Node.js: serve a interface e executa seu código no Node de verdade.
+// Servidor local da Trilha Web: serve a interface e executa seu código no Node de verdade.
 // Só aceita conexões de 127.0.0.1: ele roda qualquer código que receber.
 import { createServer } from 'node:http';
-import { readFile, writeFile, rename, mkdir, stat, rm } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdir, stat, rm, copyFile } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
@@ -15,12 +15,14 @@ if (major < 22) {
 }
 
 const ROOT = import.meta.dirname;
-const PUBLIC = path.join(ROOT, 'public');
+const DEV = process.argv.includes('--dev');
+const PUBLIC = path.join(ROOT, 'dist');
 const DATA_FILE = process.env.TRILHA_DATA ?? path.join(ROOT, 'data', 'progress.json');
 const PORT = Number(process.env.PORT ?? 4321);
 const HOST = '127.0.0.1';
 const BODY_LIMIT = 5 * 1024 * 1024;
 const MAX_PARALLEL_RUNS = 4;
+let vite; // só existe em --dev: o Vite entra como middleware, na mesma porta
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -70,9 +72,26 @@ async function loadProgress() {
     throw err;
   }
 }
+// Antes de trocar um progresso v1 pelo v2, guarda uma cópia (uma vez só).
+async function backupV1() {
+  let atual;
+  try {
+    atual = JSON.parse(await readFile(DATA_FILE, 'utf8'));
+  } catch {
+    return; // sem arquivo (ou ilegível): nada a guardar
+  }
+  if ((atual?.v ?? 1) >= 2) return;
+  const bak = path.join(path.dirname(DATA_FILE), 'progress.v1.bak.json');
+  try {
+    await stat(bak);
+  } catch {
+    await copyFile(DATA_FILE, bak);
+  }
+}
 function saveProgress(data) {
   const run = writeChain.then(async () => {
     await mkdir(path.dirname(DATA_FILE), { recursive: true });
+    await backupV1();
     const tmp = DATA_FILE + '.tmp';
     await writeFile(tmp, JSON.stringify(data, null, 2));
     await rename(tmp, DATA_FILE);
@@ -104,16 +123,11 @@ async function serveStatic(req, res, pathname) {
   try {
     info = await stat(file);
   } catch {
+    if (rel === 'index.html') throw new HttpError(500, 'Rode npm start (ele gera o build) ou npm run dev');
     throw new HttpError(404, 'Arquivo não encontrado');
   }
   if (!info.isFile()) throw new HttpError(404, 'Arquivo não encontrado');
   const type = TYPES[path.extname(file)] ?? 'application/octet-stream';
-  if (rel === 'index.html') {
-    // marca a página como "versão local" antes de qualquer script rodar
-    const html = (await readFile(file, 'utf8')).replace('<script>window.__TRILHA_MODULES', '<script>window.__TRILHA_LOCAL = true; window.__TRILHA_MODULES');
-    res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
-    return res.end(html);
-  }
   res.writeHead(200, { 'content-type': type, 'content-length': info.size, 'cache-control': 'no-store' });
   await pipeline(createReadStream(file), res);
 }
@@ -158,6 +172,7 @@ async function handle(req, res) {
     }
   }
   if (pathname.startsWith('/api/')) throw new HttpError(404, 'Rota não encontrada');
+  if (vite) return vite.middlewares(req, res, () => sendJson(res, 404, { erro: 'Arquivo não encontrado' }));
   if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Método não permitido');
   return serveStatic(req, res, pathname);
 }
@@ -178,9 +193,14 @@ const server = createServer(async (req, res) => {
   }
 });
 
+if (DEV) {
+  const { createServer: createVite } = await import('vite');
+  vite = await createVite({ root: ROOT, server: { middlewareMode: true, ws: { server } }, appType: 'spa' });
+}
+
 await rm(RUNS_DIR, { recursive: true, force: true }); // sobras de execuções interrompidas
 server.listen(PORT, HOST, () => {
-  console.log(`\n  Trilha Node.js rodando em http://localhost:${PORT}`);
+  console.log(`\n  Trilha Web rodando em http://localhost:${PORT}${DEV ? ' (dev)' : ''}`);
   console.log(`  Node ${process.version} · progresso em ${path.relative(process.cwd(), DATA_FILE) || DATA_FILE}`);
   console.log('  Ctrl+C para sair\n');
 });
@@ -193,6 +213,7 @@ server.on('error', (err) => {
 function shutdown(signal) {
   console.log(`\n${signal} recebido, encerrando...`);
   server.close(async () => {
+    await vite?.close();
     await writeChain; // não perde a última gravação de progresso
     process.exit(0);
   });
