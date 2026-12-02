@@ -2,7 +2,7 @@
 // rodam nesse mesmo lugar da prévia, a 1024 px. A partir de 1100 px de janela, editor à esquerda e prévia à direita.
 // Cada execução e cada atualização da prévia monta um iframe NOVO (key que muda), irmão do anterior no mesmo pai:
 // um laço infinito deixa o iframe velho travado, e ele precisa sair da página antes de o próximo entrar (host.ts).
-// Rascunho, "intocado", `ocupado`, dica e "Ver resposta" seguem o desafio.
+// Rascunho, "intocado", `ocupado`, dica e "Ver resposta" seguem o desafio; a geração e a trava ficam em execucao.ts.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { IDX } from '../../content/index.ts';
@@ -17,15 +17,15 @@ import { CodeBlock } from '../../web/ui/CodeBlock.tsx';
 import { EditorLazy } from '../../web/ui/EditorLazy.tsx';
 import { LockIcon } from '../../web/ui/Icons.tsx';
 import { PromptModal } from '../../web/ui/PromptModal.tsx';
+import { criarExecucoes } from './execucao.ts';
 import { gravarRascunho, lerRascunho } from './rascunho.ts';
 import type { TelaEx } from './schema.ts';
 
 type Ex = TelaEx & Apoio;
 type Codigos = Record<string, string>;
 type Largura = 'ajustar' | 390 | 768 | 1024;
-type Palco =
-  | { id: number; modo: 'previa'; arquivos: ArquivoTela[] }
-  | { id: number; modo: 'teste'; arquivos: ArquivoTela[]; geracao: number; intocado: boolean };
+type PalcoTeste = { id: number; modo: 'teste'; arquivos: ArquivoTela[]; g: number; signal: AbortSignal; intocado: boolean };
+type Palco = { id: number; modo: 'previa'; arquivos: ArquivoTela[] } | PalcoTeste;
 interface Linha { nivel: 'log' | 'erro'; texto: string }
 
 const LARGURAS: Largura[] = ['ajustar', 390, 768, 1024];
@@ -79,10 +79,8 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
   const [larguraCaixa, setLarguraCaixa] = useState(0);
 
   const [rodando, setRodando] = useState(false);
-  const ocupado = useRef(false);
-  // Muda a cada edição e a cada execução: resultado que chega com outro número é de código velho e é descartado.
-  const geracao = useRef(0);
-  const execucao = useRef<AbortController | null>(null);
+  // Geração e trava das execuções: resultado de código velho é descartado, e só a execução dona solta a trava.
+  const [execucoes] = useState(criarExecucoes);
   const [res, setRes] = useState<ChallengeResult | null>(null);
   const [cancelada, setCancelada] = useState(false);
   const [revelado, setRevelado] = useState(false);
@@ -93,6 +91,9 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
     if (mexeu.current || draft === undefined) return;
     const c = lerRascunho(ex, draft);
     if (gravarRascunho(c, ex) === gravarRascunho(atual.current, ex)) return;
+    // o código mudou: um teste em curso (do código de antes) para
+    execucoes.editar();
+    setRodando(execucoes.ocupado);
     atual.current = c;
     setCodigos(c);
     agendarPrevia();
@@ -110,23 +111,34 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
 
   // Liga o iframe recém-montado: a prévia (com o console) ou os testes. A limpeza solta o ouvinte e cancela a execução.
   useEffect(() => {
+    if (!palco) return;
     const el = iframe.current;
-    if (!palco || !el) return;
     if (palco.modo === 'previa') {
+      if (!el) return;
       return mostrarPrevia(el, palco.arquivos, (l) => setLinhas((ls) => [...ls, l].slice(-MAX_LINHAS)), () => setPalco(null));
     }
-    const ac = new AbortController();
-    execucao.current = ac;
-    void rodarTela(el, { arquivos: palco.arquivos, tests: ex.tests }, { signal: ac.signal }).then((r) => {
-      if (execucao.current === ac) {
-        execucao.current = null;
-        ocupado.current = false;
-        setRodando(false);
+    const p = palco;
+    // Cancela quando o código muda (p.signal, de execucoes.editar) ou quando o React desmonta este iframe.
+    const limpeza = new AbortController();
+    const signal = AbortSignal.any([p.signal, limpeza.signal]);
+    void (async () => {
+      try {
+        if (!el) return;
+        const r = await rodarTela(el, { arquivos: p.arquivos, tests: ex.tests }, { signal });
+        if (!signal.aborted && execucoes.valido(p.g)) concluir(p, r);
+      } finally {
+        // Na limpeza do React a trava fica: no StrictMode o efeito roda de novo e a mesma execução continua, e ao
+        // desmontar não sobra nada para soltar. O palco não troca no meio de um teste sem execucoes.editar() antes.
+        if (!limpeza.signal.aborted) soltar(p.g);
       }
-      if (!ac.signal.aborted) concluir(palco, r);
-    });
-    return () => ac.abort();
+    })();
+    return () => limpeza.abort();
   }, [palco]);
+
+  function soltar(g: number) {
+    execucoes.terminar(g);
+    setRodando(execucoes.ocupado);
+  }
 
   function atualizarPrevia() {
     clearTimeout(timerPrevia.current);
@@ -141,11 +153,10 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
 
   function trocar(novos: Codigos) {
     mexeu.current = true;
-    geracao.current++;
     // mudar o código no meio dos testes cancela a execução: o resultado seria do código anterior
-    if (ocupado.current) {
-      execucao.current?.abort();
+    if (execucoes.editar()) {
       setCancelada(true);
+      setRodando(false);
     }
     atual.current = novos;
     setCodigos(novos);
@@ -157,36 +168,35 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
   const restaurar = () => trocar(Object.fromEntries(ex.arquivos.map((a) => [a.nome, a.starter])));
 
   async function rodar() {
-    if (ocupado.current) return;
-    ocupado.current = true;
+    const run = execucoes.iniciar();
+    if (!run) return;
     setRodando(true);
     setRes(null);
     setCancelada(false);
     clearTimeout(timerPrevia.current);
-    const g = ++geracao.current;
     const codigosAgora = atual.current;
     const intocado = ex.arquivos.every((a) => (codigosAgora[a.nome] ?? a.starter).trim() === a.starter.trim());
+    // até o iframe dos testes entrar, a trava é solta aqui; depois, pelo efeito dele
+    let montou = false;
     try {
-      // sem o servidor, os scripts do iframe (/sandbox/*) não carregam: avisa já, e não conta como erro do aluno
-      await health();
-    } catch (err) {
-      ocupado.current = false;
-      setRodando(false);
-      if (g === geracao.current) setRes({ fatal: `Não consegui falar com o servidor local (${err instanceof Error ? err.message : String(err)}). Ele está rodando?`, logs: [] });
-      return;
+      try {
+        // sem o servidor, os scripts do iframe (/sandbox/*) não carregam: avisa já, e não conta como erro do aluno
+        await health();
+      } catch (err) {
+        if (execucoes.valido(run.g)) setRes({ fatal: `Não consegui falar com o servidor local (${err instanceof Error ? err.message : String(err)}). Ele está rodando?`, logs: [] });
+        return;
+      }
+      // mudou o código enquanto conferia o servidor: não roda
+      if (!execucoes.valido(run.g)) return;
+      setLinhas([]);
+      setPalco({ id: ++proximoId.current, modo: 'teste', arquivos: arquivosDe(ex, codigosAgora), g: run.g, signal: run.signal, intocado });
+      montou = true;
+    } finally {
+      if (!montou) soltar(run.g);
     }
-    if (g !== geracao.current) {
-      // mudou o código enquanto conferia o servidor
-      ocupado.current = false;
-      setRodando(false);
-      return;
-    }
-    setLinhas([]);
-    setPalco({ id: ++proximoId.current, modo: 'teste', arquivos: arquivosDe(ex, codigosAgora), geracao: g, intocado });
   }
 
-  function concluir(p: Palco, r: ChallengeResult) {
-    if (p.modo !== 'teste' || p.geracao !== geracao.current) return;
+  function concluir(p: PalcoTeste, r: ChallengeResult) {
     // laço infinito: o iframe travado sai da página; a prévia volta na próxima edição
     if (r.fatal === TELA_ESGOTADO) setPalco((agora) => (agora?.id === p.id ? null : agora));
     setRes(r);
@@ -202,7 +212,7 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
   function escolherLargura(l: Largura) {
     setLargura(l);
     // depois dos testes a página testada fica no palco, a 1024 px; escolher uma largura volta para a prévia
-    if (palco?.modo === 'teste' && !ocupado.current) atualizarPrevia();
+    if (palco?.modo === 'teste' && !execucoes.ocupado) atualizarPrevia();
   }
 
   function teclaAba(e: KeyboardEvent<HTMLButtonElement>) {
