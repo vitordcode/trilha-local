@@ -42,7 +42,8 @@ function LicaoAberta({ lesson, module }: { lesson: Lesson; module: WrittenModule
   const { state, practice } = useTrilha();
   const ls = lessonStats(state, lesson);
   // aberta enquanto nada foi feito; depois o aluno decide (não fecha sozinha ao resolver o primeiro)
-  const [teoriaAberta] = useState(() => ls.done === 0);
+  // (acompanha também o clique no <details>: com a teoria recolhida, "Nesta lição" vira uma faixa embaixo dela)
+  const [teoriaAberta, setTeoriaAberta] = useState(() => ls.done === 0);
   const i = module.lessons.indexOf(lesson);
   const prox = module.lessons[i + 1];
   const destino = prox ? `#${prox.id}` : module.project ? `#${module.id}-projeto` : `#${module.id}`;
@@ -61,7 +62,7 @@ function LicaoAberta({ lesson, module }: { lesson: Lesson; module: WrittenModule
           <span className="muted small">{ls.done}/{ls.total} exercícios · ~{lesson.minutes} min</span>
         </div>
       </div>
-      <div className="page-lesson">
+      <div className={cls('page-lesson', !teoriaAberta && 'teoria-fechada')}>
         <aside className="side card lesson-index" aria-label="Nesta lição">
           <h3>Nesta lição</h3>
           <ol>
@@ -84,7 +85,7 @@ function LicaoAberta({ lesson, module }: { lesson: Lesson; module: WrittenModule
           </div>
           <Refs refs={lesson.refs} />
         </aside>
-        <details className="theory-box" open={teoriaAberta}>
+        <details className="theory-box" open={teoriaAberta} onToggle={(e) => setTeoriaAberta(e.currentTarget.open)}>
           <summary><span className="tag">teoria</span>O mínimo para começar</summary>
           <Markdown src={lesson.theory} />
         </details>

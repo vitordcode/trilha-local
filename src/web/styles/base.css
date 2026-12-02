@@ -265,6 +265,13 @@ a.tec-tag:hover { border-color: var(--tec); }
 .lesson-index ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .lesson-index li button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 6px; background: none; cursor: pointer; text-align: left; }
 .lesson-index li button:hover { background: var(--surface-2); }
+/* Faixa (teoria recolhida): uma linha com rótulo, chips dos exercícios e progresso; quebra se não couber */
+.teoria-fechada > .lesson-index { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; }
+.teoria-fechada > .lesson-index h3 { margin: 0; }
+.teoria-fechada > .lesson-index ol { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px 6px; }
+.teoria-fechada > .lesson-index li button { width: auto; gap: 6px; padding: 3px 6px; border: 1px solid var(--line); }
+.teoria-fechada > .lesson-index > .row { margin-left: auto; width: 130px; }
+.teoria-fechada > .lesson-index .refs { display: none; }
 
 /* ───────── v2: painel, etapas, tecnologias, módulos, projeto, conquistas, ajustes e playground ───────── */
 .secao { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

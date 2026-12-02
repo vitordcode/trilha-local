@@ -12,6 +12,10 @@
 .page-lesson > * { grid-column: 1 / -1; min-width: 0; }
 .page-lesson > .theory-box { grid-column: 1; grid-row: 1; }
 .page-lesson > .side { grid-column: 2; grid-row: 1; }
+/* Teoria recolhida: sem o painel ao lado, a teoria ocupa a linha toda e "Nesta lição" vira uma faixa logo abaixo
+   (rótulo, exercícios e progresso numa linha que quebra se faltar espaço; "Onde consultar" fica nos cartões) */
+.page-lesson.teoria-fechada > .theory-box { grid-column: 1 / -1; grid-row: 1; }
+.page-lesson.teoria-fechada > .side { grid-column: 1 / -1; grid-row: 2; }
 
 /* Exercício com código: enunciado à esquerda, editor e resultado à direita */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 22px; align-items: start; }
@@ -55,6 +59,7 @@
 @media (max-width: 1279px) {
   .page-lesson { grid-template-columns: minmax(0, 1fr); }
   .page-lesson > .side, .page-lesson > .theory-box { grid-column: 1; grid-row: auto; }
+  .page-lesson.teoria-fechada > .side, .page-lesson.teoria-fechada > .theory-box { grid-column: 1; grid-row: auto; }
   .lesson-index ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
   .split, .ex-card .split, .split.pg-split { grid-template-columns: minmax(0, 1fr); }
   .colunas { grid-template-columns: minmax(0, 1fr); }
