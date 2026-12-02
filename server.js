@@ -3,14 +3,15 @@
 // Só aceita conexões de 127.0.0.1: ele roda qualquer código que receber.
 import { createServer } from 'node:http';
 import { readFile, writeFile, rename, mkdir, stat, rm, copyFile } from 'node:fs/promises';
-import { createReadStream } from 'node:fs';
+import { constants as fsConstants, createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import { runChallenge, runScript, RUNS_DIR } from './lib/runner.js';
 
-const [major] = process.versions.node.split('.').map(Number);
-if (major < 22) {
-  console.error(`A trilha precisa do Node 22 ou mais novo. Você está no ${process.version}.`);
+// 22.18 é a primeira versão que roda .ts sem flag (o conteúdo e o verificador são TypeScript).
+const [major, minor] = process.versions.node.split('.').map(Number);
+if (major < 22 || (major === 22 && minor < 18)) {
+  console.error(`A trilha precisa do Node 22.18 ou mais novo. Você está no ${process.version}.`);
   process.exit(1);
 }
 
@@ -88,10 +89,47 @@ async function backupV1() {
     await copyFile(DATA_FILE, bak);
   }
 }
+// Antes de gravar por cima de um arquivo ilegível (JSON quebrado ou sem `xp` numérico) ou de um progresso com
+// mais XP do que o que chega (restaurar, apagar, uma cópia velha do navegador), guarda o arquivo atual em
+// progress.antes-<data>.json, na mesma pasta. Se não der para ler ou copiar, a gravação é recusada: perder o
+// arquivo antigo sem aviso é pior que um erro na tela.
+async function backupAntesDeGravar(novo) {
+  let bruto;
+  try {
+    bruto = await readFile(DATA_FILE, 'utf8');
+  } catch (err) {
+    if (err.code === 'ENOENT') return; // primeira gravação: nada a guardar
+    throw err;
+  }
+  let xpAtual;
+  try {
+    xpAtual = JSON.parse(bruto)?.xp;
+  } catch {
+    // ilegível: guarda
+  }
+  if (typeof xpAtual === 'number' && novo.xp >= xpAtual) return;
+  const carimbo = new Date().toISOString().replace(/[:.]/g, '-');
+  for (let n = 0; ; n++) {
+    const copia = path.join(path.dirname(DATA_FILE), `progress.antes-${carimbo}${n ? '-' + n : ''}.json`);
+    try {
+      await copyFile(DATA_FILE, copia, fsConstants.COPYFILE_EXCL); // nunca sobrescreve uma cópia anterior
+      console.log(`  Cópia de segurança do progresso: ${path.relative(process.cwd(), copia) || copia}`);
+      return;
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+    }
+  }
+}
 function saveProgress(data) {
   const run = writeChain.then(async () => {
     await mkdir(path.dirname(DATA_FILE), { recursive: true });
     await backupV1();
+    try {
+      await backupAntesDeGravar(data);
+    } catch (err) {
+      console.error(`Não consegui guardar uma cópia de ${DATA_FILE} antes de gravar por cima; a gravação foi recusada.`);
+      throw err;
+    }
     const tmp = DATA_FILE + '.tmp';
     await writeFile(tmp, JSON.stringify(data, null, 2));
     await rename(tmp, DATA_FILE);

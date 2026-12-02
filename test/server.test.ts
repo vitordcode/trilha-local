@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import { deepStrictEqual as eq, ok } from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -64,4 +64,69 @@ test('gravar v2 sobre um arquivo v1 cria o .bak uma vez só', async () => {
   eq((await put({ v: 2, xp: 290 })).status, 200);
   eq(JSON.parse(await readFile(bak, 'utf8')).xp, 275); // o .bak não é sobrescrito
   eq(JSON.parse(await readFile(dataFile, 'utf8')).xp, 290);
+  eq(await copias(), []); // xp maior: nenhuma cópia "antes"
+});
+
+// As cópias de segurança progress.antes-<data>.json, em ordem de criação (o nome leva a data).
+async function copias(): Promise<string[]> {
+  return (await readdir(dir)).filter((f) => /^progress\.antes-.+\.json$/.test(f)).sort();
+}
+async function novaCopia(antes: string[]): Promise<string> {
+  const novas = (await copias()).filter((f) => !antes.includes(f));
+  eq(novas.length, 1, `esperava uma cópia nova, vieram ${novas.length}`);
+  return readFile(path.join(dir, novas[0]), 'utf8');
+}
+
+test('arquivo ilegível: guarda os bytes originais numa cópia antes de gravar por cima', async () => {
+  const quebrado = '{"v": 2, "xp": 29';
+  await writeFile(dataFile, quebrado);
+  const antes = await copias();
+  eq((await put({ v: 2, xp: 10 })).status, 200);
+  eq(await novaCopia(antes), quebrado);
+  eq(JSON.parse(await readFile(dataFile, 'utf8')).xp, 10);
+});
+
+test('arquivo sem xp numérico: guarda uma cópia antes de gravar por cima', async () => {
+  const semXp = JSON.stringify({ v: 2, xp: '300', done: { 'm00-l1-e1': {} } });
+  await writeFile(dataFile, semXp);
+  const antes = await copias();
+  eq((await put({ v: 2, xp: 10 })).status, 200);
+  eq(await novaCopia(antes), semXp);
+  eq(JSON.parse(await readFile(dataFile, 'utf8')).xp, 10);
+});
+
+test('xp menor que o do arquivo: guarda uma cópia antes de gravar', async () => {
+  const antes = await copias();
+  eq((await put({ v: 2, xp: 4 })).status, 200);
+  eq(JSON.parse(await novaCopia(antes)).xp, 10);
+  eq(JSON.parse(await readFile(dataFile, 'utf8')).xp, 4);
+});
+
+test('xp igual ou maior: não guarda cópia', async () => {
+  const antes = await copias();
+  eq((await put({ v: 2, xp: 4 })).status, 200);
+  eq((await put({ v: 2, xp: 50 })).status, 200);
+  eq(await copias(), antes);
+  eq(JSON.parse(await readFile(dataFile, 'utf8')).xp, 50);
+});
+
+test('cópias seguidas (mesmo no mesmo milissegundo) não se sobrescrevem', async () => {
+  const antes = await copias();
+  for (const xp of [40, 30, 20]) eq((await put({ v: 2, xp })).status, 200);
+  const novas = (await copias()).filter((f) => !antes.includes(f));
+  eq(novas.length, 3);
+  const xps = await Promise.all(novas.map(async (f) => JSON.parse(await readFile(path.join(dir, f), 'utf8')).xp));
+  eq(xps.sort((a, b) => b - a), [50, 40, 30]);
+});
+
+test('sem conseguir ler o arquivo para a cópia, recusa a gravação e não toca nele', { skip: process.getuid?.() === 0 && 'root lê qualquer arquivo' }, async () => {
+  const conteudo = await readFile(dataFile, 'utf8');
+  await chmod(dataFile, 0o000);
+  try {
+    eq((await put({ v: 2, xp: 1 })).status, 500);
+  } finally {
+    await chmod(dataFile, 0o644);
+  }
+  eq(await readFile(dataFile, 'utf8'), conteudo);
+  eq((await put({ v: 2, xp: 60 })).status, 200); // a fila de gravação segue funcionando
 });
