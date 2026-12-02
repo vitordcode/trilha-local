@@ -1,0 +1,13 @@
+import type { VerifyCtx } from '../types.ts';
+import type { LacunaEx } from './schema.ts';
+
+export async function verify(ex: LacunaEx, ctx: VerifyCtx): Promise<string[]> {
+  if (ex.noParse) return [];
+  const out: string[] = [];
+  const blanks = [...ex.code.matchAll(/\{\{(\d+)\}\}/g)].length;
+  if (blanks !== ex.answers.length) out.push(`${blanks} lacunas e ${ex.answers.length} respostas`);
+  const filled = ex.code.replace(/\{\{(\d+)\}\}/g, (_, k) => ex.answers[Number(k)]?.[0] ?? '');
+  const err = await ctx.checkSyntax(filled, ex.lang === 'cjs' ? 'cjs' : 'mjs');
+  if (err !== null) out.push('não compila preenchida: ' + err);
+  return out;
+}

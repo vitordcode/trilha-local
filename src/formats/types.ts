@@ -1,3 +1,5 @@
+import type { ChallengeResult, ScriptResult } from '../../lib/runner.d.ts';
+
 export type Capability = 'node' | 'tela' | 'tsc' | 'oficina';
 
 export interface ExBase {
@@ -19,4 +21,11 @@ export interface FormatDef<T extends string> {
 // Regra herdada da v1 (public/app.js): CommonJS explícito, ou `require(` sem `import`.
 export function execLang(code: string, lang?: string): 'cjs' | 'mjs' {
   return lang === 'cjs' || (/\brequire\(/.test(code) && !/\bimport\s/.test(code)) ? 'cjs' : 'mjs';
+}
+
+
+export interface VerifyCtx {
+  runChallenge(i: { code: string; tests: string }): Promise<ChallengeResult>;
+  runScript(i: { code: string; lang: 'mjs' | 'cjs'; args?: string[]; env?: Record<string, string>; files?: Record<string, string> }): Promise<ScriptResult>;
+  checkSyntax(code: string, lang: 'mjs' | 'cjs'): Promise<string | null>;
 }

@@ -1,0 +1,52 @@
+import type { Conteudo, WrittenModule } from '../content/schema.ts';
+
+export interface Problema { id: string; msg: string }
+
+export function verificarEstrutura(c: Conteudo): Problema[] {
+  const out: Problema[] = [];
+  const fail = (id: string, msg: string) => out.push({ id, msg });
+  const tecs = new Map(c.tecnologias.map((t) => [t.slug, t]));
+  const escritos = c.modulos.filter((m): m is WrittenModule => !m.planned);
+
+  const vistos = new Set<string>();
+  const registra = (id: string) => { if (vistos.has(id)) fail(id, 'id repetido'); vistos.add(id); };
+  for (const m of c.modulos) registra(m.id);
+
+  for (const m of escritos) {
+    const tec = tecs.get(m.tecnologia);
+    if (m.project) registra(m.project.id);
+    for (const l of m.lessons) {
+      registra(l.id);
+      if (!l.refs || !l.refs.length) fail(l.id, 'lição sem referências');
+      for (const ex of l.exercises) {
+        registra(ex.id);
+        if (![1, 2, 3].includes(ex.nivel)) fail(ex.id, 'sem nível (1, 2 ou 3)');
+        if (!ex.refs || !ex.refs.length) fail(ex.id, 'sem referência de documentação');
+        const guiado = ex.type === 'desafio' || ex.type === 'lacuna';
+        if (guiado && !ex.contexto && !(ex.type === 'desafio' && ex.prompt.includes('`node '))) fail(ex.id, 'sem "o que se espera"');
+        if (guiado && !(ex.dicas && ex.dicas.length)) fail(ex.id, 'sem dicas');
+        if (ex.type === 'desafio' && ex.dicas && ex.dicas.length < 3) fail(ex.id, 'desafio com menos de 3 dicas');
+        for (const r of ex.refs || []) {
+          let host: string | null = null;
+          try { const u = new URL(r.u); if (u.protocol === 'https:') host = u.hostname; } catch { /* url inválida */ }
+          if (host === null || !tec?.fontes.includes(host)) fail(ex.id, `referência fora das fontes de ${tec?.nome ?? m.tecnologia}: ${r.u}`);
+        }
+      }
+    }
+  }
+
+  const ids = new Set(c.modulos.map((m) => m.id));
+  const contagem = new Map<string, number>();
+  for (const e of c.etapas) {
+    for (const id of e.modulos) {
+      contagem.set(id, (contagem.get(id) ?? 0) + 1);
+      if (!ids.has(id)) fail(`etapa ${e.num}`, `etapa cita o módulo inexistente ${id}`);
+    }
+  }
+  for (const m of c.modulos) {
+    const n = contagem.get(m.id) ?? 0;
+    if (n === 0) fail(m.id, 'módulo fora de todas as etapas');
+    if (n > 1) fail(m.id, `módulo em mais de uma etapa (${n})`);
+  }
+  return out;
+}
