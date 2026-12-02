@@ -1,0 +1,24 @@
+{
+  "xp": 275,
+  "done": {
+    "m00-l1-e1": { "at": 1796140000000, "firstTry": true, "revealed": false },
+    "m00-l1-e2": { "at": 1796141000000, "firstTry": false, "revealed": false },
+    "m01-l1-e4": { "at": 1796142000000, "firstTry": false, "revealed": true }
+  },
+  "attempts": { "m00-l1-e1": 1, "m00-l1-e2": 3, "m01-l1-e4": 5 },
+  "xpByDay": { "2026-11-30": 120, "2026-12-01": 155 },
+  "achievements": { "primeiro-passo": 1796140000000 },
+  "review": ["m01-l1-e4"],
+  "reviewCleared": 2,
+  "lessonsDone": { "m00-l1": { "at": 1796142500000, "perfect": false } },
+  "modulesDone": {},
+  "projects": { "m01-p": { "checks": { "0": true, "1": false }, "code": "console.log('rascunho')" } },
+  "drafts": {
+    "m01-l1-e4": "const x = 1;",
+    "__playground": { "code": "console.log(1)", "lang": "mjs", "args": "" }
+  },
+  "firstTryRun": 1,
+  "bestFirstTryRun": 4,
+  "settings": { "freeMode": false, "dailyGoal": 60 },
+  "updatedAt": 1796149174091
+}
