@@ -7,6 +7,7 @@ import { constants as fsConstants, createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import { runChallenge, runScript, RUNS_DIR } from './lib/runner.js';
+import { arquivoSandbox } from './lib/tela/sandbox.js';
 
 // 22.18 é a primeira versão que roda .ts sem flag (o conteúdo e o verificador são TypeScript).
 const [major, minor] = process.versions.node.split('.').map(Number);
@@ -212,6 +213,13 @@ async function handle(req, res) {
     }
   }
   if (pathname.startsWith('/api/')) throw new HttpError(404, 'Rota não encontrada');
+  // Scripts do iframe da tela (origem opaca): a única rota com CORS aberto
+  if (req.method === 'GET' && pathname.startsWith('/sandbox/')) {
+    const arquivo = await arquivoSandbox(pathname.slice('/sandbox/'.length));
+    if (!arquivo) throw new HttpError(404, 'Arquivo não encontrado');
+    res.writeHead(200, { 'content-type': arquivo.tipo, 'content-length': Buffer.byteLength(arquivo.corpo), 'access-control-allow-origin': '*', 'cache-control': 'no-store' });
+    return res.end(arquivo.corpo);
+  }
   if (vite) return vite.middlewares(req, res, () => sendJson(res, 404, { erro: 'Arquivo não encontrado' }));
   if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Método não permitido');
   return serveStatic(req, res, pathname);

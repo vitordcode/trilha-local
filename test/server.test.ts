@@ -72,6 +72,31 @@ test('health lista as capacidades', async () => {
   ok(h.capacidades.includes('node') && h.capacidades.includes('tela'));
 });
 
+test('/sandbox/harness.js com CORS aberto', async () => {
+  const r = await fetch(`${base}/sandbox/harness.js`);
+  eq(r.status, 200);
+  eq(r.headers.get('access-control-allow-origin'), '*');
+  eq(r.headers.get('content-type'), 'text/javascript; charset=utf-8');
+  eq(r.headers.get('cache-control'), 'no-store');
+  ok((await r.text()).includes('__trilha'));
+});
+
+test('/sandbox/testing-library.js define __TL', async () => {
+  const r = await fetch(`${base}/sandbox/testing-library.js`);
+  eq(r.status, 200);
+  eq(r.headers.get('access-control-allow-origin'), '*');
+  ok((await r.text()).includes('__TL'));
+});
+
+test('/sandbox desconhecido é 404', async () => {
+  eq((await fetch(`${base}/sandbox/server.js`)).status, 404);
+  eq((await fetch(`${base}/sandbox/%2e%2e%2fserver.js`)).status, 404);
+});
+
+test('só /sandbox abre o CORS', async () => {
+  eq((await fetch(`${base}/api/health`)).headers.get('access-control-allow-origin'), null);
+});
+
 test('origem estranha é recusada', async () => {
   const r = await fetch(`${base}/api/run`, { method: 'POST', headers: { origin: 'http://exemplo.com', 'x-trilha': '1', 'content-type': 'application/json' }, body: '{}' });
   eq(r.status, 403);
