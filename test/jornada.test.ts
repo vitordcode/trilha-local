@@ -34,3 +34,8 @@ test('cada etapa tem objetivos e projeto; cada módulo em breve tem tópicos e p
   }
   for (const m of CONTEUDO.modulos) if (m.planned) { ok(m.topics.length >= 4, m.id); ok(m.project, m.id); }
 });
+test('módulos em breve não têm ´ solto nos textos', () => {
+  for (const m of CONTEUDO.modulos) if (m.planned) {
+    for (const t of [m.summary, ...m.topics, m.project?.brief ?? '']) ok(!t.includes('´'), m.id + ': ' + t);
+  }
+});

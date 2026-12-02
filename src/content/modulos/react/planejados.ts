@@ -1,6 +1,6 @@
 // Módulos "em breve" de React. Para liberar um deles, peça ao Claude para escrever um
 // módulo TS nesta pasta com defineModule, no mesmo formato dos módulos já convertidos (m00 a m07).
-import { c, definePlanned } from '../../helpers.ts';
+import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
@@ -14,7 +14,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Compor componentes: ´Lista´, ´Item´ e ´Cabecalho´ numa tela',
       'Criar o projeto com Vite e a estrutura de pastas',
     ],
-    project: { title: 'Tela do app de tarefas em React', brief: c`Monte a tela do app de tarefas como componentes (´Cabecalho´, ´ListaDeTarefas´, ´ItemDeTarefa´) recebendo tudo por props, com um botão que dispara uma ação passada pelo pai.` },
+    project: { title: 'Tela do app de tarefas em React', brief: 'Monte a tela do app de tarefas como componentes (´Cabecalho´, ´ListaDeTarefas´, ´ItemDeTarefa´) recebendo tudo por props, com um botão que dispara uma ação passada pelo pai.' },
   },
   {
     id: 'react-02', num: 2, title: 'Estado, listas e formulários',
@@ -27,7 +27,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Estado derivado: filtrar a lista sem guardar uma cópia',
       'Subir o estado para o componente pai quando dois irmãos precisam dele',
     ],
-    project: { title: 'Lista de tarefas interativa', brief: c`Faça o app de tarefas funcionar: adicionar por um formulário validado, marcar como feita, remover e filtrar por status, com o estado vivendo no componente certo.` },
+    project: { title: 'Lista de tarefas interativa', brief: 'Faça o app de tarefas funcionar: adicionar por um formulário validado, marcar como feita, remover e filtrar por status, com o estado vivendo no componente certo.' },
   },
   {
     id: 'react-03', num: 3, title: 'useEffect e busca de dados',
@@ -40,7 +40,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Quando não usar efeito: derivar valores direto na renderização',
       'Salvar no ´localStorage´ quando a lista muda',
     ],
-    project: { title: 'App de tarefas com API', brief: c`Troque a lista fixa por dados vindos de uma API: mostre carregando e erro, refaça a busca ao trocar o filtro e ignore respostas antigas que chegam fora de ordem.` },
+    project: { title: 'App de tarefas com API', brief: 'Troque a lista fixa por dados vindos de uma API: mostre carregando e erro, refaça a busca ao trocar o filtro e ignore respostas antigas que chegam fora de ordem.' },
   },
   {
     id: 'react-04', num: 4, title: 'useRef, useReducer e Context',
@@ -53,7 +53,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Quando Context é suficiente e quando ele causa renderizações demais',
       'Combinar ´useReducer´ e Context num estado global pequeno',
     ],
-    project: { title: 'Estado global do app', brief: c`Mova as tarefas para um ´useReducer´ exposto por Context, adicione um tema claro/escuro compartilhado e o foco automático no campo de nova tarefa.` },
+    project: { title: 'Estado global do app', brief: 'Mova as tarefas para um ´useReducer´ exposto por Context, adicione um tema claro/escuro compartilhado e o foco automático no campo de nova tarefa.' },
   },
   {
     id: 'react-05', num: 5, title: 'Custom hooks',
@@ -66,7 +66,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Regras dos hooks e quando extrair um hook novo',
       'Testar a lógica de um hook separada da tela',
     ],
-    project: { title: 'Busca de tarefas com hooks próprios', brief: c`Crie uma caixa de busca de tarefas que usa ´useDebounce´ e ´useFetch´, guarde o último filtro com ´useLocalStorage´ e deixe a tela só com a parte visual.` },
+    project: { title: 'Busca de tarefas com hooks próprios', brief: 'Crie uma caixa de busca de tarefas que usa ´useDebounce´ e ´useFetch´, guarde o último filtro com ´useLocalStorage´ e deixe a tela só com a parte visual.' },
   },
   {
     id: 'react-06', num: 6, title: 'Rotas com React Router',
@@ -79,7 +79,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Rota protegida que redireciona quem não está logado',
       '´useSearchParams´ para guardar filtros na URL',
     ],
-    project: { title: 'App de tarefas com páginas', brief: c`Divida o app em lista, detalhe da tarefa (com ´:id´), login e uma área protegida, com layout comum, filtros guardados na URL e uma página de 404.` },
+    project: { title: 'App de tarefas com páginas', brief: 'Divida o app em lista, detalhe da tarefa (com ´:id´), login e uma área protegida, com layout comum, filtros guardados na URL e uma página de 404.' },
   },
   {
     id: 'react-07', num: 7, title: 'Performance e acessibilidade',
@@ -92,8 +92,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'HTML semântico, ´aria-*´ só quando necessário e foco gerenciado em modais',
       'Checar contraste e navegação por teclado com Lighthouse e axe',
     ],
-    project: { title: 'Revisão de performance e acessibilidade', brief: c`Passe o app de tarefas por uma auditoria: corrija o que o Lighthouse e o axe apontam, carregue as páginas com ´lazy´ e torne o modal de edição navegável pelo teclado.` },
+    project: { title: 'Revisão de performance e acessibilidade', brief: 'Passe o app de tarefas por uma auditoria: corrija o que o Lighthouse e o axe apontam, carregue as páginas com ´lazy´ e torne o modal de edição navegável pelo teclado.' },
   },
 ];
-export const PLANEJADOS_REACT: PlannedModule[] = planned.map((m) =>
-  definePlanned({ ...m, summary: c`${m.summary}`, topics: m.topics.map((t) => c`${t}`), tecnologia: 'react', planned: true }));
+export const PLANEJADOS_REACT: PlannedModule[] = planejados('react', planned);

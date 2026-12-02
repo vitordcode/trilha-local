@@ -1,6 +1,6 @@
 // Módulos "em breve" de TypeScript. Para liberar um deles, peça ao Claude para escrever um
 // módulo TS nesta pasta com defineModule, no mesmo formato dos módulos já convertidos (m00 a m07).
-import { c, definePlanned } from '../../helpers.ts';
+import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
@@ -14,7 +14,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Inferência: quando anotar e quando deixar o TS deduzir',
       '´as const´ e ´satisfies´ em objetos de configuração',
     ],
-    project: { title: 'Tipos do app de tarefas', brief: c`Escreva os tipos do app (´Tarefa´, ´Status´, ´Resultado<T>´ como union discriminada) e converta o código do resumo de tarefas para TS sem ´any´.` },
+    project: { title: 'Tipos do app de tarefas', brief: 'Escreva os tipos do app (´Tarefa´, ´Status´, ´Resultado<T>´ como union discriminada) e converta o código do resumo de tarefas para TS sem ´any´.' },
   },
   {
     id: 'ts-02', num: 2, title: 'Funções, generics e tipos utilitários',
@@ -27,7 +27,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       '´ReturnType´ e ´Awaited´ para reaproveitar o tipo de uma função',
       'Sobrecargas e quando uma union resolve melhor',
     ],
-    project: { title: 'Utilitários tipados de tarefas', brief: c`Escreva funções genéricas (´agruparPor´, ´atualizar´, ´buscarPorId´) e tipos derivados (´NovaTarefa´, ´AtualizacaoDeTarefa´) a partir de ´Tarefa´, sem copiar campos à mão.` },
+    project: { title: 'Utilitários tipados de tarefas', brief: 'Escreva funções genéricas (´agruparPor´, ´atualizar´, ´buscarPorId´) e tipos derivados (´NovaTarefa´, ´AtualizacaoDeTarefa´) a partir de ´Tarefa´, sem copiar campos à mão.' },
   },
   {
     id: 'ts-03', num: 3, title: 'Tipando props e eventos',
@@ -40,7 +40,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Estender props de elementos nativos com ´ComponentProps´',
       'Unions em props para variantes de um botão ou alerta',
     ],
-    project: { title: 'Componentes de tarefas tipados', brief: c`Tipe os componentes do app de tarefas em React (´ItemDeTarefa´, ´FormularioDeTarefa´, ´Filtro´) com props e eventos precisos, de modo que passar uma prop errada seja erro no editor.` },
+    project: { title: 'Componentes de tarefas tipados', brief: 'Tipe os componentes do app de tarefas em React (´ItemDeTarefa´, ´FormularioDeTarefa´, ´Filtro´) com props e eventos precisos, de modo que passar uma prop errada seja erro no editor.' },
   },
   {
     id: 'ts-04', num: 4, title: 'Generics em hooks',
@@ -53,7 +53,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       '´useReducer´ com ações em union discriminada',
       'Valores padrão de generics e quando evitar generics demais',
     ],
-    project: { title: 'Hooks genéricos do app', brief: c`Tipe o ´useFetch<T>´ e o ´useLocalStorage<T>´ do app de tarefas e o reducer da lista, com ações em union discriminada que o editor completa.` },
+    project: { title: 'Hooks genéricos do app', brief: 'Tipe o ´useFetch<T>´ e o ´useLocalStorage<T>´ do app de tarefas e o reducer da lista, com ações em union discriminada que o editor completa.' },
   },
   {
     id: 'ts-05', num: 5, title: 'TypeScript e Zod no back-end',
@@ -66,8 +66,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Variáveis de ambiente validadas na inicialização',
       'Compartilhar tipos entre front e back-end',
     ],
-    project: { title: 'API de tarefas validada', brief: c`Converta a API de tarefas para TS: toda rota valida entrada com Zod, devolve erros por campo e usa os tipos inferidos dos schemas no resto do código.` },
+    project: { title: 'API de tarefas validada', brief: 'Converta a API de tarefas para TS: toda rota valida entrada com Zod, devolve erros por campo e usa os tipos inferidos dos schemas no resto do código.' },
   },
 ];
-export const PLANEJADOS_TS: PlannedModule[] = planned.map((m) =>
-  definePlanned({ ...m, summary: c`${m.summary}`, topics: m.topics.map((t) => c`${t}`), tecnologia: 'ts', planned: true }));
+export const PLANEJADOS_TS: PlannedModule[] = planejados('ts', planned);

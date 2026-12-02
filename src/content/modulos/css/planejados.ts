@@ -1,6 +1,6 @@
 // Módulos "em breve" de HTML e CSS. Para liberar um deles, peça ao Claude para escrever um
 // módulo TS nesta pasta com defineModule, no mesmo formato dos módulos já convertidos (m00 a m07).
-import { c, definePlanned } from '../../helpers.ts';
+import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
@@ -14,7 +14,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Listas, ´fieldset´ e ´legend´ para agrupar campos',
       'Texto alternativo em imagens e ordem de foco com o teclado',
     ],
-    project: { title: 'Página do app de tarefas', brief: c`Monte em HTML puro a página do app de tarefas: cabeçalho, lista, e um formulário de nova tarefa com título, prazo e prioridade, validado só com atributos nativos e navegável pelo teclado.` },
+    project: { title: 'Página do app de tarefas', brief: 'Monte em HTML puro a página do app de tarefas: cabeçalho, lista, e um formulário de nova tarefa com título, prazo e prioridade, validado só com atributos nativos e navegável pelo teclado.' },
   },
   {
     id: 'css-02', num: 2, title: 'Flexbox e grid na prática',
@@ -27,7 +27,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Quando usar flex e quando usar grid',
       'Variáveis CSS (´--cor´) e o modelo de caixa com ´box-sizing´',
     ],
-    project: { title: 'Layout do app de tarefas', brief: c`Estilize a página do app: barra de topo em flex, lista de tarefas com cards em grid que reorganizam as colunas conforme o espaço, e o formulário alinhado ao lado da lista.` },
+    project: { title: 'Layout do app de tarefas', brief: 'Estilize a página do app: barra de topo em flex, lista de tarefas com cards em grid que reorganizam as colunas conforme o espaço, e o formulário alinhado ao lado da lista.' },
   },
   {
     id: 'css-03', num: 3, title: 'Layout responsivo',
@@ -40,8 +40,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Menu que vira botão no celular, só com HTML e CSS',
       'Testar tamanhos no DevTools e preferências como ´prefers-color-scheme´',
     ],
-    project: { title: 'App de tarefas responsivo', brief: c`Deixe a página do app de tarefas usável no celular, no tablet e no desktop: uma coluna no celular, duas no desktop, menu recolhido e tema escuro seguindo a preferência do sistema.` },
+    project: { title: 'App de tarefas responsivo', brief: 'Deixe a página do app de tarefas usável no celular, no tablet e no desktop: uma coluna no celular, duas no desktop, menu recolhido e tema escuro seguindo a preferência do sistema.' },
   },
 ];
-export const PLANEJADOS_CSS: PlannedModule[] = planned.map((m) =>
-  definePlanned({ ...m, summary: c`${m.summary}`, topics: m.topics.map((t) => c`${t}`), tecnologia: 'css', planned: true }));
+export const PLANEJADOS_CSS: PlannedModule[] = planejados('css', planned);

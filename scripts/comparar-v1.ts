@@ -24,7 +24,8 @@ const normalizar = (v: unknown): unknown => {
     if (x && typeof x === 'object') {
       return Object.fromEntries(Object.entries(x).filter(([k]) => !NOVOS.has(k)).map(([k, val]) => [k, limpar(val)]));
     }
-    return x;
+    // Os módulos em breve passaram a ter crases reais no lugar de ´.
+    return typeof x === 'string' ? x.replace(/´/g, '`') : x;
   };
   return limpar(JSON.parse(JSON.stringify(v)));
 };

@@ -1,6 +1,6 @@
 // Módulos "em breve" de testes de front. Para liberar um deles, peça ao Claude para escrever um
 // módulo TS nesta pasta com defineModule, no mesmo formato dos módulos já convertidos (m00 a m07).
-import { c, definePlanned } from '../../helpers.ts';
+import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
@@ -14,7 +14,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Testar ´useDebounce´ e outros hooks com ´renderHook´ e timers falsos',
       'Simular a API com MSW e esperar a tela atualizar com ´findBy*´',
     ],
-    project: { title: 'Testes do app de tarefas', brief: c`Cubra o app de tarefas com testes: adicionar e concluir uma tarefa pelo formulário, filtrar a lista, e o ´useDebounce´ e o ´useFetch´ com a API simulada por MSW.` },
+    project: { title: 'Testes do app de tarefas', brief: 'Cubra o app de tarefas com testes: adicionar e concluir uma tarefa pelo formulário, filtrar a lista, e o ´useDebounce´ e o ´useFetch´ com a API simulada por MSW.' },
   },
   {
     id: 'testes-02', num: 2, title: 'Playwright',
@@ -27,7 +27,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Reaproveitar login entre testes com estado de autenticação salvo',
       'Ler relatório, trace e capturas de tela quando um teste falha',
     ],
-    project: { title: 'Fluxos principais em ponta a ponta', brief: c`Escreva testes de ponta a ponta do app Next: cadastro, login, criar, editar e concluir uma tarefa, e a página protegida redirecionando quem não está logado.` },
+    project: { title: 'Fluxos principais em ponta a ponta', brief: 'Escreva testes de ponta a ponta do app Next: cadastro, login, criar, editar e concluir uma tarefa, e a página protegida redirecionando quem não está logado.' },
   },
   {
     id: 'testes-03', num: 3, title: 'Estratégia de testes e CI',
@@ -40,8 +40,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Rodar Playwright no CI com navegadores em cache e artefatos de falha',
       'Bloquear o merge quando os testes falham',
     ],
-    project: { title: 'Pipeline de testes do app', brief: c`Monte o pipeline do app de tarefas: a cada pull request, checa tipos, roda os testes de unidade e de componente, depois os de ponta a ponta, e guarda o relatório quando algo falha.` },
+    project: { title: 'Pipeline de testes do app', brief: 'Monte o pipeline do app de tarefas: a cada pull request, checa tipos, roda os testes de unidade e de componente, depois os de ponta a ponta, e guarda o relatório quando algo falha.' },
   },
 ];
-export const PLANEJADOS_TESTES: PlannedModule[] = planned.map((m) =>
-  definePlanned({ ...m, summary: c`${m.summary}`, topics: m.topics.map((t) => c`${t}`), tecnologia: 'testes', planned: true }));
+export const PLANEJADOS_TESTES: PlannedModule[] = planejados('testes', planned);

@@ -1,7 +1,7 @@
 // Módulos já mapeados, ainda sem lições. Para liberar um deles, peça ao Claude
 // para escrever um módulo TS em src/content/modulos/<tecnologia>/ com defineModule,
 // no mesmo formato dos módulos já convertidos (m00 a m07).
-import { c, definePlanned } from '../../helpers.ts';
+import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
@@ -16,7 +16,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Type providers com TypeBox ou Zod para tipagem de ponta a ponta',
       '´fastify.inject()´ para testes sem abrir porta',
     ],
-    project: { title: 'Encurtador de links', brief: c`API de encurtamento com contagem de cliques, expiração e estatísticas por dia. Schemas em todas as rotas, um plugin por domínio e testes com ´inject()´. No fim, compare as requisições por segundo com a versão Express do módulo 7.` },
+    project: { title: 'Encurtador de links', brief: 'API de encurtamento com contagem de cliques, expiração e estatísticas por dia. Schemas em todas as rotas, um plugin por domínio e testes com ´inject()´. No fim, compare as requisições por segundo com a versão Express do módulo 7.' },
   },
   {
     id: 'm09', num: 9, title: 'SQL e PostgreSQL com pg',
@@ -29,7 +29,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Migrações versionadas escritas à mão',
       'Paginação por offset versus por cursor',
     ],
-    project: { title: 'Tarefas no Postgres', brief: c`Troque o store em JSON da API de tarefas por Postgres com ´pg´ puro, migrações e um repositório. A suíte de testes continua passando, agora contra um banco de teste.` },
+    project: { title: 'Tarefas no Postgres', brief: 'Troque o store em JSON da API de tarefas por Postgres com ´pg´ puro, migrações e um repositório. A suíte de testes continua passando, agora contra um banco de teste.' },
   },
   {
     id: 'm10', num: 10, title: 'ORMs: Prisma e Drizzle',
@@ -42,7 +42,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Seeds, factories e banco de teste',
       'Quando largar o ORM e escrever SQL',
     ],
-    project: { title: 'Mesma API, dois ORMs', brief: c`Implemente o repositório da API de tarefas (agora com usuários e etiquetas) em Prisma e em Drizzle, atrás da mesma interface. Meça as queries geradas e o tempo de cada um.` },
+    project: { title: 'Mesma API, dois ORMs', brief: 'Implemente o repositório da API de tarefas (agora com usuários e etiquetas) em Prisma e em Drizzle, atrás da mesma interface. Meça as queries geradas e o tempo de cada um.' },
   },
   {
     id: 'm11', num: 11, title: 'Autenticação e segurança',
@@ -55,7 +55,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Rate limit, path traversal, injeção e validação de entrada',
       'Autorização por papéis e por dono do recurso',
     ],
-    project: { title: 'Autenticação completa', brief: c`Cadastro, login, logout, refresh com rotação, recuperação de senha por token de uso único e autorização por dono do recurso na API de tarefas. Com testes para cada ataque que você bloqueou.` },
+    project: { title: 'Autenticação completa', brief: 'Cadastro, login, logout, refresh com rotação, recuperação de senha por token de uso único e autorização por dono do recurso na API de tarefas. Com testes para cada ataque que você bloqueou.' },
   },
   {
     id: 'm12', num: 12, title: 'Concorrência e performance',
@@ -68,7 +68,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Profiling com ´--cpu-prof´ e Chrome DevTools, e ´clinic.js´',
       'Caçando vazamento de memória com heap snapshots',
     ],
-    project: { title: 'Gerador de miniaturas', brief: c`Serviço que recebe imagens e gera miniaturas num pool de workers, com fila, limite de concorrência e métricas de tempo. Inclui um vazamento de memória proposital para você encontrar com heap snapshot.` },
+    project: { title: 'Gerador de miniaturas', brief: 'Serviço que recebe imagens e gera miniaturas num pool de workers, com fila, limite de concorrência e métricas de tempo. Inclui um vazamento de memória proposital para você encontrar com heap snapshot.' },
   },
   {
     id: 'm13', num: 13, title: 'Arquitetura de aplicações Node',
@@ -81,7 +81,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Cache com Redis: cache-aside, invalidação e stampede',
       'Erros de domínio versus erros de infraestrutura',
     ],
-    project: { title: 'Envio de e-mails em background', brief: c`Mova o envio de e-mails da API para uma fila BullMQ com retry, dead-letter e painel de jobs. Adicione cache Redis nas listagens com invalidação correta.` },
+    project: { title: 'Envio de e-mails em background', brief: 'Mova o envio de e-mails da API para uma fila BullMQ com retry, dead-letter e painel de jobs. Adicione cache Redis nas listagens com invalidação correta.' },
   },
   {
     id: 'm14', num: 14, title: 'Produção',
@@ -94,7 +94,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Pipeline de CI com testes, lint e build de imagem',
       'Deploy e variáveis de ambiente em produção',
     ],
-    project: { title: 'API em produção', brief: c`Coloque a API completa (Fastify ou Express, Postgres, Redis, filas) em produção num VPS ou PaaS, com Docker Compose, CI, healthcheck, logs centralizados e um runbook de incidentes.` },
+    project: { title: 'API em produção', brief: 'Coloque a API completa (Fastify ou Express, Postgres, Redis, filas) em produção num VPS ou PaaS, com Docker Compose, CI, healthcheck, logs centralizados e um runbook de incidentes.' },
   },
   {
     id: 'm15', num: 15, title: 'Scripts Node em TypeScript',
@@ -106,8 +106,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Tipos do Node com ´@types/node´ e importações com ´import type´',
       'Conferir tipos com ´tsc --noEmit´ antes de rodar o script',
     ],
-    project: { title: 'CLI de tarefas tipada', brief: c`Reescreva em TypeScript o script que lê e grava o JSON de tarefas: argumentos tipados, tipo ´Tarefa´ compartilhado e ´tsc --noEmit´ rodando limpo antes de cada execução.` },
+    project: { title: 'CLI de tarefas tipada', brief: 'Reescreva em TypeScript o script que lê e grava o JSON de tarefas: argumentos tipados, tipo ´Tarefa´ compartilhado e ´tsc --noEmit´ rodando limpo antes de cada execução.' },
   },
 ];
-export const PLANEJADOS_NODE: PlannedModule[] = planned.map((m) =>
-  definePlanned({ ...m, tecnologia: 'node', planned: true, ...(m.id === 'm08' || m.id === 'm12' ? { opcional: true } : {}) }));
+export const PLANEJADOS_NODE: PlannedModule[] = planejados('node', planned, ['m08', 'm12']);

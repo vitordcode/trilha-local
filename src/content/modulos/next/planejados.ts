@@ -1,6 +1,6 @@
 // Módulos "em breve" de Next.js. Para liberar um deles, peça ao Claude para escrever um
 // módulo TS nesta pasta com defineModule, no mesmo formato dos módulos já convertidos (m00 a m07).
-import { c, definePlanned } from '../../helpers.ts';
+import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
@@ -14,7 +14,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Grupos de rotas para separar a área pública da logada',
       '´metadata´ com título e descrição por página',
     ],
-    project: { title: 'Esqueleto do app de tarefas em Next', brief: c`Crie o app de tarefas em Next.js: lista, detalhe por ´[id]´, layout com menu, páginas de carregando e de erro, e uma área logada separada da pública.` },
+    project: { title: 'Esqueleto do app de tarefas em Next', brief: 'Crie o app de tarefas em Next.js: lista, detalhe por ´[id]´, layout com menu, páginas de carregando e de erro, e uma área logada separada da pública.' },
   },
   {
     id: 'next-02', num: 2, title: 'Server e Client Components',
@@ -27,7 +27,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Mover o ´useFetch´ do React para uma busca no servidor',
       'Erros comuns: importar código de servidor no cliente',
     ],
-    project: { title: 'Lista de tarefas no servidor', brief: c`Renderize a lista de tarefas no servidor e deixe só o botão de concluir e o filtro como Client Components, comparando o que mudou em relação à versão em React puro.` },
+    project: { title: 'Lista de tarefas no servidor', brief: 'Renderize a lista de tarefas no servidor e deixe só o botão de concluir e o filtro como Client Components, comparando o que mudou em relação à versão em React puro.' },
   },
   {
     id: 'next-03', num: 3, title: 'Dados, cache e Server Actions',
@@ -40,7 +40,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Validar a entrada da action com Zod',
       'Atualização otimista com ´useOptimistic´',
     ],
-    project: { title: 'Tarefas com Server Actions', brief: c`Crie, edite e conclua tarefas por Server Actions com validação em Zod, estado de envio no botão e a lista atualizada logo depois de gravar.` },
+    project: { title: 'Tarefas com Server Actions', brief: 'Crie, edite e conclua tarefas por Server Actions com validação em Zod, estado de envio no botão e a lista atualizada logo depois de gravar.' },
   },
   {
     id: 'next-04', num: 4, title: 'Route Handlers e middleware',
@@ -53,7 +53,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Cookies de sessão com ´cookies()´',
       'Quando usar Route Handler e quando basta uma Server Action',
     ],
-    project: { title: 'API e proteção de rotas', brief: c`Exponha a API de tarefas por Route Handlers para clientes externos e proteja a área logada com middleware que lê o cookie de sessão.` },
+    project: { title: 'API e proteção de rotas', brief: 'Exponha a API de tarefas por Route Handlers para clientes externos e proteja a área logada com middleware que lê o cookie de sessão.' },
   },
   {
     id: 'next-05', num: 5, title: 'SEO, imagens e deploy',
@@ -66,8 +66,7 @@ const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
       'Deploy na Vercel e previews por branch',
       'Conferir Core Web Vitals depois de publicar',
     ],
-    project: { title: 'App de tarefas publicado', brief: c`Publique o app de tarefas com variáveis de ambiente configuradas, metadados e imagem de compartilhamento nas páginas públicas e um deploy de preview por branch.` },
+    project: { title: 'App de tarefas publicado', brief: 'Publique o app de tarefas com variáveis de ambiente configuradas, metadados e imagem de compartilhamento nas páginas públicas e um deploy de preview por branch.' },
   },
 ];
-export const PLANEJADOS_NEXT: PlannedModule[] = planned.map((m) =>
-  definePlanned({ ...m, summary: c`${m.summary}`, topics: m.topics.map((t) => c`${t}`), tecnologia: 'next', planned: true }));
+export const PLANEJADOS_NEXT: PlannedModule[] = planejados('next', planned);
