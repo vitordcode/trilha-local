@@ -139,7 +139,8 @@ export function ExerciseCard({ ex, n, mode, onNext }: {
   );
 
   return (
-    <section className={`card ex-card${salvo ? ' done' : ''}`} id={`ex-${ex.id}`} data-ex={ex.id} data-mode={mode}>
+    // tabIndex -1: o "Próximo exercício" põe o foco no cartão quando ele não tem campo (quiz, exemplo)
+    <section className={`card ex-card${salvo ? ' done' : ''}`} id={`ex-${ex.id}`} data-ex={ex.id} data-mode={mode} tabIndex={-1}>
       <div className="card-head">
         <span className={`tag ${ex.type}`}>{def.label}</span>
         {ex.nivel && <span className={`lvl-pill n${ex.nivel}`}>{NIVEL[ex.nivel]}</span>}

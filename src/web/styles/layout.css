@@ -4,12 +4,14 @@
 .main { overflow-y: auto; display: flex; flex-direction: column; min-width: 0; }
 .content { padding: 28px; width: 100%; max-width: 1600px; margin-inline: auto; display: flex; flex-direction: column; gap: 22px; }
 
-/* Lição: a coluna da lição e o painel "Nesta lição" fixo à direita. Teoria, cartões e o próximo passo
-   ficam todos em .lesson-col, para o painel acompanhar a rolagem da lição inteira. O texto corrido segue
-   na coluna de leitura (.theory, ~72 caracteres); os cartões ocupam a coluna toda. */
+/* Lição: "Nesta lição" fica à direita só ao lado da teoria (a primeira linha da grade); os cartões de exercício
+   e o próximo passo ocupam a largura toda embaixo. Sem `sticky`: num item de grade ele acompanha a grade
+   inteira e o painel passaria por cima dos cartões. Dentro da teoria, a prosa segue na coluna de leitura
+   (~72 caracteres) e o código, as tabelas e os avisos usam o cartão inteiro (base.css). */
 .page-lesson { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 22px 28px; align-items: start; }
-.page-lesson > .lesson-col { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
-.page-lesson > .side { grid-column: 2; grid-row: 1; position: sticky; top: 78px; max-height: calc(100vh - 96px); overflow-y: auto; }
+.page-lesson > * { grid-column: 1 / -1; min-width: 0; }
+.page-lesson > .theory-box { grid-column: 1; grid-row: 1; }
+.page-lesson > .side { grid-column: 2; grid-row: 1; }
 
 /* Exercício com código: enunciado à esquerda, editor e resultado à direita */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 22px; align-items: start; }
@@ -52,8 +54,7 @@
    enunciado e as laterais (inclusive a do painel) entram na coluna */
 @media (max-width: 1279px) {
   .page-lesson { grid-template-columns: minmax(0, 1fr); }
-  .page-lesson > .side { grid-column: 1; grid-row: 1; position: static; max-height: none; }
-  .page-lesson > .lesson-col { grid-row: 2; }
+  .page-lesson > .side, .page-lesson > .theory-box { grid-column: 1; grid-row: auto; }
   .lesson-index ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
   .split, .ex-card .split, .split.pg-split { grid-template-columns: minmax(0, 1fr); }
   .colunas { grid-template-columns: minmax(0, 1fr); }

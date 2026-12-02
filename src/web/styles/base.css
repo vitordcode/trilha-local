@@ -150,6 +150,9 @@ details.theory-box .refs { margin-top: 14px; padding-top: 12px; border-top: 1px 
 .md-table th { background: var(--surface-2); font-weight: 600; }
 .callout { border-left: 3px solid var(--xp); background: var(--xp-soft); padding: 10px 14px; border-radius: 0 6px 6px 0; }
 details.theory-box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
+/* Na teoria da lição, só a prosa fica na coluna de leitura; código, tabelas e avisos usam o cartão inteiro */
+details.theory-box > .theory { max-width: none; }
+details.theory-box > .theory > :is(p, ul, h3) { max-width: 72ch; }
 details.theory-box summary { cursor: pointer; font-weight: 600; display: flex; gap: 10px; align-items: center; }
 details.theory-box[open] summary { margin-bottom: 12px; }
 
@@ -239,6 +242,7 @@ textarea.plain { background: var(--surface); color: var(--ink); border: 1px soli
 .tecs { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 10px 4px; }
 .sync { display: flex; gap: 10px; align-items: flex-end; }
 .sync > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sync-arquivo { display: block; font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sync.error { color: var(--bad); }
 .collapse-btn, .expand-btn { flex: none; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 6px; padding: 2px 9px; cursor: pointer; font-family: var(--font-mono); font-size: 14px; line-height: 1.4; }
 .collapse-btn:hover, .expand-btn:hover { background: var(--surface-2); color: var(--ink); }

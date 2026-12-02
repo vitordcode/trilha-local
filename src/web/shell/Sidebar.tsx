@@ -38,11 +38,19 @@ function etapaAberta(route: Route, modulo: string | null, s: Progress, idx: Cont
   return passo ? idx.etapaOf.get(passo.module.id)?.num ?? null : null;
 }
 
+const arquivo = (dataFile: string | null): string => dataFile || 'data/progress.json';
+
 /** O rótulo de sincronização, também mostrado em Ajustes. */
 export function syncLabel(sync: Sync, dataFile: string | null): string {
   if (sync === 'loading') return 'Carregando seu progresso…';
-  if (sync === 'disk') return `Progresso salvo em ${dataFile || 'data/progress.json'}.`;
+  if (sync === 'disk') return `Progresso salvo em ${arquivo(dataFile)}.`;
   return 'Não consegui ler ou gravar o progresso no disco. Ele segue salvo neste navegador: confira o servidor (npm start) e recarregue a página.';
+}
+
+/** Na barra lateral, um caminho longo (TRILHA_DATA fora do projeto) é cortado com reticências; o inteiro fica no title. */
+function SyncTexto({ sync, dataFile }: { sync: Sync; dataFile: string | null }) {
+  if (sync !== 'disk') return <>{syncLabel(sync, dataFile)}</>;
+  return <>Progresso salvo em <span className="sync-arquivo" title={arquivo(dataFile)}>{arquivo(dataFile)}</span></>;
 }
 
 export function Sidebar({ route, open, onCollapse }: { route: Route; open: boolean; onCollapse: () => void }) {
@@ -132,7 +140,7 @@ export function Sidebar({ route, open, onCollapse }: { route: Route; open: boole
         </div>
       </div>
       <div className={cls('sync', sync === 'error' && 'error')}>
-        <span id="sync" aria-live="polite">{syncLabel(sync, dataFile)}</span>
+        <span id="sync" aria-live="polite"><SyncTexto sync={sync} dataFile={dataFile} /></span>
         <button className="collapse-btn" onClick={onCollapse} aria-label="Recolher a barra lateral" title="Recolher a barra lateral">«</button>
       </div>
     </aside>

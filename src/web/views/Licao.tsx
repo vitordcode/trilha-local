@@ -1,5 +1,6 @@
-// Lição: a teoria e os exercícios numa coluna, e "Nesta lição" fixo à direita
-// (a partir de 1280px) com o índice dos exercícios, o progresso e as referências. No fim, o próximo passo.
+// Lição: "Nesta lição" (o índice dos exercícios, o progresso e as referências), a teoria, os exercícios e,
+// no fim, o próximo passo. A partir de 1280px o índice fica à direita, só ao lado da teoria, e os cartões
+// ocupam a largura toda embaixo; abaixo disso, tudo numa coluna, nesta ordem (layout.css).
 import { useState } from 'react';
 import type { Lesson, WrittenModule } from '../../content/schema.ts';
 import { lessonStats, isModuleOpen } from '../../engine/index.ts';
@@ -13,13 +14,18 @@ import { MigalhasModulo, ModuloFechado } from './partes.tsx';
 
 const cls = (...c: (string | false | undefined)[]): string => c.filter(Boolean).join(' ');
 
-/** Rola até o cartão; com `focar`, como o "Próximo exercício" da v1, põe o foco no primeiro campo dele. */
+/**
+ * Rola até o cartão; com `focar`, como o "Próximo exercício" da v1, põe o foco no primeiro campo dele (a
+ * resposta ou o editor, não o botão de dica que vem antes no desafio) e, sem campo (quiz, exemplo), no cartão.
+ */
 function irPara(exId: string, focar = false): void {
   const card = document.getElementById(`ex-${exId}`);
   if (!card) return;
   const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   card.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' });
-  if (focar) card.querySelector<HTMLElement>('input:not(:disabled), textarea:not(:disabled), .cm-content, button:not(:disabled)')?.focus({ preventScroll: true });
+  if (!focar) return;
+  const campo = card.querySelector<HTMLElement>('textarea:not(:disabled), input:not(:disabled), .cm-content');
+  (campo ?? card).focus({ preventScroll: true });
 }
 
 export function Licao({ id }: { id: string }) {
@@ -56,26 +62,6 @@ function LicaoAberta({ lesson, module }: { lesson: Lesson; module: WrittenModule
         </div>
       </div>
       <div className="page-lesson">
-        <div className="lesson-col">
-          <details className="theory-box" open={teoriaAberta}>
-            <summary><span className="tag">teoria</span>O mínimo para começar</summary>
-            <Markdown src={lesson.theory} />
-          </details>
-          {exs.map((ex, k) => {
-            const mode = practice.has(ex.id) ? 'practice' : 'normal';
-            const seguinte = exs[k + 1];
-            return (
-              <ExerciseCard
-                key={`${ex.id}:${mode}`}
-                ex={ex}
-                n={k + 1}
-                mode={mode}
-                onNext={seguinte ? () => irPara(seguinte.id, true) : undefined}
-              />
-            );
-          })}
-          <div className="row"><a className={cls('btn', ls.pct === 1 && 'primary')} href={destino}>{rotulo}</a></div>
-        </div>
         <aside className="side card lesson-index" aria-label="Nesta lição">
           <h3>Nesta lição</h3>
           <ol>
@@ -98,6 +84,24 @@ function LicaoAberta({ lesson, module }: { lesson: Lesson; module: WrittenModule
           </div>
           <Refs refs={lesson.refs} />
         </aside>
+        <details className="theory-box" open={teoriaAberta}>
+          <summary><span className="tag">teoria</span>O mínimo para começar</summary>
+          <Markdown src={lesson.theory} />
+        </details>
+        {exs.map((ex, k) => {
+          const mode = practice.has(ex.id) ? 'practice' : 'normal';
+          const seguinte = exs[k + 1];
+          return (
+            <ExerciseCard
+              key={`${ex.id}:${mode}`}
+              ex={ex}
+              n={k + 1}
+              mode={mode}
+              onNext={seguinte ? () => irPara(seguinte.id, true) : undefined}
+            />
+          );
+        })}
+        <div className="row"><a className={cls('btn', ls.pct === 1 && 'primary')} href={destino}>{rotulo}</a></div>
       </div>
     </>
   );
