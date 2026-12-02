@@ -56,6 +56,91 @@ test('etapa citando módulo inexistente', () => {
 });
 test('desafio com 2 dicas', () => ok(verificarEstrutura(comDicas('m02-l1-e4', 2)).some((p) => /3 dicas/.test(p.msg))));
 
+const telaCom = (id: string, dicas: number): Exercise => ({
+  id, type: 'tela', prompt: 'p', tests: 't', nivel: 2, contexto: 'c', refs: [{ t: 'label', u: 'https://developer.mozilla.org/pt-BR/docs/Web/HTML/Element/label' }],
+  dicas: Array.from({ length: dicas }, (_, i) => `dica ${i + 1}`),
+  arquivos: [{ nome: 'index.html', starter: '<p>', solucao: '<p>ok</p>' }],
+});
+function comTelaEm(id: string, ex: Exercise): Conteudo {
+  const c = structuredClone(CONTEUDO);
+  escrito(c, id).lessons[0]!.exercises.push(ex);
+  return c;
+}
+test('tela sem 3 dicas reprova', () => {
+  const doExercicio = (c: Conteudo) => verificarEstrutura(c).filter((p) => p.id === 'm01-t').map((p) => p.msg);
+  eq(doExercicio(comTelaEm('m01', telaCom('m01-t', 2))), ['tela com menos de 3 dicas']);
+  eq(doExercicio(comTelaEm('m01', telaCom('m01-t', 0))), ['sem dicas', 'tela com menos de 3 dicas']);
+  eq(doExercicio(comTelaEm('m01', { ...telaCom('m01-t', 3), contexto: undefined })), ['sem "o que se espera"']);
+  eq(doExercicio(comTelaEm('m01', telaCom('m01-t', 3))), []);
+});
+
+// Cotas por módulo novo (fora da v1): o módulo zz-01, com n exercícios, dos quais `praticos` são desafios.
+function comModuloNovo(n: number, praticos: number): Conteudo {
+  const c = structuredClone(CONTEUDO);
+  const base = escrito(c, 'm02');
+  const todos = base.lessons.flatMap((l) => l.exercises);
+  const desafio = todos.find((e) => e.type === 'desafio')!;
+  const quiz = todos.find((e) => e.type === 'quiz')!;
+  const exercises = Array.from({ length: n }, (_, i) => ({ ...structuredClone(i < praticos ? desafio : quiz), id: `zz-01-l1-e${i}` }));
+  c.modulos.push({ ...base, id: 'zz-01', project: undefined, lessons: [{ ...base.lessons[0]!, id: 'zz-01-l1', exercises }] });
+  c.etapas[0]!.modulos.push('zz-01');
+  return c;
+}
+const cotas = (c: Conteudo) => verificarEstrutura(c).filter((p) => p.msg.startsWith('módulo com menos'));
+
+test('módulo novo com 15 exercícios e 2 práticos passa', () => eq(verificarEstrutura(comModuloNovo(15, 2)), []));
+test('módulo novo com 14 exercícios reprova', () => eq(cotas(comModuloNovo(14, 2)), [{ id: 'zz-01', msg: 'módulo com menos de 15 exercícios (14)' }]));
+test('módulo novo com 1 prático reprova', () => eq(cotas(comModuloNovo(15, 1)), [{ id: 'zz-01', msg: 'módulo com menos de 2 exercícios práticos (desafio ou tela)' }]));
+test('tela conta como exercício prático', () => {
+  const c = comModuloNovo(15, 1);
+  escrito(c, 'zz-01').lessons[0]!.exercises[14] = telaCom('zz-01-l1-e14', 3);
+  eq(cotas(c), []);
+});
+test('m06 continua isento', () => {
+  ok(escrito(CONTEUDO, 'm06').lessons.flatMap((l) => l.exercises).length < 15, 'm06 tem 14 exercícios desde a v1');
+  eq(verificarEstrutura(CONTEUDO).filter((p) => p.id === 'm06'), []);
+});
+
+// Execução: lacunas de CSS e HTML e o exemplo com prévia, num m01 só com eles e um ctx falso.
+const nao = () => { throw new Error('não devia rodar'); };
+const ctxFalso = (c: Partial<VerifyCtx>): VerifyCtx => ({ runChallenge: nao, runScript: nao, checkSyntax: nao, runTela: nao, ...c });
+function soCom(...exercises: Exercise[]): Conteudo {
+  const c = structuredClone(CONTEUDO);
+  const m = escrito(c, 'm01');
+  m.lessons = [{ ...m.lessons[0]!, exercises }];
+  return c;
+}
+test('lacuna css que não compila preenchida reprova', async () => {
+  const pedidos: string[][] = [];
+  const ctx = ctxFalso({ async checkSyntax(code, lang) { pedidos.push([code, lang]); return 'Unexpected end of input (linha 1, coluna 12)'; } });
+  const lacuna: Exercise = { id: 'm01-g', type: 'lacuna', lang: 'css', code: 'a { {{0}}: red; }', answers: [['color']], nivel: 1, refs: [] };
+  const r = await verificarExecucao(soCom(lacuna), ctx, 'm01');
+  eq(pedidos, [['a { color: red; }', 'css']]);
+  eq(r.problems, [{ id: 'm01-g', msg: 'não compila preenchida: Unexpected end of input (linha 1, coluna 12)' }]);
+});
+test('lacuna html só confere o número de lacunas', async () => {
+  const lacuna: Exercise = { id: 'm01-g', type: 'lacuna', lang: 'html', code: '<label for="{{0}}">{{1}}</label>', answers: [['t']], nivel: 1, refs: [] };
+  const r = await verificarExecucao(soCom(lacuna), ctxFalso({}), 'm01');
+  eq(r.problems, [{ id: 'm01-g', msg: '2 lacunas e 1 respostas' }]);
+});
+test('exemplo com tela: a página carrega sem fatal e sem erro no console', async () => {
+  const exemplo = (id: string, codigo: string): Exercise => ({ id, type: 'exemplo', tela: [{ nome: 'index.html', codigo }], nivel: 1, refs: [] });
+  const testes: string[] = [];
+  const ctx = ctxFalso({
+    async runTela({ arquivos, tests }) {
+      testes.push(tests);
+      const codigo = arquivos[0]!.codigo;
+      if (codigo === 'erro') return { results: [], logs: [], stderr: 'ReferenceError: x is not defined' };
+      if (codigo === 'trava') return { fatal: 'Os testes passaram de 8 s.', logs: [] };
+      return { results: [], logs: [] };
+    },
+  });
+  const r = await verificarExecucao(soCom(exemplo('m01-x1', '<p>ok</p>'), exemplo('m01-x2', 'erro'), exemplo('m01-x3', 'trava')), ctx, 'm01');
+  eq(testes, ['', '', '']);
+  eq(r.problems.map((p) => p.id), ['m01-x2', 'm01-x3']);
+  ok(/ReferenceError/.test(r.problems[0]!.msg) && /8 s/.test(r.problems[1]!.msg), JSON.stringify(r.problems));
+});
+
 // npm run verificar -- mXX: a estrutura também é conferida, só que filtrada para o módulo
 test('só um módulo: a estrutura confere o módulo pedido e deixa os outros de fora', () => {
   const c = semEtapa('m03');

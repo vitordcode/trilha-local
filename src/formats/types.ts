@@ -7,7 +7,8 @@ export interface ExBase {
   id: string;
   prompt?: string;
   explain?: string;
-  lang?: 'cjs';
+  /** Linguagem do código: 'cjs' (CommonJS no Node), ou 'css' e 'html' (lacuna e leitura de HTML/CSS). Sem ela, JS. */
+  lang?: 'cjs' | 'css' | 'html';
   runtime?: 'node';
 }
 
@@ -27,7 +28,8 @@ export function execLang(code: string, lang?: string): 'cjs' | 'mjs' {
 export interface VerifyCtx {
   runChallenge(i: { code: string; tests: string }): Promise<ChallengeResult>;
   runScript(i: { code: string; lang: 'mjs' | 'cjs'; args?: string[]; env?: Record<string, string>; files?: Record<string, string> }): Promise<ScriptResult>;
-  checkSyntax(code: string, lang: 'mjs' | 'cjs'): Promise<string | null>;
+  /** null quando o código compila; senão, a mensagem do erro. JS pelo `node --check`; CSS pelo lightningcss. */
+  checkSyntax(code: string, lang: 'mjs' | 'cjs' | 'css'): Promise<string | null>;
   /** Roda a tela num Chromium sem cabeça, a 1024 × 600 (scripts/tela-playwright.ts). */
   runTela(i: { arquivos: ArquivoTela[]; tests: string }): Promise<ChallengeResult>;
 }

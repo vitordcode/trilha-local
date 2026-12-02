@@ -115,6 +115,14 @@ test('console.log vai para logs', comNavegador, async () => {
   eq(r.stderr, 'ops');
 });
 
+test('erro da Testing Library vem curto, sem o DOM da página', comNavegador, async () => {
+  const r = await rodar([html(FORM)], `test('acha o campo', () => screen.getByLabelText('Nada'));`);
+  const erro = r.results?.[0]?.error ?? '';
+  eq(r.results?.[0]?.pass, false);
+  ok(erro.includes('Nada'), erro);
+  ok(!erro.includes('<body') && !erro.includes('Ignored nodes'), erro);
+});
+
 test('testes vazios: zero casos, sem fatal', comNavegador, async () => {
   const r = await rodar([html('<p>oi</p>')], '');
   eq(r.fatal, undefined);

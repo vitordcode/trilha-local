@@ -10,6 +10,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { transform } from 'lightningcss';
 import { runChallenge, runScript } from '../lib/runner.js';
 import { CONTEUDO } from '../src/content/index.ts';
 import type { VerifyCtx } from '../src/formats/types.ts';
@@ -19,7 +20,19 @@ import { abrirNavegador, type NavegadorTela } from './tela-playwright.ts';
 
 const execFileP = promisify(execFile);
 
-async function checkSyntax(code: string, lang: 'mjs' | 'cjs'): Promise<string | null> {
+// CSS: o lightningcss sem recuperar erros (com recuperação, uma regra quebrada só some em silêncio).
+function checkCSS(code: string): string | null {
+  try {
+    transform({ filename: 'estilo.css', code: Buffer.from(code), errorRecovery: false });
+    return null;
+  } catch (err) {
+    const { message, loc } = err as { message?: unknown; loc?: { line: number; column: number } };
+    return `${String(message ?? err)}${loc ? ` (linha ${loc.line}, coluna ${loc.column})` : ''}`;
+  }
+}
+
+async function checkSyntax(code: string, lang: 'mjs' | 'cjs' | 'css'): Promise<string | null> {
+  if (lang === 'css') return checkCSS(code);
   const dir = await mkdtemp(path.join(tmpdir(), 'trilha-verificar-'));
   try {
     const file = path.join(dir, 'main.' + lang);

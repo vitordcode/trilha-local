@@ -11,6 +11,8 @@ const TOKEN = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n]
 export function highlight(src: string, lang = 'js'): string {
   if (lang === 'sh' || lang === 'bash') return highlightShell(src);
   if (lang === 'text' || lang === 'json' || lang === 'sql') return lang === 'sql' ? highlightSQL(src) : esc(src);
+  if (lang === 'css') return highlightCSS(src);
+  if (lang === 'html') return highlightHTML(src);
   let out = '', last = 0;
   src.replace(TOKEN, (m: string, _g: string, offset: number) => {
     out += esc(src.slice(last, offset));
@@ -32,6 +34,67 @@ function highlightShell(src: string): string {
     if (/^\s*#/.test(line)) return `<span class="tk-c">${esc(line)}</span>`;
     return esc(line).replace(/^(\s*\$?\s*)(\S+)/, (_all, p: string, cmd: string) => `${p}<span class="tk-f">${cmd}</span>`);
   }).join('\n');
+}
+
+const span = (cls: string, s: string) => `<span class="${cls}">${esc(s)}</span>`;
+
+// CSS: comentário, texto, @regra, função (rgb, var), propriedade (nome seguido de `:` que termina em `;` ou `}`,
+// e não em `{` como `a:hover {`), !important, número com unidade e cor #hex. Os demais nomes saem inteiros e sem cor.
+// A lacuna realça pedaços soltos do código, então nada aqui depende do que veio antes.
+const CSS_TOKEN = /(\/\*[\s\S]*?(?:\*\/|$))|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(@-?[A-Za-z][\w-]*)|(-?-?[A-Za-z_][\w-]*)(?=\()|(-?-?[A-Za-z_][\w-]*)(?=\s*:[^{};]*(?:[;}]|$))|(!\s*important\b)|((?<![\w#.-])-?(?:\d+\.?\d*|\.\d+)(?:%|[A-Za-z]+)?)|(#[0-9A-Fa-f]{3,8}\b)|(-?-?[A-Za-z_][\w-]*)/g;
+
+function highlightCSS(src: string): string {
+  let out = '', last = 0;
+  for (const m of src.matchAll(CSS_TOKEN)) {
+    out += esc(src.slice(last, m.index));
+    last = m.index + m[0].length;
+    const [t, com, str, regra, fn, prop, imp, num, hex] = m;
+    if (com) out += span('tk-c', t);
+    else if (str) out += span('tk-s', t);
+    else if (regra || imp || prop) out += span('tk-k', t);
+    else if (fn) out += span('tk-f', t);
+    else if (num || hex) out += span('tk-n', t);
+    else out += esc(t);
+  }
+  return out + esc(src.slice(last));
+}
+
+// HTML: comentário, nome da tag, atributos (nome e valor) e o conteúdo de <style> e <script> com o realce deles.
+// Tag sem fechar (num pedaço de lacuna) sai como texto a partir do ponto em que o padrão para de casar.
+const HTML_TAG = /<!--[\s\S]*?(?:-->|$)|<(\/?)([A-Za-z][\w:-]*|!doctype\b)((?:[^<>"']|"[^"]*"|'[^']*')*)(\/?>)?/gi;
+const HTML_ATRIBUTO = /("[^"]*"|'[^']*')|(=)|([^\s"'=\/>]+)/g;
+
+function atributosHTML(s: string): string {
+  let out = '', last = 0, valor = false;
+  for (const m of s.matchAll(HTML_ATRIBUTO)) {
+    out += esc(s.slice(last, m.index));
+    last = m.index + m[0].length;
+    const [t, aspas, igual] = m;
+    if (igual) { out += esc(t); valor = true; continue; }
+    out += span(aspas || valor ? 'tk-s' : 'tk-f', t);
+    valor = false;
+  }
+  return out + esc(s.slice(last));
+}
+
+function highlightHTML(src: string): string {
+  let out = '', last = 0;
+  const tag = new RegExp(HTML_TAG); // lastIndex próprio: o laço pula o conteúdo de <style> e <script>
+  for (let m = tag.exec(src); m; m = tag.exec(src)) {
+    out += esc(src.slice(last, m.index));
+    last = m.index + m[0].length;
+    const [t, barra, nome, attrs = '', fim = ''] = m;
+    if (nome === undefined) { out += span('tk-c', t); continue; }
+    out += esc('<' + barra) + span('tk-k', nome) + atributosHTML(attrs) + esc(fim);
+    const embutido = !barra && fim === '>' && /^(script|style)$/i.test(nome) ? nome.toLowerCase() : null;
+    if (!embutido) continue;
+    const ate = src.slice(last).search(new RegExp(`</${embutido}`, 'i'));
+    const corpo = ate < 0 ? src.slice(last) : src.slice(last, last + ate);
+    out += highlight(corpo, embutido === 'style' ? 'css' : 'js');
+    last += corpo.length;
+    tag.lastIndex = last;
+  }
+  return out + esc(src.slice(last));
 }
 
 function highlightSQL(src: string): string {

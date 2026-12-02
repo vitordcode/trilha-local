@@ -1,10 +1,15 @@
-// Exemplo resolvido: o código, a saída esperada, "Executar no Node" e o botão "Entendi".
-import { useState } from 'react';
+// Exemplo resolvido, e o botão "Entendi". De Node: o código, a saída esperada e "Executar no Node". De página:
+// os arquivos (.html, .css, .js) e a prévia deles, só de leitura, com o console embaixo.
+import { useEffect, useRef, useState } from 'react';
 import type { Apoio } from '../../content/schema.ts';
-import { ExecBox } from '../../web/exercise/partes.tsx';
+import { langDe, TELA_ALTURA, type ArquivoTela } from '../../tela/documento.ts';
+import { mostrarPrevia } from '../../tela/host.ts';
+import { ConsolePrevia, ExecBox, type LinhaConsole } from '../../web/exercise/partes.tsx';
 import type { FormatViewProps } from '../../web/exercise/types.ts';
 import { CodeBlock } from '../../web/ui/CodeBlock.tsx';
-import type { ExemploEx } from './schema.ts';
+import type { ExemploEx, ExemploNode } from './schema.ts';
+
+const MAX_LINHAS = 60;
 
 export function View({ ex, solved, onSolve }: FormatViewProps<ExemploEx & Apoio>) {
   const [entendeu, setEntendeu] = useState(false);
@@ -16,11 +21,82 @@ export function View({ ex, solved, onSolve }: FormatViewProps<ExemploEx & Apoio>
 
   return (
     <>
-      <CodeBlock code={ex.code} lang={ex.lang} />
-      {ex.output && <div><span className="label">Saída no terminal</span><div className="logs">{ex.output}</div></div>}
-      {!ex.noExec && <ExecBox ex={ex} label="Executar no Node" nota="Altere à vontade no Playground." />}
+      {ex.tela ? <Pagina arquivos={ex.tela} /> : <Node ex={ex} />}
       {!solved && !entendeu && <div className="row"><button className="btn primary" onClick={entendi}>Entendi</button></div>}
       <div className="fb" aria-live="polite">{entendeu && <p className="status ok">Ótimo. Siga para o próximo.</p>}</div>
     </>
+  );
+}
+
+function Node({ ex }: { ex: ExemploNode }) {
+  return (
+    <>
+      <CodeBlock code={ex.code} lang={ex.lang} />
+      {ex.output && <div><span className="label">Saída no terminal</span><div className="logs">{ex.output}</div></div>}
+      {!ex.noExec && <ExecBox ex={ex} label="Executar no Node" nota="Altere à vontade no Playground." />}
+    </>
+  );
+}
+
+// A prévia segue a da tela (src/formats/tela/View.tsx), sem editor e sem testes: carrega na largura do cartão
+// ("Ajustar") e só recarrega no botão. Cada carga monta um iframe NOVO (key); se a página travar, o iframe sai
+// antes de o próximo entrar (regra do host.ts).
+function Pagina({ arquivos }: { arquivos: ArquivoTela[] }) {
+  // key do iframe; null quando a prévia travou e o iframe saiu da página
+  const [previa, setPrevia] = useState<number | null>(0);
+  const proximoId = useRef(0);
+  const iframe = useRef<HTMLIFrameElement>(null);
+  const [linhas, setLinhas] = useState<LinhaConsole[]>([]);
+
+  // Liga o iframe recém-montado à prévia. A chamada fica para a próxima tarefa: no StrictMode o efeito roda, limpa
+  // e roda de novo na hora, e um segundo srcdoc logo depois do primeiro às vezes se perde no Chromium (o iframe
+  // fica com o documento do token antigo, as mensagens dele são ignoradas e a prévia "trava" em 8 s).
+  useEffect(() => {
+    const el = iframe.current;
+    if (previa === null || !el) return;
+    const travou = () => setPrevia((agora) => (agora === previa ? null : agora));
+    let desligar: (() => void) | undefined;
+    const t = setTimeout(() => {
+      desligar = mostrarPrevia(el, arquivos, (l) => setLinhas((ls) => [...ls, l].slice(-MAX_LINHAS)), travou);
+    }, 0);
+    return () => {
+      clearTimeout(t);
+      desligar?.();
+    };
+  }, [previa]);
+
+  function recarregar() {
+    setLinhas([]);
+    setPrevia(++proximoId.current);
+  }
+
+  return (
+    <div className="tela-grade">
+      <div className="tela-codigo">
+        {arquivos.map((a) => (
+          <div key={a.nome} className="tela-solucao">
+            <span className="small mono">{a.nome}</span>
+            <CodeBlock code={a.codigo} lang={langDe(a.nome)} />
+          </div>
+        ))}
+      </div>
+      <div className="tela-lado">
+        <div className="tela-barra">
+          <span className="label">Prévia</span>
+          <button type="button" className="btn" onClick={recarregar}>Recarregar</button>
+        </div>
+        <div className="tela-palco" style={{ height: TELA_ALTURA }}>
+          {previa !== null ? (
+            <iframe
+              key={previa} ref={iframe} className="tela-frame" style={{ width: '100%', height: TELA_ALTURA }}
+              sandbox="allow-scripts allow-forms" title="Prévia da página"
+            />
+          ) : (
+            <p className="tela-parada muted small">A prévia parou. Use Recarregar para tentar de novo.</p>
+          )}
+        </div>
+        <ConsolePrevia linhas={linhas} />
+      </div>
+    </div>
   );
 }

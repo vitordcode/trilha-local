@@ -5,7 +5,8 @@ import type { Exercise } from '../src/content/schema.ts';
 
 const apoio = { nivel: 1 as const, refs: [] };
 const desafio: Exercise = { id: 'd', type: 'desafio', prompt: 'p', starter: '', tests: '', solution: '', ...apoio };
-const exemplo: Exercise = { id: 'e', type: 'exemplo', code: '1', ...apoio };
+const exemploBase = { id: 'e', type: 'exemplo' as const, ...apoio };
+const exemplo: Exercise = { ...exemploBase, code: '1' };
 const quiz: Exercise = { id: 'q', type: 'quiz', q: '?', options: ['a', 'b'], answer: 0, ...apoio };
 const lacuna: Exercise = { id: 'l', type: 'lacuna', code: '', answers: [], ...apoio };
 
@@ -16,3 +17,4 @@ test('quiz e lacuna não precisam de nada', () => {
   eq(capacidadesDe(quiz).length, 0);
   eq(capacidadesDe(lacuna).length, 0);
 });
+test('exemplo com tela precisa da tela', () => eq(capacidadesDe({ ...exemploBase, tela: [{ nome: 'index.html', codigo: '<p>' }] }).join(), 'tela'));

@@ -1,8 +1,8 @@
 // Pedaços repetidos entre os formatos e a lição: "Onde consultar", "Executar no Node" (e a saída dele,
-// que o playground também usa), console.log e o aviso de resposta revelada.
+// que o playground também usa), console.log, o console da prévia de uma página e o aviso de resposta revelada.
 import { useState } from 'react';
 import type { Ref } from '../../content/schema.ts';
-import type { ExemploEx } from '../../formats/exemplo/schema.ts';
+import type { ExemploNode } from '../../formats/exemplo/schema.ts';
 import type { SaidaEx } from '../../formats/saida/schema.ts';
 import { execLang } from '../../formats/types.ts';
 import { exec } from '../api.ts';
@@ -58,8 +58,24 @@ export function Resultados({ res }: { res: ChallengeResult }) {
 
 export const Revelada = () => <p className="status bad">Resposta revelada. Esse exercício vai para a Revisar.</p>;
 
+export interface LinhaConsole { nivel: 'log' | 'erro'; texto: string }
+
+/** O console da prévia de uma página (tela e exemplo com prévia): as linhas que o harness repassa. */
+export function ConsolePrevia({ linhas }: { linhas: LinhaConsole[] }) {
+  return (
+    <div className="tela-console">
+      <span className="label">Console</span>
+      {linhas.length ? (
+        <div className="logs">{linhas.map((l, i) => <div key={i} className={l.nivel === 'erro' ? 'erro' : undefined}>{l.texto}</div>)}</div>
+      ) : (
+        <span className="muted small">Nada no console.</span>
+      )}
+    </div>
+  );
+}
+
 /** Roda o código do exemplo (ou do prever saída) no Node da máquina, com os argumentos, o ambiente e os arquivos dele. */
-export function ExecBox({ ex, label, nota }: { ex: ExemploEx | SaidaEx; label: string; nota?: string }) {
+export function ExecBox({ ex, label, nota }: { ex: ExemploNode | SaidaEx; label: string; nota?: string }) {
   const { node } = useTrilha();
   const [rodando, setRodando] = useState(false);
   const [saida, setSaida] = useState<ScriptResult | null>(null);

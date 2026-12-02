@@ -7,11 +7,11 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { IDX } from '../../content/index.ts';
 import type { Apoio } from '../../content/schema.ts';
-import { TELA_ALTURA, TELA_ESGOTADO, TELA_LARGURA_TESTE, type ArquivoTela } from '../../tela/documento.ts';
+import { langDe, TELA_ALTURA, TELA_ESGOTADO, TELA_LARGURA_TESTE, type ArquivoTela } from '../../tela/documento.ts';
 import { mostrarPrevia, rodarTela } from '../../tela/host.ts';
 import { health } from '../../web/api.ts';
 import type { ChallengeResult } from '../../web/api.ts';
-import { Resultados, Revelada } from '../../web/exercise/partes.tsx';
+import { ConsolePrevia, Resultados, Revelada, type LinhaConsole } from '../../web/exercise/partes.tsx';
 import type { FormatViewProps } from '../../web/exercise/types.ts';
 import { CodeBlock } from '../../web/ui/CodeBlock.tsx';
 import { EditorLazy } from '../../web/ui/EditorLazy.tsx';
@@ -26,17 +26,12 @@ type Codigos = Record<string, string>;
 type Largura = 'ajustar' | 390 | 768 | 1024;
 type PalcoTeste = { id: number; modo: 'teste'; arquivos: ArquivoTela[]; g: number; signal: AbortSignal; intocado: boolean };
 type Palco = { id: number; modo: 'previa'; arquivos: ArquivoTela[] } | PalcoTeste;
-interface Linha { nivel: 'log' | 'erro'; texto: string }
 
 const LARGURAS: Largura[] = ['ajustar', 390, 768, 1024];
 /** A prévia se atualiza este tempo depois da última tecla. */
 const ATRASO_PREVIA_MS = 400;
 const MAX_LINHAS = 60;
 
-const langDe = (nome: string): 'html' | 'css' | 'js' => {
-  const ext = nome.slice(nome.lastIndexOf('.') + 1).toLowerCase();
-  return ext === 'html' || ext === 'css' ? ext : 'js';
-};
 const arquivosDe = (ex: Ex, codigos: Codigos): ArquivoTela[] => ex.arquivos.map((a) => ({ nome: a.nome, codigo: codigos[a.nome] ?? a.starter }));
 
 // O mesmo texto do desafio, com um bloco por arquivo.
@@ -73,7 +68,7 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
   const proximoId = useRef(0);
   const iframe = useRef<HTMLIFrameElement>(null);
   const timerPrevia = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [linhas, setLinhas] = useState<Linha[]>([]);
+  const [linhas, setLinhas] = useState<LinhaConsole[]>([]);
   const [largura, setLargura] = useState<Largura>('ajustar');
   const caixa = useRef<HTMLDivElement>(null);
   const [larguraCaixa, setLarguraCaixa] = useState(0);
@@ -303,14 +298,7 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
           {palco?.modo === 'teste' ? (
             <p className="muted small">Os testes rodam nesta página, a {TELA_LARGURA_TESTE} px; o console deles aparece no resultado. Mude o código ou a largura para voltar à prévia.</p>
           ) : (
-            <div className="tela-console">
-              <span className="label">Console</span>
-              {linhas.length ? (
-                <div className="logs">{linhas.map((l, i) => <div key={i} className={l.nivel === 'erro' ? 'erro' : undefined}>{l.texto}</div>)}</div>
-              ) : (
-                <span className="muted small">Nada no console.</span>
-              )}
-            </div>
+            <ConsolePrevia linhas={linhas} />
           )}
         </div>
       </div>

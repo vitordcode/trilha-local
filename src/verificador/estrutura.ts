@@ -1,6 +1,11 @@
-import type { Conteudo, WrittenModule } from '../content/schema.ts';
+import type { Conteudo, ExerciseType, WrittenModule } from '../content/schema.ts';
 
 export interface Problema { id: string; msg: string }
+
+/** Os módulos de Node da v1: ficam fora das cotas por módulo (m06 tem 14 exercícios e m07 tem 13). */
+const MODULOS_V1 = new Set(['m00', 'm01', 'm02', 'm03', 'm04', 'm05', 'm06', 'm07']);
+/** Exercícios práticos: pedem ≥3 dicas, e cada módulo novo precisa de pelo menos 2. */
+const PRATICOS = new Set<ExerciseType>(['desafio', 'tela']);
 
 /** Os ids de um módulo: ele, as lições, os exercícios e o projeto. Módulo que não existe: null. */
 export function idsDoModulo(c: Conteudo, id: string): Set<string> | null {
@@ -34,6 +39,11 @@ export function verificarEstrutura(c: Conteudo, only?: string): Problema[] {
   for (const m of escritos) {
     const tec = tecs.get(m.tecnologia);
     if (m.project) registra(m.project.id);
+    if (!MODULOS_V1.has(m.id)) {
+      const exs = m.lessons.flatMap((l) => l.exercises);
+      if (exs.length < 15) fail(m.id, `módulo com menos de 15 exercícios (${exs.length})`);
+      if (exs.filter((ex) => PRATICOS.has(ex.type)).length < 2) fail(m.id, 'módulo com menos de 2 exercícios práticos (desafio ou tela)');
+    }
     for (const l of m.lessons) {
       registra(l.id);
       if (!l.refs || !l.refs.length) fail(l.id, 'lição sem referências');
@@ -41,10 +51,10 @@ export function verificarEstrutura(c: Conteudo, only?: string): Problema[] {
         registra(ex.id);
         if (![1, 2, 3].includes(ex.nivel)) fail(ex.id, 'sem nível (1, 2 ou 3)');
         if (!ex.refs || !ex.refs.length) fail(ex.id, 'sem referência de documentação');
-        const guiado = ex.type === 'desafio' || ex.type === 'lacuna';
+        const guiado = ex.type === 'desafio' || ex.type === 'lacuna' || ex.type === 'tela';
         if (guiado && !ex.contexto && !(ex.type === 'desafio' && ex.prompt.includes('`node '))) fail(ex.id, 'sem "o que se espera"');
         if (guiado && !(ex.dicas && ex.dicas.length)) fail(ex.id, 'sem dicas');
-        if (ex.type === 'desafio' && ex.dicas && ex.dicas.length < 3) fail(ex.id, 'desafio com menos de 3 dicas');
+        if (PRATICOS.has(ex.type) && ex.dicas && ex.dicas.length < 3) fail(ex.id, `${ex.type} com menos de 3 dicas`);
         for (const r of ex.refs || []) {
           let host: string | null = null;
           try { const u = new URL(r.u); if (u.protocol === 'https:') host = u.hostname; } catch { /* url inválida */ }

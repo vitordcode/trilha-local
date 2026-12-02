@@ -10,6 +10,11 @@ export const TELA_LIMITE_MS = 8000;
 export const TELA_ESGOTADO = 'Os testes passaram de 8 s. Tem um laço infinito ou uma espera que nunca termina?';
 
 const extensao = (nome: string) => nome.slice(nome.lastIndexOf('.') + 1).toLowerCase();
+/** A linguagem de um arquivo pela extensão, para o editor e o realce: html, css ou (o resto) js. */
+export const langDe = (nome: string): 'html' | 'css' | 'js' => {
+  const ext = extensao(nome);
+  return ext === 'html' || ext === 'css' ? ext : 'js';
+};
 // `</script` ou `</style` no meio do código fecharia a tag antes da hora; `<\/` vale o mesmo em JS e em CSS.
 const escaparScript = (s: string) => s.replace(/<\/(script)/gi, '<\\/$1');
 const escaparEstilo = (s: string) => s.replace(/<\/(style)/gi, '<\\/$1');
