@@ -1,0 +1,43 @@
+/* Layout da v2: usar a tela inteira (spec, "Layout: usar a tela inteira").
+   Barra lateral fixa à esquerda; o conteúdo ocupa o resto, até 1600px, centralizado. */
+.app { display: grid; grid-template-columns: 290px minmax(0, 1fr); height: 100%; }
+.main { overflow-y: auto; display: flex; flex-direction: column; min-width: 0; }
+.content { padding: 28px; width: 100%; max-width: 1600px; margin-inline: auto; display: flex; flex-direction: column; gap: 22px; }
+
+/* Lição: texto corrido numa coluna de leitura (~72 caracteres) e painel fixo à direita.
+   Os filhos ficam na coluna do texto; .side vai para a direita e .full ocupa as duas. */
+.page-lesson { display: grid; grid-template-columns: minmax(0, 72ch) 300px; justify-content: space-between; gap: 22px 32px; align-items: start; }
+.page-lesson > * { grid-column: 1; }
+.page-lesson > .side { grid-column: 2; grid-row: 1; position: sticky; top: 78px; }
+.page-lesson > .full { grid-column: 1 / -1; }
+
+/* Exercício com código: enunciado à esquerda, editor e resultado à direita */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 22px; align-items: start; }
+
+/* Painel: as etapas em grade de cartões */
+.grid-etapas { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+
+/* Barra lateral recolhida (settings.sidebarCollapsed): a coluna dela some e o conteúdo usa a largura toda */
+@media (min-width: 861px) {
+  .app.collapsed { grid-template-columns: minmax(0, 1fr); }
+  .app.collapsed .sidebar { display: none; }
+}
+
+/* Abaixo de 1280px: uma coluna larga; o painel da lição desce e o editor vai para baixo do enunciado */
+@media (max-width: 1279px) {
+  .page-lesson { grid-template-columns: minmax(0, 1fr); }
+  .page-lesson > .side { grid-column: 1; grid-row: auto; position: static; }
+  .split { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Celular, como na v1 (public/index.html:244-252) */
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; }
+  .sidebar { position: fixed; inset: 0 30% 0 0; z-index: 40; transform: translateX(-100%); transition: transform .2s; box-shadow: 0 0 30px rgba(0,0,0,.25); }
+  .sidebar.open { transform: none; }
+  .menu-btn { display: inline-block; }
+  .topbar { padding: 10px 16px; }
+  .content { padding: 18px 16px; }
+  .collapse-btn, .expand-btn { display: none; }
+}
+@media (max-width: 480px) { .sidebar { inset: 0 10% 0 0; } .mod-card { grid-template-columns: 32px minmax(0,1fr); } .mod-card .p { display: none; } }
