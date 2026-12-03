@@ -409,6 +409,39 @@ test('runScript em CommonJS: require do fetch-falso.js também funciona', async 
   eq([r.exitCode, r.stdout, r.stderr], [0, 'true\n', '']);
 });
 
+// Uma pasta criada com mkdtemp no os.tmpdir() do processo filho, com um arquivo dentro: o caminho sai no console.
+const CRIA_TEMPORARIA = `import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+async function criar() {
+  const pasta = await mkdtemp(join(tmpdir(), 'trilha-teste-'));
+  await writeFile(join(pasta, 'a.json'), '[]');
+  console.log('PASTA=' + pasta);
+}`;
+const pastaDoLog = (logs: string[]): string => (logs.find((l) => l.startsWith('PASTA=')) ?? '').slice('PASTA='.length);
+const naPastaDaExecucao = (p: string): boolean => p.startsWith(RUNS_DIR + path.sep) && p.includes(`${path.sep}.tmp${path.sep}trilha-teste-`);
+
+test('o os.tmpdir() do desafio e do script fica dentro da pasta da execução, apagada no fim', async () => {
+  const desafio = await runChallenge({ code: CRIA_TEMPORARIA, tests: "test('t', async () => { await criar(); ok(true); });" });
+  eq(desafio.results?.map((t: { pass: boolean }) => t.pass), [true], JSON.stringify(desafio));
+  const pasta = pastaDoLog(desafio.logs);
+  ok(naPastaDaExecucao(pasta), pasta);
+  ok(!(await existe(pasta)), pasta);
+  const script = await runScript({ code: CRIA_TEMPORARIA + '\nawait criar();' });
+  const doScript = pastaDoLog(script.stdout.split('\n'));
+  ok(naPastaDaExecucao(doScript), script.stdout + script.stderr);
+  ok(!(await existe(doScript)), doScript);
+});
+
+test('a pasta temporária some mesmo quando o desafio passa do tempo e o processo é morto', async () => {
+  // o teste cria a pasta e nunca termina: o runner mata o processo (SIGKILL), e nenhum finally dele roda
+  const r = await runChallenge({ code: CRIA_TEMPORARIA, tests: "test('t', async () => { await criar(); setInterval(() => {}, 1000); await new Promise(() => {}); });" });
+  ok(/^Tempo esgotado \(8 s\)/.test(r.fatal ?? ''), JSON.stringify(r));
+  const pasta = pastaDoLog(r.logs);
+  ok(naPastaDaExecucao(pasta), pasta);
+  ok(!(await existe(pasta)), pasta);
+});
+
 test('limparSobras apaga só as execuções antigas: as recentes podem ser de outro processo rodando agora', async () => {
   const velha = path.join(RUNS_DIR, 'velha-' + randomUUID());
   const nova = path.join(RUNS_DIR, 'nova-' + randomUUID());
@@ -712,8 +745,14 @@ test('checkTypes: null no código certo e os erros mapeados no errado', async ()
   eq(await checkTypes({ code: 'await sleep(1);' }), `main.ts:1:7 — ${explicarErroTs(2304)} (TS2304: Cannot find name 'sleep'.)`);
   // o dirname sem import: o tsc sugere o __dirname do CommonJS, e a explicação troca a sugestão pelo import
   const semImport = (await checkTypes({ code: "console.log(dirname('a/b.json'));" })) ?? '';
-  ok(/Did you mean '__dirname'/.test(semImport) && /node:path/.test(semImport) && /import\.meta\.dirname/.test(semImport), semImport);
-  ok(!semImport.includes(explicarErroTs(2552) ?? '-'), semImport);
+  ok(/Did you mean '__dirname'/.test(semImport) && /import \{ dirname \} from 'node:path'/.test(semImport) && /import\.meta\.dirname/.test(semImport), semImport);
+  ok(!semImport.includes(explicarErroTs(2552) ?? '-') && !/filename/.test(semImport.split(' (TS2552')[0] ?? ''), semImport);
+  // o filename não vem de módulo nenhum: a explicação é só o import.meta.filename
+  const semNome = (await checkTypes({ code: 'console.log(filename);' })) ?? '';
+  ok(/Did you mean '__filename'/.test(semNome) && /import\.meta\.filename/.test(semNome), semNome);
+  ok(!/node:path|dirname/.test(semNome.split(' (TS2552')[0] ?? ''), semNome);
+  // um nome sem sugestão (TS2304), como o basename sem import, fica com a explicação comum
+  eq(await checkTypes({ code: "console.log(basename('a/b.json'));" }), `main.ts:1:13 — ${explicarErroTs(2304)} (TS2304: Cannot find name 'basename'.)`);
 });
 
 test('explicarErroTs: explicação para os erros mais comuns, e nada para os outros', () => {

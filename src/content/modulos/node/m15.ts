@@ -517,7 +517,8 @@ test('Nivel é um objeto as const com os três níveis, e o tipo Nivel vem dele'
   if (Array.isArray(Nivel)) throw new Error("Nivel virou uma lista: o script usa Nivel.Erro, e a lista não tem nomes. Use um objeto: const Nivel = { Debug: 'debug', … } as const");
   ok(typeof Nivel === 'object' && Nivel !== null, 'Nivel precisa ser um objeto, e é ' + $mostrar(Nivel));
   eq({ ...Nivel }, { Debug: 'debug', Info: 'info', Erro: 'erro' }, 'os níveis do objeto Nivel e o texto de cada um');
-  ok(/\btype\s+Nivel\s*=\s*\(?\s*typeof\s+Nivel\s*\)?\s*\[\s*keyof\s+typeof\s+Nivel\s*\]/.test($fonte()), 'derive o tipo Nivel do objeto, com o mesmo nome: type Nivel = (typeof Nivel)[keyof typeof Nivel]. Escrito à mão, ele não acompanha um nível novo no objeto');
+  // qualquer tipo Nivel que parta do typeof Nivel vale (com um tipo auxiliar no meio também); um escrito à mão não cita o objeto
+  ok(/\btype\s+Nivel\s*=[^;=]*\btypeof\s+Nivel\b/.test($fonte()), 'derive o tipo Nivel do objeto, com o mesmo nome, como em type Nivel = (typeof Nivel)[keyof typeof Nivel]. Escrito à mão, ele não acompanha um nível novo no objeto');
 });
 
 test('linhaDoLog monta a linha com o prefixo e o nível', () => {
@@ -897,8 +898,11 @@ const $ler = (argv: string[], env: Record<string, string | undefined>): { r: $R;
     r = lerOpcoes(argv, env);
   } catch (e) {
     $leuOProcesso($mensagem(e), chamada);
+    const codigo = (e as { code?: unknown } | null)?.code;
     let porque = ': devolva { ok: false, erro } em vez de lançar; quem chama decide pelo ok';
     if (e instanceof ReferenceError) porque = ': o código usa um nome que não existe';
+    // o TypeError do parseArgs (ERR_PARSE_ARGS_UNKNOWN_OPTION, …_INVALID_OPTION_VALUE, …_UNEXPECTED_POSITIONAL)
+    else if (typeof codigo === 'string' && codigo.startsWith('ERR_PARSE_ARGS')) porque = ': o parseArgs lança um erro para uma opção desconhecida, uma opção sem o valor ou um argumento solto. Ponha a chamada num try e troque o erro por { ok: false, erro }, com as mensagens do enunciado';
     else if (e instanceof TypeError) porque = ': o código usou um valor que não é o esperado, como um item do argv que não existe (undefined)';
     throw new Error(chamada + ' lançou um erro (' + $mensagem(e) + ')' + porque);
   } finally {
@@ -1167,7 +1171,7 @@ Os testes de tipo conferem que o ´caminho´ é ´string´, que o segundo parâm
           dicas: [
             'São duas chamadas do `node:fs/promises`, cada uma com `await`: uma cria a pasta do arquivo, a outra grava o texto.',
             'O `dirname(caminho)` do `node:path` dá a pasta do arquivo (`dados/2026`). O `mkdir` dessa pasta precisa da opção que cria as pastas do meio e não reclama da que já existe.',
-            'O texto gravado é o `JSON.stringify` da lista com o terceiro argumento `2`: `await writeFile(caminho, JSON.stringify(tarefas, null, 2) + \'\\n\')`, depois do `await mkdir(dirname(caminho), { recursive: true })`.',
+            'A ordem importa: primeiro o `mkdir` da pasta do arquivo, com a opção `recursive`, e só depois o `writeFile` no caminho recebido. O recuo de 2 espaços é o terceiro argumento do `JSON.stringify` (o segundo fica `null`), e uma quebra de linha no fim do texto é opcional.',
           ],
           files: { 'tarefas.ts': TAREFAS_TS },
           starter: c`import type { Tarefa } from './tarefas.ts';
@@ -1239,6 +1243,8 @@ const $salvar = async (caminho: string, tarefas: $Tarefa[]): Promise<void> => {
       if ($existsSync($join(caminho, '..'))) porque = ': faltou o await no mkdir. A pasta ainda não existia quando o writeFile começou';
       else porque = ': a pasta do arquivo não existe. Crie a pasta antes de gravar, com await mkdir(dirname(caminho), { recursive: true })';
     }
+    // mkdir(caminho) no lugar de mkdir(dirname(caminho)): o caminho do arquivo virou uma pasta, e o writeFile não grava nela
+    else if (code === 'EISDIR') porque = ': o mkdir criou uma pasta com o nome do arquivo. Crie só a pasta do arquivo, a do dirname(caminho), e grave o arquivo dentro dela';
     else if (code === 'EEXIST' && syscall === 'mkdir') porque = ': a pasta já existia. Com { recursive: true }, o mkdir não reclama da pasta que já existe';
     else if (code === 'EEXIST') porque = ": o arquivo já existia, e a flag 'wx' só grava arquivo novo. Para trocar o conteúdo, use o writeFile sem ela";
     else if (code === 'ERR_INVALID_ARG_TYPE') porque = ': o writeFile grava texto. Passe o JSON.stringify da lista, e não a lista';
@@ -1548,7 +1554,7 @@ test('os outros erros de leitura sobem: uma pasta rejeita com EISDIR', async () 
     title: 'CLI de tarefas tipada',
     brief: c`Reescreva em TypeScript o script que lê e grava o JSON de tarefas: argumentos tipados, tipo ´Tarefa´ compartilhado e ´tsc --noEmit´ rodando limpo antes de cada execução.
 
-Continue na pasta ´tarefas-tipadas´ dos módulos Tipos, interfaces e narrowing e Funções, generics e tipos utilitários: os tipos, a ´lerTarefa´ e os utilitários de lá continuam valendo. Até aqui, o ´main.ts´ só mostrava um resumo; agora o projeto ganha um CLI, ´src/cli.ts´, que cria o arquivo, lista, adiciona e conclui tarefas no JSON. Como o CLI grava a lista de volta, a leitura passa a recusar o arquivo com um item inválido (a ´carregarTarefas´ do primeiro projeto pulava e contava): o ´dados/tarefas.json´ de lá tem itens errados de propósito, e o CLI vai apontar o primeiro deles. Corrija o arquivo, ou comece um novo com o comando ´iniciar´. Rode ´npm run checar´ até não sobrar erro, e use o CLI com ´npm run tarefas -- <comando>´. Quando terminar, cole os arquivos novos e os que mudaram na entrega desta página, um depois do outro, cada um com o nome dele num comentário.`,
+Continue na pasta ´tarefas-tipadas´ dos módulos Tipos, interfaces e narrowing e Funções, generics e tipos utilitários: os tipos, a ´lerTarefa´ e os utilitários de lá continuam valendo. Até aqui, o ´main.ts´ só mostrava um resumo; agora o projeto ganha um CLI, ´src/cli.ts´, que cria o arquivo, lista, adiciona e conclui tarefas no JSON. Como o CLI grava a lista de volta, a leitura passa a recusar o arquivo com um item inválido (a ´carregarTarefas´ do primeiro projeto pulava e contava). A ´carregarTarefas´ nova, em ´src/arquivo.ts´, substitui a antiga: apague a de ´src/tarefas.ts´ e faça o ´main.ts´ importar a nova, que devolve a própria lista no ´valor´, sem o ´ignoradas´. O ´dados/tarefas.json´ do primeiro projeto tem itens errados de propósito, e o CLI vai apontar o primeiro deles. Corrija o arquivo, ou comece um novo com o comando ´iniciar´. Rode ´npm run checar´ até não sobrar erro, e use o CLI com ´npm run tarefas -- <comando>´. Quando terminar, cole os arquivos novos e os que mudaram na entrega desta página, um depois do outro, cada um com o nome dele num comentário.`,
     starter: c`tarefas-tipadas/          a pasta dos projetos anteriores
   package.json          + os scripts checar e tarefas
   tsconfig.json         o da lição tsconfig e tsc --noEmit
@@ -1556,10 +1562,11 @@ Continue na pasta ´tarefas-tipadas´ dos módulos Tipos, interfaces e narrowing
     tarefas.json        a lista que o CLI lê e grava
   src/
     tipos.ts            como está: Status, Tarefa, Resultado<T>, NovaTarefa…
-    tarefas.ts          como está: lerTarefa
-    arquivo.ts          novo: carregarTarefas e salvarTarefas
+    tarefas.ts          lerTarefa, criarTarefa e atualizar ficam; a carregarTarefas antiga sai
+    arquivo.ts          novo: a carregarTarefas que substitui a antiga, e salvarTarefas
     opcoes.ts           novo: Comando e lerComando(argv, env)
     cli.ts              novo: lê o comando, carrega, faz e grava
+    main.ts             o resumo, agora com a carregarTarefas de arquivo.ts
 
 // ── package.json: os scripts ──
 "scripts": {
