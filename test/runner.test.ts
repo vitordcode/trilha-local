@@ -148,6 +148,49 @@ test('o fatal é a linha do erro, não um console.error de antes nem a linha de 
   }
 });
 
+test('a sleep dos testes é global: o aluno pode declarar a própria, e os testes usam a dele', async () => {
+  // function sleep: os testes esperam a sleep do aluno (a global devolveria undefined, e não 'minha')
+  const funcao = await runChallenge({
+    code: "function sleep(ms) {\n  return new Promise((r) => setTimeout(() => r('minha'), ms));\n}",
+    tests: "test('a sleep do aluno', async () => eq(await sleep(10), 'minha'));",
+  });
+  ok(passou(funcao), JSON.stringify(funcao));
+  // const sleep no topo, usada pela função do aluno
+  const constante = await runChallenge({
+    code: "const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));\nexport async function depois(ms) {\n  await sleep(ms);\n  return 'pronto';\n}",
+    tests: "test('usa a sleep declarada', async () => eq(await depois(20), 'pronto'));",
+  });
+  ok(passou(constante), JSON.stringify(constante));
+  // sem declarar, a sleep continua lá para o aluno e para os testes
+  const global = await runChallenge({
+    code: 'export const pausa = (ms) => sleep(ms);',
+    tests: "test('global', async () => { const t0 = performance.now(); await pausa(30); await sleep(1); ok(performance.now() - t0 >= 25); });",
+  });
+  ok(passou(global), JSON.stringify(global));
+});
+
+test('nome declarado de novo: fatal em português, com a linha do código do aluno', async () => {
+  const casos: [string, string, string, RegExp][] = [
+    ['export const a = 1;\nconst ok = 1;', "test('t', () => eq(a, 1));", 'O nome ok já existe nos desafios (é uma das funções dos testes): dê outro nome à sua variável ou função.', /seu-codigo\.mjs:2\b/],
+    ['function test() {}', "test('t', () => {});", 'O nome test já existe nos desafios (é uma das funções dos testes): dê outro nome à sua variável ou função.', /seu-codigo\.mjs:1\b/],
+    ["import { eq } from 'node:assert';\nexport const a = 1;", "test('t', () => ok(a));", 'O nome eq já existe nos desafios (é uma das funções dos testes): dê outro nome à sua variável ou função.', /seu-codigo\.mjs:1\b/],
+    ['export const a = 1;\n\nlet throws = 0;', "test('t', () => eq(a, 1));", 'O nome throws já existe nos desafios (é uma das funções dos testes): dê outro nome à sua variável ou função.', /seu-codigo\.mjs:3\b/],
+    ['const __deep = 1;', "test('t', () => {});", 'O nome __deep é reservado pela trilha nos desafios: dê outro nome à sua variável ou função.', /seu-codigo\.mjs:1\b/],
+    // o nome é dos testes do desafio: a segunda declaração (a que o Node aponta) está nos testes
+    ['const lampada = 1;', "const lampada = 2;\ntest('t', () => ok(true));", 'O nome lampada também é declarado nos testes deste desafio: dê outro nome à sua variável ou função.', /testes\.mjs:1\b/],
+  ];
+  for (const [code, tests, fatal, linha] of casos) {
+    const r = await runChallenge({ code, tests });
+    eq(r.fatal, fatal, JSON.stringify(r));
+    ok(linha.test(r.stderr ?? ''), r.stderr);
+    ok(/SyntaxError: Identifier '[\w$]+' has already been declared/.test(r.stderr ?? ''), r.stderr);
+    ok(!/desafio\.mjs/.test(r.stderr ?? ''), r.stderr);
+  }
+  // um erro de sintaxe do próprio aluno continua com a mensagem do Node, apontada pelo node --check
+  const proprio = await runChallenge({ code: 'const x = 1;\nconst x = 2;', tests: "test('t', () => {});" });
+  eq(proprio.fatal, "SyntaxError: Identifier 'x' has already been declared", JSON.stringify(proprio));
+});
+
 test('runScript recusa o mesmo nome inválido, sem consertar o caminho', async () => {
   const id = randomUUID();
   const r = await runScript({ code: "console.log('rodou')", files: { [`../fora-${id}.js`]: 'x' } });

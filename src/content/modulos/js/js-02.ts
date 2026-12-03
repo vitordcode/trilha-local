@@ -236,7 +236,7 @@ console.log(resumo.pendentes);
 - A tarefa recebida não muda.
 - A espera não trava o programa: a função devolve a Promise na hora, e só ela espera.
 
-Nos desafios, a ´sleep(ms)´ da teoria já existe, pronta: use direto, sem declarar de novo. Declarar outra ´sleep´ dá ´SyntaxError: Identifier 'sleep' has already been declared´.`,
+O código inicial já traz a ´sleep(ms)´ da teoria, a Promise que se cumpre depois de ´ms´ milissegundos: a sua função espera com ela.`,
           contexto: c`Com ´const lampada = { id: 2, titulo: 'Trocar a lâmpada', status: 'pendente' }´:
 
 | Chamada | O que se espera |
@@ -247,23 +247,27 @@ Nos desafios, a ´sleep(ms)´ da teoria já existe, pronta: use direto, sem decl
 
 Os testes medem o tempo com folga: a cópia não pode chegar antes de ´ms´, e a chamada não pode segurar o programa durante a espera.`,
           dicas: [
-            'São duas partes, nesta ordem: esperar e depois montar a cópia. A teoria mostra a função que espera e a palavra que faz a sua função parar nela.',
+            'São duas partes, nesta ordem: esperar e depois montar a cópia. A `sleep` do código inicial é a função que espera; a teoria mostra a palavra que faz a sua função parar nela.',
             'Sem `await` antes da `sleep(ms)`, a função não espera nada e devolve a cópia na hora. Um `return` dentro do callback de um `setTimeout` também não serve: ele volta para o timer, e não para a sua função.',
             'Depois da espera, monte a cópia com spread, como no módulo Funções, arrays e objetos no dia a dia: todas as chaves da tarefa e o `status` trocado. Mudar `tarefa.status` direto mudaria a tarefa de quem chamou.',
           ],
           starter: c`// Cada tarefa é um objeto como este:
 // { id: 1, titulo: 'Pagar a conta de luz', status: 'pendente' }
-// A sleep(ms) da teoria já existe aqui: use sem declarar.
+
+// a sleep da teoria: uma Promise que se cumpre depois de ms milissegundos
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function esperarEConcluir(tarefa, ms) {
   // espere ms milissegundos e devolva uma cópia
   // da tarefa com status 'feita'
 }`,
-          solution: c`async function esperarEConcluir(tarefa, ms) {
+          solution: c`const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function esperarEConcluir(tarefa, ms) {
   await sleep(ms);
   return { ...tarefa, status: 'feita' };
 }`,
-          tests: c`const lampada = () => ({ id: 2, titulo: 'Trocar a lâmpada', status: 'pendente', categoria: 'casa' });
+          tests: c`const $lampada = () => ({ id: 2, titulo: 'Trocar a lâmpada', status: 'pendente', categoria: 'casa' });
 
 // Chama esperarEConcluir e, se ela lançar um erro, mostra a mensagem do Node com uma explicação em português.
 const esperarSemErro = async (tarefa, ms) => {
@@ -271,14 +275,14 @@ const esperarSemErro = async (tarefa, ms) => {
     return await esperarEConcluir(tarefa, ms);
   } catch (e) {
     let porque = '';
-    if (e instanceof ReferenceError) porque = ': o código usa um nome que não existe. A sleep já existe nos desafios; confira se o nome está escrito igual';
+    if (e instanceof ReferenceError) porque = ': o código usa um nome que não existe; confira se ele está escrito igual ao da declaração';
     else if (e instanceof TypeError) porque = ': o código usou um valor que não é o que parece, como undefined ou uma Promise sem await';
     throw new Error('esperarEConcluir lançou um erro (' + (e?.message ?? e) + ')' + porque);
   }
 };
 
 test('devolve uma cópia da tarefa com status feita', async () => {
-  const tarefa = lampada();
+  const tarefa = $lampada();
   const r = await esperarSemErro(tarefa, 50);
   ok(r !== undefined, 'esperarEConcluir devolveu undefined. Um return dentro do callback do setTimeout volta para o timer, e não para a sua função: espere com await sleep(ms) e devolva a cópia depois');
   ok(r !== tarefa, 'esperarEConcluir devolveu a própria tarefa recebida: devolva uma cópia (um objeto novo)');
@@ -287,10 +291,10 @@ test('devolve uma cópia da tarefa com status feita', async () => {
 
 test('espera ms antes de devolver', async () => {
   const inicio = performance.now();
-  const r = await esperarSemErro(lampada(), 200);
+  const r = await esperarSemErro($lampada(), 200);
   const passou = performance.now() - inicio;
   ok(r !== undefined, 'esperarEConcluir devolveu undefined (faltou o return depois da espera?)');
-  ok(passou >= 180, 'a cópia chegou em ' + Math.round(passou) + ' ms, antes dos 200 ms pedidos. O await só espera uma Promise: faltou o await antes da sleep(ms)? Um await num setTimeout também não espera, porque o setTimeout não devolve uma Promise');
+  ok(passou >= 180, 'a cópia chegou em ' + Math.round(passou) + ' ms, antes dos 200 ms pedidos. O await só espera uma Promise: faltou o await antes da sleep(ms)? Se ele está lá, confira a sleep: ela devolve uma Promise, e o setTimeout recebe o resolve sem chamar e o ms, como em setTimeout(resolve, ms). Um await num setTimeout também não espera, porque o setTimeout não devolve uma Promise');
   ok(passou < 1500, 'a cópia levou ' + Math.round(passou) + ' ms para chegar, e o pedido era de 200 ms: a sleep recebe milissegundos, sem conta nenhuma');
 });
 
@@ -298,7 +302,7 @@ test('devolve a Promise na hora, sem travar o programa', async () => {
   const inicio = performance.now();
   let p;
   try {
-    p = esperarEConcluir(lampada(), 300);
+    p = esperarEConcluir($lampada(), 300);
   } catch (e) {
     throw new Error('esperarEConcluir lançou um erro na hora da chamada (' + (e?.message ?? e) + ')');
   }
@@ -309,7 +313,7 @@ test('devolve a Promise na hora, sem travar o programa', async () => {
 });
 
 test('a tarefa recebida não muda', async () => {
-  const tarefa = lampada();
+  const tarefa = $lampada();
   const antes = structuredClone(tarefa);
   await esperarSemErro(tarefa, 50);
   eq(tarefa, antes, 'a tarefa recebida mudou: ela precisa continuar "pendente". Monte a cópia com spread em vez de trocar tarefa.status');
@@ -1081,8 +1085,9 @@ test('as três buscas começam juntas', async () => {
   const comecadasAoTerminar = [];
   let f;
   // cada rota demora ATRASO e, ao terminar, anota quantas buscas já tinham começado
+  // (a pausa é escrita aqui, e não com a sleep, que o seu código pode ter declarado do jeito dele)
   const devagar = (json) => async () => {
-    await sleep(ATRASO);
+    await new Promise((resolve) => setTimeout(resolve, ATRASO));
     comecadasAoTerminar.push(f.chamadas.length);
     return { json };
   };
@@ -1217,8 +1222,9 @@ test('busca os donos em paralelo', async () => {
   const comecadasAoTerminar = [];
   let f;
   // cada usuário demora ATRASO e, ao terminar, anota quantas buscas já tinham começado
+  // (a pausa é escrita aqui, e não com a sleep, que o seu código pode ter declarado do jeito dele)
   const devagar = (id) => async () => {
-    await sleep(ATRASO);
+    await new Promise((resolve) => setTimeout(resolve, ATRASO));
     comecadasAoTerminar.push(f.chamadas.length);
     return { json: usuariosDaApi[id] };
   };
