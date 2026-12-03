@@ -5,14 +5,14 @@ import type { Etapa } from './schema.ts';
 export const JORNADA: Etapa[] = [
   defineEtapa({
     num: 1, titulo: 'Base prática',
-    foco: 'escrever JS do dia a dia, montar telas com HTML e CSS, rodar scripts',
+    foco: 'montar telas com HTML e CSS, escrever o JS do dia a dia e rodar scripts',
     objetivos: [
-      'Transformar listas de dados com map, filter e reduce sem mutar o original',
       'Montar uma página com HTML semântico e um formulário validado pelo navegador',
       'Organizar a tela com flexbox e grid',
+      'Transformar listas de dados com map, filter e reduce sem mutar o original',
       'Rodar e depurar um script JavaScript no terminal com o Node',
     ],
-    modulos: ['js-01', 'm00', 'css-01', 'css-02'],
+    modulos: ['css-01', 'css-02', 'js-01', 'm00'],
     projeto: { title: 'Página do app de tarefas', brief: 'Monte a página do app de tarefas: HTML semântico, formulário de nova tarefa, layout em flex e grid, e um script que resume as tarefas (por status e por categoria) rodando no Node. É o ponto de partida do app que cresce nas próximas etapas.' },
   }),
   defineEtapa({

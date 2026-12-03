@@ -5,6 +5,9 @@ type Atalho = (busca?: string) => Ref;
 export const node = (pagina: string, titulo: string): Atalho => (busca) => ({ t: `Node.js · ${titulo}`, u: `https://nodejs.org/api/${pagina}.html`, busca });
 export const mdn = (caminho: string, titulo: string, lang = 'pt-BR'): Atalho => (busca) => ({ t: `MDN · ${titulo}`, u: `https://developer.mozilla.org/${lang}/docs/${caminho}`, busca });
 export const js = (caminho: string, titulo: string, lang?: string): Atalho => mdn(`Web/JavaScript/Reference/${caminho}`, titulo, lang);
+export const html = (caminho: string, titulo: string, lang?: string): Atalho => mdn(`Web/HTML/${caminho}`, titulo, lang);
+export const css = (caminho: string, titulo: string, lang?: string): Atalho => mdn(`Web/CSS/${caminho}`, titulo, lang);
+export const webdev = (caminho: string, titulo: string): Atalho => (busca) => ({ t: `web.dev · ${titulo}`, u: `https://web.dev/${caminho}`, busca });
 export const learn = (caminho: string, titulo: string): Atalho => (busca) => ({ t: `Node.js Learn · ${titulo}`, u: `https://nodejs.org/en/learn/${caminho}`, busca });
 export const express = (caminho: string, titulo: string): Atalho => (busca) => ({ t: `Express 5 · ${titulo}`, u: `https://expressjs.com/${caminho}`, busca });
 
