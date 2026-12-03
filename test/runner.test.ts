@@ -508,10 +508,10 @@ test('erro de sintaxe TS: fatal com seu-codigo.ts:N, sem rodar o Node', async ()
   }
 });
 
-test('erro TS1xxx que o Node roda (TS1117, TS1501): vai para "Tipos (tsc)", e os testes rodam', async () => {
+test('erro TS1xxx que o Node roda (TS1117, TS1064): vai para "Tipos (tsc)", e os testes rodam', async () => {
   const casos: [string, string, string][] = [
     ['export const t = { id: 1, id: 2 };', "test('t', () => eq(t.id, 2));", 'seu-codigo.ts:1:27 — TS1117: An object literal cannot have multiple properties with the same name.'],
-    ['export const r = /[\\p{L}--[a-z]]/v;', "test('t', () => ok(r.test('A') && !r.test('a')));", "seu-codigo.ts:1:34 — TS1501: This regular expression flag is only available when targeting 'es2024' or later."],
+    ['export async function f(): number {\n  return 1;\n}', "test('t', async () => eq(await f(), 1));", `seu-codigo.ts:1:28 — ${explicarErroTs(1064)} (TS1064: The return type of an async function or method must be the global Promise<T> type. Did you mean to write 'Promise<number>'?)`],
   ];
   for (const [code, tests, erro] of casos) {
     const r = await rodarTs(code, tests);
@@ -525,7 +525,19 @@ test('desafio TS: nome declarado duas vezes no código do aluno dá o fatal do N
   eq(r.fatal, "SyntaxError: Identifier 'a' has already been declared", JSON.stringify(r));
   ok((r.stderr ?? '').startsWith('seu-codigo.ts:2\n'), r.stderr);
   ok(!/^\s+at /m.test(r.stderr ?? ''), r.stderr);
+  // a conferência de sintaxe usa recursos experimentais do Node: o aviso deles não chega ao aluno
+  ok(!(r.stderr ?? '').includes('ExperimentalWarning'), r.stderr);
   semCaminhoDaExecucao(r);
+});
+
+test('desafio TS: o alvo é o ES2024 do Node 24 (Object.groupBy, Promise.withResolvers, a flag v)', async () => {
+  const r = await rodarTs(
+    'export function agruparPor<T, K extends PropertyKey>(lista: T[], chave: (item: T) => K): Partial<Record<K, T[]>> {\n  return Object.groupBy(lista, chave);\n}\nexport const maiuscula = /[\\p{L}--[a-z]]/v;',
+    "test('agrupa', () => eq(agruparPor([1, 2, 3], (n) => (n % 2 ? 'impar' : 'par')), { impar: [1, 3], par: [2] }));\ntest('flag v', () => ok(maiuscula.test('A') && !maiuscula.test('a')));\ntest('withResolvers', async () => {\n  const { promise, resolve } = Promise.withResolvers<number>();\n  resolve(1);\n  eq(await promise, 1);\n});",
+  );
+  eq(r.results, [{ name: TIPOS, pass: true }, { name: 'agrupa', pass: true }, { name: 'flag v', pass: true }, { name: 'withResolvers', pass: true }], JSON.stringify(r));
+  ok(!r.logs.some((l) => l.includes('ExperimentalWarning')), JSON.stringify(r.logs));
+  eq(await checkTypes({ code: "const g = Object.groupBy(['a', 'bb'], (s) => s.length);\nconsole.log(g);" }), null);
 });
 
 test('desafio TS: o aluno não troca o Equal nem o Expect dos testes de tipo', async () => {
