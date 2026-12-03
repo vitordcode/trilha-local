@@ -6,9 +6,14 @@ export const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (
 
 // ───────────────────────── Realce de sintaxe ─────────────────────────
 const KW = new Set('const let var function return if else for while do switch case break continue new class extends super this import from export default async await try catch finally throw typeof instanceof in of null undefined true false yield delete void static get set'.split(' '));
-// TypeScript: as palavras dos tipos, que o editor também pinta. Depois de ponto (`ex.type`) ou antes de `:`/`?:`
-// (`{ type: 'x' }`, `type?: string`), é propriedade.
+// TypeScript: as palavras dos tipos, que o editor também pinta. Elas também servem de nome, e aí ficam sem cor, como
+// no editor: propriedade (depois de ponto, `ex.type`, ou antes de `:`/`?:`, `{ type: 'x' }`), nome declarado
+// (`const type`, `function is`) ou parâmetro e variável em uso (antes de `=`, `,` ou `)`: `f(type)`, `(a, is = 2)`).
 const KW_TS = new Set('type interface enum implements namespace declare abstract private protected public readonly override keyof infer is asserts unique as satisfies'.split(' '));
+const DECLARA_ANTES = /\b(?:const|let|var|function)\s+$/;
+const NOME_DEPOIS = /^\s*(?:\??:|=|,|\))/;
+const comoPalavraTs = (src: string, inicio: number, fim: number): boolean =>
+  src[inicio - 1] !== '.' && !NOME_DEPOIS.test(src.slice(fim)) && !DECLARA_ANTES.test(src.slice(Math.max(0, inicio - 16), inicio));
 const TOKEN = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\b\d[\d_.]*n?\b|\b[A-Za-z_$][\w$]*\b)/gm;
 
 export function highlight(src: string, lang = 'js'): string {
@@ -22,7 +27,7 @@ export function highlight(src: string, lang = 'js'): string {
     out += esc(src.slice(last, offset));
     last = offset + m.length;
     const after = src.slice(last).match(/^\s*\(/);
-    const palavraTs = ts && KW_TS.has(m) && src[offset - 1] !== '.' && !/^\s*\??:/.test(src.slice(last));
+    const palavraTs = ts && KW_TS.has(m) && comoPalavraTs(src, offset, last);
     if (m.startsWith('//') || m.startsWith('/*')) out += `<span class="tk-c">${esc(m)}</span>`;
     else if (/^['"`]/.test(m)) out += `<span class="tk-s">${esc(m)}</span>`;
     else if (/^\d/.test(m)) out += `<span class="tk-n">${esc(m)}</span>`;
@@ -33,6 +38,9 @@ export function highlight(src: string, lang = 'js'): string {
   });
   return out + esc(src.slice(last));
 }
+
+/** Quantas linhas um <pre> com este código mostra: o \n do fim não abre linha nova. */
+export const linhasDoBloco = (src: string): number => src.replace(/\n$/, '').split('\n').length;
 
 function highlightShell(src: string): string {
   return src.split('\n').map((line) => {

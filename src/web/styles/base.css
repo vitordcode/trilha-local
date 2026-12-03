@@ -159,6 +159,10 @@ details.theory-box[open] summary { margin-bottom: 12px; }
 /* Código */
 pre.code, .code-wrap { background: var(--code-bg); color: var(--code-ink); border-radius: 8px; padding: 14px 16px; margin: 0; overflow-x: auto; font-family: var(--font-mono); font-size: 13.5px; line-height: 1.65; border: 1px solid var(--code-line); }
 .code-wrap { white-space: pre; }
+/* Bloco com números de linha (os testes do desafio): a coluna dos números fica parada e fora da seleção; o código rola */
+.code-numerado { display: grid; grid-template-columns: auto minmax(0, 1fr); background: var(--code-bg); color: var(--code-ink); border-radius: 8px; padding: 14px 0; font-family: var(--font-mono); font-size: 13.5px; line-height: 1.65; border: 1px solid var(--code-line); }
+.code-numeros { white-space: pre; text-align: right; padding: 0 10px 0 12px; border-right: 1px solid var(--code-line); color: #5F6E64; user-select: none; -webkit-user-select: none; }
+.code-numerado > pre { margin: 0; padding: 0 16px 0 12px; overflow-x: auto; font: inherit; color: inherit; }
 .tk-k { color: #E6A2F0; }
 .tk-s { color: #A8DB8F; }
 .tk-c { color: #7C8B80; font-style: italic; }
@@ -184,12 +188,11 @@ textarea.plain { background: var(--surface); color: var(--ink); border: 1px soli
 
 .explain { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
 .results { display: flex; flex-direction: column; gap: 4px; font-family: var(--font-mono); font-size: 13px; }
-.results > div { overflow-wrap: anywhere; }
 .results .pass { color: var(--ok); }
 .results .fail { color: var(--bad); }
-/* erro de várias linhas (os do tsc, um por linha), embaixo do nome do teste; a linha que quebra recua */
+/* só no "Tipos (tsc)": os erros do tsc embaixo do nome, um por linha; a linha que quebra recua */
 .results .erros { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; padding-left: 1.4em; }
-.results .erros > div { white-space: pre-wrap; padding-left: 1.5em; text-indent: -1.5em; }
+.results .erros > div { white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 1.5em; text-indent: -1.5em; }
 .logs { font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-2); padding: 8px 12px; border-radius: 6px; white-space: pre-wrap; max-height: 180px; overflow: auto; }
 
 /* Módulos e listas */

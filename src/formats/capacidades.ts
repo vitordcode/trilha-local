@@ -9,9 +9,11 @@ export function capacidadesDe(ex: Exercise): Capability[] {
     if (ex.tela) return ['tela'];
     if (ex.noExec) return [];
   }
-  // o desafio TS confere os tipos no tsc antes de rodar no Node (exemplo e saída TS, na página, só rodam no Node)
-  if (ex.type === 'desafio' && ex.lang === 'ts') return ['node', 'tsc'];
-  return FORMAT_DEFS[ex.type].requires ?? [];
+  const base = FORMAT_DEFS[ex.type].requires ?? [];
+  // TS que roda no Node (desafio, exemplo, saída) pede também o tsc. O typescript é dependência do projeto: um
+  // servidor com tsc é um servidor atual, e um de antes da Etapa 3 rodaria o TS como .mjs, com um SyntaxError e
+  // nenhuma pista de reiniciar. O desafio ainda usa o tsc para conferir os tipos.
+  return ex.lang === 'ts' && base.includes('node') ? [...base, 'tsc'] : base;
 }
 
 /**

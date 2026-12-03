@@ -319,6 +319,45 @@ test('nenhum caminho da pasta da execução no stderr, no fatal nem nas mensagen
   }
 });
 
+// O objeto do erro que o Node despeja depois da pilha de um fatal ("{ code: …, url: … }"): a chave que abre fica no
+// último quadro, que é de dentro do Node e sai com a limpeza. Nenhum stderr fica com uma chave solta.
+const semChaveSolta = (stderr: string) => {
+  const linhas = stderr.split('\n');
+  const abre = linhas.filter((l) => /(^| )\{$/.test(l)).length;
+  const fecha = linhas.filter((l) => l === '}').length;
+  ok(abre === fecha, stderr);
+};
+
+test('o objeto do erro despejado pelo Node: sai quando o erro é do Node; o de um erro com quadro do aluno fica preso a ele', async () => {
+  // erro do Node sem quadro do aluno (o import que não achou o arquivo), em JS e em TS: o objeto sai inteiro, e o
+  // code dele já está no cabeçalho ([ERR_MODULE_NOT_FOUND])
+  const casos = [
+    await runChallenge({ code: "import { tarefas } from './tarefas';", tests: "test('t', () => {});", files: TAREFAS }),
+    await runChallenge({ code: "import { tarefas } from './tarefas';", tests: "test('t', () => {});", files: TAREFAS, lang: 'ts' }),
+  ];
+  for (const r of casos) {
+    ok(/precisa da extensão/.test(r.fatal ?? ''), JSON.stringify(r));
+    ok((r.stderr ?? '').includes('[ERR_MODULE_NOT_FOUND]'), r.stderr);
+    ok(!/^\s+(code|url): /m.test(r.stderr ?? '') && !/^}$/m.test(r.stderr ?? ''), r.stderr);
+    eq((r.stderr ?? '').split('\n').filter((l) => l.trim()).at(-1), `Node.js ${process.version}`, r.stderr);
+  }
+  const script = await runScript({ code: "import { tarefas } from './tarefas';", files: TAREFAS });
+  ok(script.stderr.includes('[ERR_MODULE_NOT_FOUND]') && !/^\s+code: /m.test(script.stderr) && !/^}$/m.test(script.stderr), script.stderr);
+  const enumScript = await runScript({ code: 'enum Cor { A }\nconsole.log(Cor.A);', lang: 'ts' });
+  ok(enumScript.stderr.includes('[ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]') && !/^\s+code: /m.test(enumScript.stderr) && !/^}$/m.test(enumScript.stderr), enumScript.stderr);
+
+  // um erro com propriedades e um quadro do aluno: o objeto fica, com a chave de volta no quadro, como o Node mostra
+  // (o code: 'ENOENT' que as lições de fs ensinam a ler, o [cause] da lição de erros)
+  const props = await runChallenge({ code: "const e = new Error('quebrou');\ne.code = 'X';\nthrow e;", tests: "test('t', () => {});" });
+  eq(props.fatal, 'Error: quebrou', JSON.stringify(props));
+  ok((props.stderr ?? '').includes("    at seu-codigo.js:1:11 {\n  code: 'X'\n}\n"), props.stderr);
+  const enoent = await runScript({ code: "import { readFileSync } from 'node:fs';\nreadFileSync('nao-existe.txt');" });
+  ok(/ {4}at main\.mjs:2:1 \{\n(?: {2}.*\n)*? {2}code: 'ENOENT',\n(?: {2}.*\n)* *\}\n/.test(enoent.stderr), enoent.stderr);
+  const causa = await runScript({ code: "throw new Error('não deu para salvar', { cause: new Error('disco cheio') });" });
+  ok(/ {4}at main\.mjs:1:7 \{\n {2}\[cause\]: Error: disco cheio\n/.test(causa.stderr), causa.stderr);
+  for (const s of [...casos.map((r) => r.stderr ?? ''), script.stderr, enumScript.stderr, props.stderr ?? '', enoent.stderr, causa.stderr]) semChaveSolta(s);
+});
+
 test('o mesmo texto de um erro de import num throw ou num console.error fica com a mensagem do Node', async () => {
   const texto = "SyntaxError: The requested module './tarefas.js' does not provide an export named 'default'";
   const casos: [string, string][] = [
@@ -478,6 +517,9 @@ test('enum, namespace e parameter property: TS1294 explicado e o fatal do Node c
     ok((r.stderr ?? '').includes('ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX'), r.stderr);
     // o Node mostra as linhas em volta do enum: nada do cabeçalho interno nem das linhas que a trilha junta
     ok(!(r.stderr ?? '').includes('triggerUncaughtException') && !(r.stderr ?? '').includes('// ----'), r.stderr);
+    // depois da mensagem, só a versão do Node: o objeto do erro ({ code: 'ERR_…' }) não fica com } nem code: soltos
+    const depois = (r.stderr ?? '').split('SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]: ')[1] ?? '';
+    eq(depois.split('\n').slice(1).filter((l) => l.trim()), [`Node.js ${process.version}`], r.stderr);
     semCaminhoDaExecucao(r);
   }
 });

@@ -183,7 +183,8 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
       </div>
       <details>
         <summary className="muted small" style={{ cursor: 'pointer' }}>Ver os testes</summary>
-        <CodeBlock code={ex.tests} lang={lang} />
+        {/* numerado: os erros citam testes.mjs:N / testes.ts:N */}
+        <CodeBlock code={ex.tests} lang={lang} numeros />
       </details>
       <div className="fb" aria-live="polite">
         {rodando && <p className="muted small">Rodando testes…</p>}

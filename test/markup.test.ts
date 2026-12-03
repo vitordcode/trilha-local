@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { deepStrictEqual as eq, ok } from 'node:assert/strict';
-import { highlight, inline, md } from '../src/web/ui/markup.ts';
+import { highlight, inline, linhasDoBloco, md } from '../src/web/ui/markup.ts';
 
 test('md: bloco de código, tabela e destaque', () => { ok(md('```js\nconst a = 1\n```').startsWith('<pre class="code"><span class="tk-k">const</span>')); ok(md('| a | b |\n|---|---|\n| 1 | 2 |').includes('<th>a</th>')); ok(md('> nota').includes('class="callout"')); });
 test('inline escapa e mantém código', () => eq(inline('<b> `x`'), '&lt;b&gt; <code>x</code>'));
@@ -32,5 +32,22 @@ test('realce ts marca type, interface, keyof, as e satisfies; o js não', () => 
   // depois de ponto, ou como chave de objeto e campo de interface, é propriedade, não palavra-chave
   eq(kw(highlight('ex.type = Object.is(a, b);', 'ts')), []);
   eq(kw(highlight("const e = { type: 'x' };\ninterface E { type?: string; is: boolean }", 'ts')), ['const', 'interface']);
+  // como nome declarado ou parâmetro, é identificador, como no editor
+  eq(kw(highlight('const type = 1;\nlet is = true;\nvar as;\nfunction f(type) {}\nfunction g(a, type, is = 2) {}\nfunction declare() {}', 'ts')),
+    ['const', 'let', 'true', 'var', 'function', 'function', 'function']);
+  // e as palavras de tipo continuam palavra-chave nos lugares de sempre
+  eq(kw(highlight('function chaves<T>(o: T): (keyof T)[] { return [] as (keyof T)[]; }\ntype Par = [string, keyof Tarefa];', 'ts')),
+    ['function', 'keyof', 'return', 'as', 'keyof', 'type', 'keyof']);
   ok(md('```ts\ntype N = number;\n```').startsWith('<pre class="code"><span class="tk-k">type</span>'));
+});
+
+// "Ver os testes" numera as linhas: o número N tem de ser a linha que o erro chama de testes.mjs:N ou testes.ts:N
+// (a linha N do texto dos testes). Um \n no fim não abre linha no <pre>; um no começo, sim.
+test('linhasDoBloco conta as linhas que o bloco mostra', () => {
+  eq(linhasDoBloco('a'), 1);
+  eq(linhasDoBloco('a\nb'), 2);
+  eq(linhasDoBloco('a\nb\n'), 2);
+  eq(linhasDoBloco('a\n\n'), 2);
+  eq(linhasDoBloco('\na'), 2);
+  eq(linhasDoBloco(''), 1);
 });

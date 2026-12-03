@@ -19,22 +19,31 @@ test('quiz e lacuna não precisam de nada', () => {
 });
 test('exemplo com tela precisa da tela', () => eq(capacidadesDe({ ...exemploBase, tela: [{ nome: 'index.html', codigo: '<p>' }] }).join(), 'tela'));
 
-// O desafio TS confere os tipos no tsc antes de rodar no Node. Exemplo e saída TS só rodam no Node na página
-// (os tipos deles o verificador confere), e a lacuna não roda nada.
+// Todo exercício TS que roda no Node (desafio, exemplo, saída) pede também o tsc: o typescript é dependência do
+// projeto, então um servidor com tsc é um servidor da Etapa 3 em diante. Um de antes rodaria o TS como .mjs e
+// mostraria um SyntaxError, sem dizer que é só reiniciar. A lacuna não roda nada, e o exemplo sem execução também não.
 const desafioTs: Exercise = { ...desafio, lang: 'ts' };
-test('desafio TS precisa de node e tsc', () => eq(capacidadesDe(desafioTs), ['node', 'tsc']));
-test('exemplo, saída e lacuna TS não pedem o tsc', () => {
-  eq(capacidadesDe({ ...exemplo, lang: 'ts' } as Exercise), ['node']);
-  eq(capacidadesDe({ id: 's', type: 'saida', lang: 'ts', code: '1', answer: '1', ...apoio }), ['node']);
-  eq(capacidadesDe({ ...lacuna, lang: 'ts' } as Exercise), []);
+const exemploTs = { ...exemplo, lang: 'ts' } as Exercise;
+const saidaTs: Exercise = { id: 's', type: 'saida', lang: 'ts', code: '1', answer: '1', ...apoio };
+test('desafio, exemplo e saída TS precisam de node e tsc', () => {
+  eq(capacidadesDe(desafioTs), ['node', 'tsc']);
+  eq(capacidadesDe(exemploTs), ['node', 'tsc']);
+  eq(capacidadesDe(saidaTs), ['node', 'tsc']);
 });
-test('faltamPara: servidor sem o tsc deixa o desafio TS só com o aviso', () => {
-  eq(faltamPara(desafioTs, ['node', 'tela']), ['tsc']);
-  eq(faltamPara(desafioTs, capacidadesDoServidor({ node: 'v24.22.0' })), ['tsc']);
-  eq(faltamPara(desafioTs, ['node', 'tsc', 'tela']), []);
-  eq(faltamPara(desafioTs, null), []);
-  // o desafio JS não muda
+test('lacuna TS e exemplo TS sem execução não pedem nada', () => {
+  eq(capacidadesDe({ ...lacuna, lang: 'ts' } as Exercise), []);
+  eq(capacidadesDe({ ...exemplo, lang: 'ts', noExec: true } as Exercise), []);
+});
+test('faltamPara: servidor sem o tsc deixa o desafio, o exemplo e a saída TS só com o aviso', () => {
+  for (const ex of [desafioTs, exemploTs, saidaTs]) {
+    eq(faltamPara(ex, ['node', 'tela']), ['tsc']);
+    eq(faltamPara(ex, capacidadesDoServidor({ node: 'v24.22.0' })), ['tsc']);
+    eq(faltamPara(ex, ['node', 'tsc', 'tela']), []);
+    eq(faltamPara(ex, null), []);
+  }
+  // os de JS não mudam
   eq(faltamPara(desafio, ['node', 'tela']), []);
+  eq(faltamPara(exemplo, ['node', 'tela']), []);
   ok(avisoFalta(['tsc']).includes('o TypeScript'), avisoFalta(['tsc']));
 });
 
