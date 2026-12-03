@@ -88,8 +88,17 @@ body {
   color: var(--texto);
 }`;
 
-// A "foto" das imagens: um desenho SVG de 1200 × 600 px no próprio src (a tela não acessa a internet).
-const FOTO = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'><rect width='1200' height='600' fill='%23f1e6f5'/><circle cx='1010' cy='140' r='70' fill='%23f6c453'/><rect y='430' width='1200' height='170' fill='%23c9a6d4'/><rect x='300' y='290' width='420' height='160' rx='12' fill='%23fff'/><path d='M510 290v160' stroke='%23c9a6d4' stroke-width='6'/><rect x='800' y='320' width='120' height='130' rx='18' fill='%237a3e8c'/><circle cx='935' cy='385' r='30' fill='none' stroke='%237a3e8c' stroke-width='14'/></svg>`;
+// A "foto" das imagens: um desenho SVG de 1200 × 600 px no próprio src (a tela não acessa a internet). As quebras de
+// linha ficam só entre as tags: o parser de URL tira as quebras, e o recuo vira espaço entre as tags do SVG.
+const FOTO = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'>
+      <rect width='1200' height='600' fill='%23f1e6f5'/>
+      <circle cx='1010' cy='140' r='70' fill='%23f6c453'/>
+      <rect y='430' width='1200' height='170' fill='%23c9a6d4'/>
+      <rect x='300' y='290' width='420' height='160' rx='12' fill='%23fff'/>
+      <path d='M510 290v160' stroke='%23c9a6d4' stroke-width='6'/>
+      <rect x='800' y='320' width='120' height='130' rx='18' fill='%237a3e8c'/>
+      <circle cx='935' cy='385' r='30' fill='none' stroke='%237a3e8c' stroke-width='14'/>
+      </svg>`;
 
 // Todas as @media das folhas da página, inclusive as que estão dentro de outras regras (trecho dos testes).
 const MEDIAS = c`const medias = () => {
@@ -97,6 +106,28 @@ const MEDIAS = c`const medias = () => {
   const andar = (regras) => { for (const r of regras) { if (r instanceof CSSMediaRule) todas.push(r); if (r.cssRules) andar(r.cssRules); } };
   for (const folha of document.styleSheets) andar(folha.cssRules);
   return todas;
+};`;
+
+// Cores lidas num canvas, para qualquer formato de cor virar RGB, e o contraste do WCAG (trecho dos testes).
+const CORES = c`const pincel = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+const rgb = (cor) => {
+  pincel.clearRect(0, 0, 1, 1);
+  pincel.fillStyle = '#000';
+  pincel.fillStyle = cor;
+  pincel.fillRect(0, 0, 1, 1);
+  return [...pincel.getImageData(0, 0, 1, 1).data];
+};
+const hex = (c) => '#' + c.slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join('');
+const lum = ([r, g, b]) => {
+  const canal = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * canal(r) + 0.7152 * canal(g) + 0.0722 * canal(b);
+};
+const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const fmt = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
+// O fundo de um elemento: o primeiro fundo que não é transparente, dele para cima.
+const fundoDe = (el) => {
+  for (let e = el; e; e = e.parentElement) { const c = rgb(css(e, 'background-color')); if (c[3] > 0) return c; }
+  return [255, 255, 255, 255];
 };`;
 
 // ── Lição 1, tela: os cartões de tarefa ──
@@ -530,10 +561,10 @@ ul { margin: 0; padding-left: 18px; }
           refs: [R.mqUsando('Targeting media features'), R.media('range syntax')],
           q: 'O CSS tem `@media (min-width: 768px)`, que põe a lista em duas colunas, e depois `@media (max-width: 768px)`, que volta para uma coluna. O que acontece numa janela de exatamente 768 px?',
           options: [
-            'As duas valem, porque as duas incluem o 768, e ganha a de `max-width`, que vem depois',
-            'Só a de `min-width` vale: com duas condições verdadeiras, o navegador usa a primeira',
-            'Nenhuma vale: o 768 é o limite das duas, e o limite fica de fora',
-            'Só a de `max-width` vale, porque `min-width: 768px` quer dizer "maior que 768"',
+            'As duas valem, pois ambas incluem o 768, e ganha a de `max-width`, a última',
+            'Só a de `min-width` vale: com duas condições certas, o navegador usa a primeira',
+            'Nenhuma das duas vale: o 768 é o limite de cada uma, e o limite fica de fora',
+            'Só a de `max-width` vale, porque `min-width: 768px` quer dizer "acima de 768"',
           ],
           answer: 0,
           explain: c`´min-width´ e ´max-width´ incluem o valor escrito: a 768 px as duas condições são verdadeiras, e na cascata ganha a regra que vem por último, aqui a de ´max-width´, com uma coluna. Por isso quem mistura as duas usa 767 numa delas (´max-width: 767px´). Mobile first evita a dúvida: uma base sem media query e media queries só com ´min-width´.` },
@@ -656,9 +687,15 @@ test('a 767 px, ainda um cartão por linha', async () => {
 });
 
 test('a partir de 768 px, dois cartões por linha, com grid ou flex', async () => {
+  // As @media que valem a 767 px: se alguma mudou na largura medida, o ponto de quebra está certo, e um cartão
+  // sozinho na linha vem da conta das larguras.
+  const regras = medias();
+  await largura(767);
+  const a767 = regras.map((r) => matchMedia(r.media.mediaText).matches);
   for (const w of [768, 1024]) {
     await largura(w);
     const onde = ´a §{w} px´;
+    const mudou = regras.some((r, i) => matchMedia(r.media.mediaText).matches !== a767[i]);
     const d = css(lista, 'display');
     const flutua = cards.some((el) => css(el, 'float') !== 'none');
     ok(['grid', 'inline-grid', 'flex', 'inline-flex'].includes(d), ´§{onde}, a lista precisa de display: grid ou flex (agora é "§{d}")§{flutua ? ': float não monta colunas que acompanham a tela' : ''}´);
@@ -667,9 +704,11 @@ test('a partir de 768 px, dois cartões por linha, com grid ou flex', async () =
     }
     const linhas = porLinha();
     const torta = linhas.find((l) => l.length !== 2);
-    ok(!torta, !torta ? '' : torta.length === 1
-      ? ´§{onde}, o cartão §{nome(torta[0])} está sozinho na linha: a partir de 768 px são dois cartões por linha (min-width: 768px vale para 768 e acima)´
-      : ´§{onde}, há §{torta.length} cartões na mesma linha: são duas colunas´);
+    ok(!torta, !torta ? '' : torta.length > 1
+      ? ´§{onde}, há §{torta.length} cartões na mesma linha: são duas colunas´
+      : mudou
+        ? ´§{onde}, o cartão §{nome(torta[0])} está sozinho na linha, mesmo com a @media valendo: a largura dos cartões mais o espaço entre eles passa de 100% da lista. Com flex-wrap, cada cartão fica com metade da largura menos metade do espaço, calc(50% - 8px); com grid, duas colunas de 1fr já descontam o gap´
+        : ´§{onde}, o cartão §{nome(torta[0])} está sozinho na linha: a partir de 768 px são dois cartões por linha (min-width: 768px vale para 768 e acima)´);
     const dd = dentro();
     for (const [a, b] of linhas) {
       const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
@@ -742,6 +781,7 @@ h2 {
 | 1920 px | 12 + 28,8 = 40,8 px | 36 px (o máximo, ´2.25rem´) |
 
 - O ´rem´ dentro do valor do meio deixa o texto crescer com o zoom e com a fonte padrão; o ´vw´, com a largura.
+- Você vai ver muito a forma do próprio MDN, ´clamp(1rem, 2.5vw, 2rem)´, com ´vw´ sozinho no meio. Ela funciona, mas entre o mínimo e o máximo o texto não cresce com o zoom nem com a fonte padrão. Por isso, nos exercícios daqui, o valor do meio soma ´rem´ e ´vw´.
 - Dentro de ´clamp()´ a conta funciona sem ´calc()´.
 - O MDN recomenda um máximo de pelo menos o dobro do mínimo, como aqui (18 e 36 px), para o texto conseguir chegar a 200% com o zoom.
 
@@ -1008,7 +1048,7 @@ test('a foto mantém a proporção, sem achatar', async () => {
 - entre um e outro, ele cresce aos poucos com a largura da janela, sem degraus.
 
 Para o valor do meio, use o método da teoria com as duas pontas, e some ´rem´ e ´vw´: com ´vw´ sozinho, o texto não cresce com o zoom.`,
-          contexto: c`Os testes leem o tamanho calculado do ´h1´ (o ´font-size´ do ´getComputedStyle´, em px) em várias larguras, com folga de meio pixel: de 320 a 1920 px, sempre entre 24 e 48; 24 a 390 px e 48 a 1920; nunca menor numa largura maior; onde ele está entre os limites, 50 px a mais de janela já aumentam o título; e, numa largura em que ele fica entre 31 e 47 px, os testes passam a fonte do ´html´ de 16 para 20 px, e o título precisa crescer (é a parte em ´rem´ do valor do meio).`,
+          contexto: c`Os testes leem o tamanho calculado do ´h1´ (o ´font-size´ do ´getComputedStyle´, em px) em várias larguras, com folga de meio pixel: de 320 a 1920 px, sempre entre 24 e 48; 24 a 390 px e 48 a 1920; nunca menor numa largura maior; onde ele está entre os limites, 50 px a mais de janela já aumentam o título; e, numa largura em que ele fica entre 31 e 47 px, os testes passam a fonte do ´html´ de 16 para 20 px, e o título precisa crescer (é a parte em ´rem´ do valor do meio). Por fim, a 1920 px, eles leem o CSS como o navegador guardou (o CSSOM, em ´document.styleSheets´): pegam o ´font-size´ da regra que vale para o ´h1´ e calculam à parte o último valor do ´clamp()´ (ou do ´min()´), que precisa dar 48 px.`,
           dicas: [
             'O `clamp()` vai no `font-size` do `h1` e recebe três valores: o mínimo, o do meio e o máximo, na unidade que o enunciado dá.',
             'O valor do meio precisa dar 24 px ou menos a 390 px e 48 px ou mais a 1920 px. Lembre: 1vw vale 3,9 px a 390 e 19,2 px a 1920.',
@@ -1086,9 +1126,70 @@ test('o valor do meio tem uma parte em rem, que cresce com a fonte padrão', asy
   } finally {
     raiz.style.fontSize = antes;
   }
-  ok(t20 > t16 + 0.3, ´a §{w} px o título tem §{fmt(t16)} px com a fonte do html em 16 px e continua com §{fmt(t20)} com ela em 20 px: o valor do meio do clamp() só tem vw, que não cresce com a fonte padrão nem com o zoom. Some uma parte em rem ao vw´);
+  ok(t20 > t16 + 0.3, t20 < t16 - 0.3
+    ? ´a §{w} px o título tem §{fmt(t16)} px com a fonte do html em 16 px e cai para §{fmt(t20)} com ela em 20 px: a parte em rem do valor do meio é negativa, e o título diminui quando a fonte padrão cresce. Escolha as pontas do enunciado (24 px a 390 e 48 px a 1920), que dão uma parte em rem positiva´
+    : ´a §{w} px o título tem §{fmt(t16)} px com a fonte do html em 16 px e continua com §{fmt(t20)} com ela em 20 px: o valor do meio do clamp() não tem parte em rem, e vw e px não crescem com a fonte padrão nem com o zoom. Some uma parte em rem ao vw´);
+});
+
+test('o teto do clamp() é 48 px', async () => {
+  // O CSS é lido como o navegador guardou (CSSOM): a regra com font-size que vale para o h1 a 1920 px. O último valor
+  // do clamp() (ou do min()) é o teto, e ele é calculado à parte, num elemento de teste, porque as larguras dos testes
+  // param em 1920 px e não chegam a mostrar se o título continua crescendo depois.
+  await largura(1920);
+  const regras = [];
+  const visitar = (lista) => {
+    for (const r of lista) {
+      if (r.media) { if (matchMedia(r.media.mediaText).matches) visitar(r.cssRules); }
+      else if (r.selectorText) {
+        let vale = false;
+        try { vale = h1.matches(r.selectorText); } catch { vale = false; }
+        if (vale && r.style.getPropertyValue('font-size')) regras.push(r);
+      } else if (r.cssRules) visitar(r.cssRules);
+    }
+  };
+  for (const folha of document.styleSheets) visitar(folha.cssRules);
+  ok(regras.length, 'não achei no CSS uma regra com font-size para o h1: o clamp() vai no font-size do h1, no tipografia.css');
+  // Se houver mais de uma, vale a última (as regras de base.css não mexem no font-size do h1).
+  let valor = regras[regras.length - 1].style.getPropertyValue('font-size').trim();
+  const vars = getComputedStyle(h1);
+  for (let i = 0; i < 5 && valor.includes('var('); i++) {
+    valor = valor.replace(/var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)/g, (_, nomeVar, reserva) => vars.getPropertyValue(nomeVar).trim() || (reserva || '').trim());
+  }
+  // Separa "nome(a, b, c)" nos argumentos de cima, sem cortar dentro de parênteses.
+  const funcao = (s) => {
+    const m = /^\s*([a-z-]+)\(([\s\S]*)\)\s*$/i.exec(s);
+    if (!m) return null;
+    const args = [];
+    let nivel = 0, atual = '';
+    for (const ch of m[2]) {
+      if (ch === '(') nivel++;
+      if (ch === ')') nivel--;
+      if (ch === ',' && nivel === 0) { args.push(atual.trim()); atual = ''; } else atual += ch;
+    }
+    args.push(atual.trim());
+    return { nome: m[1].toLowerCase(), args };
+  };
+  const doTeto = (s) => {
+    const f = funcao(s);
+    if (!f) return null;
+    if (f.nome === 'clamp') return f.args.length === 3 ? f.args[2] : null;
+    if (f.nome === 'min') return f.args.filter((a) => !/\dv(w|h|i|b|min|max)\b/.test(a)).pop() || f.args[f.args.length - 1];
+    if (f.nome === 'max' || f.nome === 'calc') {
+      for (const a of f.args) { const t = doTeto(a); if (t) return t; }
+    }
+    return null;
+  };
+  const teto = doTeto(valor);
+  ok(teto, ´o font-size do título é §{valor}, sem teto: o terceiro valor do clamp(), o máximo, segura o título em 48 px (3rem) nas telas mais largas que 1920 px´);
+  const sonda = document.createElement('span');
+  sonda.style.fontSize = ´calc(§{teto})´;
+  ok(sonda.style.fontSize, ´não consegui ler o último valor do clamp() (§{teto}) como um tamanho´);
+  h1.parentElement.appendChild(sonda);
+  const px = parseFloat(css(sonda, 'font-size'));
+  sonda.remove();
+  ok(Math.abs(px - MAX) <= 0.5, ´o último valor do clamp() é §{teto}, que dá §{fmt(px)} px: o teto do título é 48 px (3rem). §{px > MAX ? 'Com ele, o título passa de 48 px nas telas mais largas que 1920 px' : 'Com ele, o título não chega a 48 px'}´);
 });`,
-          explain: c`Com as pontas 24 px a 390 e 48 px a 1920, o título cresce 24 px em 1530 px de janela, 1,57 px a cada 100 px: ´1.57vw´. A 390 px, ´1.57vw´ vale 6,1 px, e faltam 17,9 px para os 24, perto de ´1.12rem´. Qualquer valor do meio que dê até 24 px a 390 e pelo menos 48 a 1920 também passa: ´1rem + 2vw´ chega ao máximo antes, por volta de 1600 px. Com ´vw´ sozinho no meio (´clamp(1.5rem, 5vw, 3rem)´), o título acompanha a largura, mas não a fonte padrão nem o zoom, e o último teste pega isso. Media queries com tamanhos fixos fazem o título pular de um tamanho para outro, e é isso que o teste dos degraus pega.` },
+          explain: c`Com as pontas 24 px a 390 e 48 px a 1920, o título cresce 24 px em 1530 px de janela, 1,57 px a cada 100 px: ´1.57vw´. A 390 px, ´1.57vw´ vale 6,1 px, e faltam 17,9 px para os 24, perto de ´1.12rem´. Qualquer valor do meio que dê até 24 px a 390 e pelo menos 48 a 1920 também passa: ´1rem + 2vw´ chega ao máximo antes, por volta de 1600 px. Com ´vw´ sozinho no meio (´clamp(1.5rem, 5vw, 3rem)´), o título acompanha a largura, mas não a fonte padrão nem o zoom, e o último teste pega isso. Media queries com tamanhos fixos fazem o título pular de um tamanho para outro, e é isso que o teste dos degraus pega. O teto conta nas telas que os testes não medem: com ´max()´ no lugar do ´clamp()´, ou com o máximo em ´3.5rem´, o título dá 48 px a 1920 e continua crescendo depois, e o último teste lê o CSS para pegar isso.` },
       ],
     },
 
@@ -1366,12 +1467,12 @@ h1 { margin: 0 0 8px; font-size: 1.4rem; }
           refs: [R.details(), R.summary(), R.detailsContent(), R.popover(), R.wdPadroes()],
           prompt: c`A barra de topo tem quatro links, que num celular ocupam a tela inteira. Faça o menu recolher, só com HTML e CSS (sem JavaScript), mexendo no ´index.html´ e no ´menu.css´:
 
-- até 767 px, os links ficam escondidos atrás de um botão com o texto Menu, que os mostra com um clique e os esconde com outro;
+- até 767 px, os links ficam escondidos atrás de um botão Menu (com esse texto, ou com ´aria-label="Menu"´ se ele mostrar só um ícone), que os mostra com um clique e os esconde com outro;
 - a partir de 768 px, o botão some e os links aparecem numa linha, sem clique nenhum;
 - os links continuam dentro do ´<nav aria-label="Principal">´.
 
 Use uma das técnicas da teoria: ´<details>´ com ´<summary>´, ou um ´<button popovertarget>´ com a lista em ´popover´.`,
-          contexto: c`Os testes procuram o botão Menu num ´<summary>´ ou num ´<button>´ e conferem se cada link está visível com ´checkVisibility()´, que enxerga o ´<details>´ fechado, o ´display: none´ e o ´visibility: hidden´. A 768 e a 1024 px, sem clique: os quatro links visíveis, lado a lado na mesma linha, e o botão escondido. A 390 e a 767 px: o botão visível e os links escondidos. A 390 px, depois de um clique no botão (com ´userEvent´), os quatro aparecem dentro da tela, e um segundo clique os esconde de novo.`,
+          contexto: c`Os testes procuram o botão Menu num ´<summary>´ ou num ´<button>´, pelo nome acessível (o ´aria-label´, o ´aria-labelledby´ ou o texto), e conferem se cada link está visível com ´checkVisibility()´, que enxerga o ´<details>´ fechado, o ´display: none´ e o ´visibility: hidden´. A 768 e a 1024 px, sem clique: os quatro links visíveis, lado a lado na mesma linha, e o botão escondido; e a lista na barra de topo: sem ´position: fixed´ ou ´absolute´, cada link dentro da ´.topo´ e sem cobrir o ´.logo´, com contraste de pelo menos 3 para 1 contra o primeiro fundo não transparente atrás dele. A 390 e a 767 px: o botão visível e os links escondidos. A 390 px, depois de um clique no botão (com ´userEvent´), os quatro aparecem dentro da tela, e um segundo clique os esconde de novo.`,
           dicas: [
             'Comece pelo HTML: o botão e a lista precisam estar ligados. Com `<details>`, o `<summary>` com o texto Menu é o botão, e a lista vem logo depois dele, dentro do `<details>`.',
             'No celular você não precisa de CSS para esconder nada: o `<details>` fechado já esconde o conteúdo. O trabalho fica na `@media (min-width: 768px)`: esconder o `<summary>` e pôr os links em fila.',
@@ -1415,9 +1516,18 @@ Use uma das técnicas da teoria: ´<details>´ com ´<summary>´, ou um ´<butto
           ],
           tests: c`// O botão Menu pode ser um <summary> ou um <button>. Visível quer dizer checkVisibility() (que enxerga o <details>
 // fechado, o display: none e o visibility: hidden), com tamanho e dentro da largura da página.
+${CORES}
 const nav = $('nav[aria-label="Principal"]');
 const links = $$('nav[aria-label="Principal"] a');
-const botao = () => $$('summary, button').find((el) => /menu/i.test(el.textContent));
+// O nome acessível do botão: o aria-label, o texto dos elementos do aria-labelledby ou o próprio texto.
+const nomeAcessivel = (el) => {
+  const rotulo = (el.getAttribute('aria-label') || '').trim();
+  if (rotulo) return rotulo;
+  const ids = (el.getAttribute('aria-labelledby') || '').trim();
+  if (ids) return ids.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
+  return el.textContent;
+};
+const botao = () => $$('summary, button').find((el) => /menu/i.test(nomeAcessivel(el)));
 const visivel = (el) => {
   const r = el.getBoundingClientRect();
   return el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth;
@@ -1455,11 +1565,45 @@ test('a 768 e a 1024 px, os links aparecem numa linha, sem clique', async () => 
   }
 });
 
+test('a 768 e a 1024 px, a lista fica na barra de topo, sem cara de painel', async () => {
+  const topo = $('.topo'), logo = $('.logo');
+  ok(topo && logo, 'o index.html precisa continuar com a barra de topo (<header class="topo">) e o logo (class="logo")');
+  const lista = links[0].closest('ul, ol') || links[0].parentElement;
+  // A aparência de painel que o navegador dá ao popover: position: fixed, fundo e borda.
+  const painel = () => {
+    const partes = [];
+    const pos = css(lista, 'position');
+    if (pos === 'fixed' || pos === 'absolute') partes.push('position: ' + pos);
+    const fundo = rgb(css(lista, 'background-color'));
+    if (fundo[3] > 0) partes.push(lum(fundo) > 0.9 ? 'fundo branco' : 'fundo ' + hex(fundo));
+    if (parseFloat(css(lista, 'border-top-width')) > 0) partes.push('borda');
+    return partes.join(', ');
+  };
+  const popover = lista.hasAttribute('popover');
+  for (const w of [768, 1024]) {
+    await largura(w);
+    const msgPainel = popover ? ´a §{w} px a lista ainda tem a aparência de painel do popover (§{painel()}): na media query, desfaça com position: static, margin: 0, padding: 0, border: 0 e background: none´ : '';
+    const pos = css(lista, 'position');
+    ok(pos !== 'fixed' && pos !== 'absolute', popover ? msgPainel : ´a §{w} px a lista dos links está com position: §{pos}, solta da barra de topo: na media query, ela fica no lugar, com position: static´);
+    const t = rect(topo), l = rect(logo);
+    // Os links escondidos ficam para o teste anterior.
+    for (const a of links.filter(visivel)) {
+      const r = rect(a);
+      const dentro = r.left >= t.left - 1 && r.right <= t.right + 1 && r.top >= t.top - 1 && r.bottom <= t.bottom + 1;
+      const sobreOLogo = r.left < l.right - 1 && l.left < r.right - 1 && r.top < l.bottom - 1 && l.top < r.bottom - 1;
+      ok(dentro && !sobreOLogo, popover && painel() ? msgPainel : ´a §{w} px o link §{nome(a)} fica §{dentro ? 'por cima do logo' : 'fora da barra de topo'}: os links ficam na barra, ao lado do logo´);
+      const cor = rgb(css(a, 'color')), fundo = fundoDe(a);
+      const k = contraste(cor, fundo);
+      ok(k >= 3, popover && painel() ? msgPainel : ´a §{w} px o link §{nome(a)} (§{hex(cor)}) tem contraste de §{fmt(k)} com o fundo atrás dele (§{hex(fundo)}), e o mínimo é 3: na barra de topo, os links precisam aparecer´);
+    }
+  }
+});
+
 test('a 390 e a 767 px, os links ficam atrás do botão Menu', async () => {
   for (const w of [390, 767]) {
     await largura(w);
     const b = botao();
-    ok(b, 'não achei o botão Menu: use um <summary> ou um <button> com o texto Menu');
+    ok(b, 'não achei o botão Menu: use um <summary> ou um <button> com o texto Menu (ou com aria-label="Menu", se ele mostrar só um ícone)');
     ok(visivel(b), ´a §{w} px o botão Menu precisa aparecer: até 767 px, os links ficam atrás dele´);
     const aMostra = links.filter(visivel);
     ok(!aMostra.length, aMostra.length ? ´a §{w} px o link §{nome(aMostra[0])} já aparece sem clique: até 767 px, os links ficam escondidos até o clique no Menu´ : '');
@@ -1469,7 +1613,7 @@ test('a 390 e a 767 px, os links ficam atrás do botão Menu', async () => {
 test('um clique no Menu mostra os links, e outro esconde', async () => {
   await largura(390);
   const b = botao();
-  ok(b, 'não achei o botão Menu: use um <summary> ou um <button> com o texto Menu');
+  ok(b, 'não achei o botão Menu: use um <summary> ou um <button> com o texto Menu (ou com aria-label="Menu", se ele mostrar só um ícone)');
   await userEvent.click(b);
   await esperar(() => {
     const x = links.filter((a) => !visivel(a));
@@ -1493,7 +1637,7 @@ test('um clique no Menu mostra os links, e outro esconde', async () => {
 - o tema claro continua com as cores de hoje.
 
 A prévia segue o tema do seu sistema: com ele no modo escuro, você já vê o resultado.`,
-          contexto: c`A tela não troca a preferência do sistema, então os testes leem o CSS pelo CSSOM (´document.styleSheets´): acham a ´@media (prefers-color-scheme: dark)´, conferem que dentro dela só há variáveis (e, se quiser, o ´color-scheme´) e simulam os dois temas, trocando a condição dessa media query. No tema claro: fundo da página claro e texto escuro. No escuro: o fundo da página e os cartões escuros, e o texto, o prazo e o link legíveis, com contraste de pelo menos 4,5 para 1 contra o fundo deles. No tema escuro, o ´color-scheme´ da página inclui ´dark´.`,
+          contexto: c`A tela não troca a preferência do sistema, então os testes leem o CSS pelo CSSOM (´document.styleSheets´): acham a ´@media (prefers-color-scheme: dark)´, conferem que dentro dela só há variáveis (e, se quiser, o ´color-scheme´) e simulam os dois temas, trocando a condição dessa media query. No tema claro: fundo da página claro, texto escuro, e os cartões, o prazo e o link com as cores de hoje (´#f6f8fa´, ´#59636e´ e ´#7a3e8c´, com folga de 1 em cada canal de cor). No escuro: o fundo da página e os cartões escuros, e o texto, o prazo e o link legíveis, com contraste de pelo menos 4,5 para 1 contra o fundo deles. No tema escuro, o ´color-scheme´ calculado das caixas de marcar inclui ´dark´ (ele é herdado, então vale declarar no ´:root´ ou no ´body´).`,
           dicas: [
             'Comece pelo link: troque a cor escrita direto por uma variável nova, declarada no `:root` com as outras. No tema claro nada muda.',
             'A media query do tema escuro repete o seletor das variáveis (`:root`) com as mesmas variáveis e outros valores. Nada de `body` ou `.tarefa` lá dentro: as regras de fora já leem as variáveis.',
@@ -1554,26 +1698,7 @@ const comTema = (tema, fn) => {
   });
   try { return fn(); } finally { temas.forEach((r, i) => { r.media.mediaText = originais[i]; }); }
 };
-const pincel = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-const rgb = (cor) => {
-  pincel.clearRect(0, 0, 1, 1);
-  pincel.fillStyle = '#000';
-  pincel.fillStyle = cor;
-  pincel.fillRect(0, 0, 1, 1);
-  return [...pincel.getImageData(0, 0, 1, 1).data];
-};
-const hex = (c) => '#' + c.slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join('');
-const lum = ([r, g, b]) => {
-  const canal = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * canal(r) + 0.7152 * canal(g) + 0.0722 * canal(b);
-};
-const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-const fmt = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
-// O fundo de um elemento: o primeiro fundo que não é transparente, dele para cima.
-const fundoDe = (el) => {
-  for (let e = el; e; e = e.parentElement) { const c = rgb(css(e, 'background-color')); if (c[3] > 0) return c; }
-  return [255, 255, 255, 255];
-};
+${CORES}
 const tarefa = $('.tarefa');
 const medir = () => ({
   fundo: fundoDe(document.body),
@@ -1622,8 +1747,15 @@ test('a @media do tema escuro só redefine variáveis', () => {
 
 test('no tema claro, as cores de hoje', () => {
   const c = comTema('claro', medir);
+  // Igual à cor de hoje, com folga de 1 em cada canal (r, g, b).
+  const igual = (cor, hoje) => cor.slice(0, 3).every((v, i) => Math.abs(v - rgb(hoje)[i]) <= 1);
   ok(lum(c.fundo) > 0.7, ´no tema claro o fundo da página é §{hex(c.fundo)}: ele precisa continuar claro, como hoje´);
   ok(contraste(c.texto, c.fundo) >= 4.5, ´no tema claro o texto (§{hex(c.texto)}) tem contraste de §{fmt(contraste(c.texto, c.fundo))} com o fundo: ele precisa continuar escuro, como hoje´);
+  ok(igual(c.cartao, '#f6f8fa'), ´no tema claro os cartões ficaram com o fundo §{hex(c.cartao)}: eles continuam com o de hoje, #f6f8fa´);
+  ok(igual(c.prazo, '#59636e'), ´no tema claro o prazo das tarefas ficou §{hex(c.prazo)}: ele continua com a cor de hoje, #59636e´);
+  ok(igual(c.link, '#7a3e8c'), igual(c.link, hex(c.texto))
+    ? ´no tema claro o link ficou §{hex(c.link)}, a cor do texto: a variável dele está sem valor fora do tema escuro. Declare a variável do link no :root também, com a cor de hoje (#7a3e8c)´
+    : ´no tema claro o link ficou §{hex(c.link)}: ele continua com a cor de hoje, #7a3e8c, que a variável do link guarda no :root´);
 });
 
 test('no tema escuro, o fundo e os cartões escurecem', () => {
@@ -1653,10 +1785,13 @@ test('no tema escuro, o texto, o prazo e o link continuam legíveis', () => {
 });
 
 test('o color-scheme avisa os dois temas', () => {
-  const cs = comTema('escuro', () => css(document.documentElement, 'color-scheme'));
-  ok(cs.includes('dark'), ´no tema escuro o color-scheme da página é "§{cs}": com color-scheme: light dark no :root, as caixas de marcar e a barra de rolagem também ficam escuras´);
+  // O color-scheme é herdado: o que conta é o valor calculado nas caixas de marcar.
+  const caixa = $('input[type="checkbox"]');
+  ok(caixa, 'o index.html precisa continuar como veio: as caixas de marcar das tarefas');
+  const cs = comTema('escuro', () => css(caixa, 'color-scheme'));
+  ok(cs.includes('dark'), ´no tema escuro o color-scheme das caixas de marcar é "§{cs}": com color-scheme: light dark no :root, elas e a barra de rolagem também ficam escuras´);
 });`,
-          explain: c`O tema escuro é uma ´@media (prefers-color-scheme: dark)´ com o mesmo ´:root´ e as mesmas variáveis, com outros valores; as regras de fora não mudam, porque já leem as variáveis. O link ganhou a variável ´--link´: escrito direto, o roxo ficaria com contraste de 2,6 para 1 no fundo escuro. Declarar as variáveis no ´body´, nas duas regras, também funciona, e o ´color-scheme: light dark´ pode ir no ´:root´ ou, como ´color-scheme: dark´, dentro da media query. Para conferir de verdade, use a emulação de ´prefers-color-scheme´ do painel Rendering do DevTools.` },
+          explain: c`O tema escuro é uma ´@media (prefers-color-scheme: dark)´ com o mesmo ´:root´ e as mesmas variáveis, com outros valores; as regras de fora não mudam, porque já leem as variáveis. O link ganhou a variável ´--link´: escrito direto, o roxo ficaria com contraste de 2,6 para 1 no fundo escuro. Declarar as variáveis no ´body´, nas duas regras, também funciona. O ´color-scheme: light dark´ pode ir no ´:root´ ou, como ´color-scheme: dark´, dentro da media query. No ´body´ ele também chega às caixas de marcar, porque é herdado, mas o MDN recomenda o ´:root´: assim ele vale para a página toda, inclusive a barra de rolagem. Para conferir de verdade, use a emulação de ´prefers-color-scheme´ do painel Rendering do DevTools.` },
       ],
     },
   ],
