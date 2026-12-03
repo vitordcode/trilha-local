@@ -4,19 +4,6 @@ import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
-    id: 'css-02', num: 2, title: 'Flexbox e grid na prática',
-    summary: 'Alinhar, distribuir e organizar elementos com os dois sistemas de layout do CSS.',
-    topics: [
-      '´display: flex´, ´gap´, ´justify-content´ e ´align-items´ numa barra de topo',
-      '´flex-wrap´ e ´flex: 1´ para distribuir espaço entre itens',
-      '´display: grid´ com ´grid-template-columns´ para um painel de cards',
-      '´repeat(auto-fit, minmax())´ para colunas que se ajustam sozinhas',
-      'Quando usar flex e quando usar grid',
-      'Variáveis CSS (´--cor´) e o modelo de caixa com ´box-sizing´',
-    ],
-    project: { title: 'Layout do app de tarefas', brief: 'Estilize a página do app: barra de topo em flex, lista de tarefas com cards em grid que reorganizam as colunas conforme o espaço, e o formulário alinhado ao lado da lista.' },
-  },
-  {
     id: 'css-03', num: 3, title: 'Layout responsivo',
     summary: 'Fazer a mesma página funcionar bem do celular ao monitor largo.',
     topics: [
