@@ -1094,7 +1094,15 @@ const $minutos = (c, relogio, esperado, quando, dica = '') => {
   if (m === esperado) return;
   ok(typeof m === 'number', quando + 'minutos precisa ser um número, e veio ' + $mostrar(m) + (m === undefined ? ' (faltou o return no get minutos?)' : ''));
   if (relogio.leituras === 0) throw new Error(quando + 'minutos deu ' + m + ', e o esperado é ' + esperado + ': o cronômetro nunca chamou relogio.agora(). Leia a hora do relógio recebido no constructor (this.#relogio.agora()), e não de Date.now() nem de new Date(): o relógio dos testes está parado em 2001 e só anda quando o teste manda');
-  if (Math.abs(m) > 1e6) throw new Error(quando + 'minutos deu ' + m + ', e o esperado é ' + esperado + ': o cronômetro misturou o relógio recebido, parado em 2001, com o do sistema (Date.now() ou new Date()). Toda leitura da hora passa pelo relógio recebido');
+  if (Math.abs(m) > 1e6) {
+    // Dois jeitos de dar milhões de minutos: a hora menos um início null (sobra a hora do relógio desde 1970)
+    // ou a mistura dos dois relógios (sobra a distância de 2001 até hoje). Fica o mais perto do valor.
+    const horaFalsa = relogio.agora().getTime();
+    relogio.leituras--;
+    const semInicio = Math.abs(Math.abs(m) - horaFalsa / 60_000) < Math.abs(Math.abs(m) - (Date.now() - horaFalsa) / 60_000);
+    if (semInicio) throw new Error(quando + 'minutos deu ' + m + ', e o esperado é ' + esperado + (dica || ': o cronômetro somou um trecho que não tinha começado') + ' (sem início, a conta faz a hora menos null, e o null vira 0: sobra a hora inteira do relógio, em minutos desde 1970)');
+    throw new Error(quando + 'minutos deu ' + m + ', e o esperado é ' + esperado + ': o cronômetro misturou o relógio recebido, parado em 2001, com o do sistema (Date.now() ou new Date()). Toda leitura da hora passa pelo relógio recebido');
+  }
   throw new Error(quando + 'minutos precisa dar ' + esperado + ', e deu ' + m + dica);
 };
 
