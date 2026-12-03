@@ -4,19 +4,6 @@ import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
-    id: 'js-02', num: 2, title: 'Promises, async/await e fetch',
-    summary: 'Buscar dados de uma API e lidar com o tempo sem se perder em callbacks.',
-    topics: [
-      '´fetch´ de uma lista de tarefas e leitura do corpo com ´response.json()´',
-      '´async´/´await´ para ler o código de cima para baixo',
-      'Checar ´response.ok´ e tratar erro de rede e erro HTTP',
-      '´Promise.all´ para buscar várias coisas ao mesmo tempo',
-      '´setTimeout´ e uma pausa com Promise (´sleep´) para simular espera',
-      'Cancelar uma busca com ´AbortController´',
-    ],
-    project: { title: 'Buscador de tarefas na API', brief: 'Escreva um módulo que busca tarefas de uma API de teste, trata falhas, busca o usuário de cada tarefa em paralelo e permite cancelar uma busca que ficou velha.' },
-  },
-  {
     id: 'js-03', num: 3, title: 'Erros e módulos ESM',
     summary: 'Separar o código em arquivos e falhar de forma que dê para entender.',
     topics: [
