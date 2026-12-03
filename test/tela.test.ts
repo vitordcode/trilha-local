@@ -160,13 +160,18 @@ test('testes vazios: zero casos, sem fatal', comNavegador, async () => {
 
 // Dentro de um <script>, um texto "<!--<script>" põe o leitor de HTML no estado "double-escaped": sem escapar o
 // <!--, o </script> seguinte não fecha nada e o resto da página (testes e corpo) vira parte do script.
+// O escape também vale numa regex com /u (ali `\!` seria erro de sintaxe; `\x21` não) e depois de uma barra.
 test('"<!--<script>" no JS do aluno e nos testes não engole a página', comNavegador, async () => {
-  const r = await rodar([html('<h1>Oi</h1>'), { nome: 'app.js', codigo: "const s = '<!--<script>';\nconsole.log(s.length);" }], `
+  const r = await rodar([
+    html('<h1>Oi</h1>'),
+    { nome: 'app.js', codigo: "const s = '<!--<script>';\nconsole.log(s.length);\nconsole.log(/<!--/u.test(s), /^<!--/v.test(s), '\\<!--' === '<!--', `<!--`.length);" },
+  ], `
     test('tem h1', () => ok($('h1'), 'sumiu o h1'));
     test('o texto chega inteiro', () => eq('<!--<script>'.length, 12));
+    test('regex com /u nos testes', () => ok(/<!--/u.test('a<!--b')));
   `);
-  eq([r.fatal, r.logs], [undefined, ['12']], JSON.stringify(r));
-  eq(r.results?.map((c) => c.pass), [true, true], JSON.stringify(r));
+  eq([r.fatal, r.stderr, r.logs], [undefined, undefined, ['12', 'true true true 4']], JSON.stringify(r));
+  eq(r.results?.map((c) => c.pass), [true, true, true], JSON.stringify(r));
 });
 
 // ── largura(px) ──
@@ -233,11 +238,46 @@ test('duas chamadas seguidas terminam na última largura', comNavegador, async (
       await largura(800);
       eq(innerWidth, 800);
     });
-    test('sem esperar a primeira', async () => {
-      largura(300).catch(() => {});
-      await largura(600);
-      await sleep(100);
-      eq(innerWidth, 600);
+  `);
+  ok(passaram(r), JSON.stringify(r));
+});
+
+// Uma chamada mais nova resolve a que ainda esperava: nada de recusa 2 s depois (sem await, seria uma "Promise
+// rejeitada sem tratamento" no stderr).
+test('a chamada mais nova de largura() resolve a anterior', comNavegador, async () => {
+  const r = await rodar(LISTA, `
+    test('300, 500 e 800 sem esperar', async () => {
+      let terminaram = 0;
+      largura(300).then(() => terminaram++);
+      largura(500).then(() => terminaram++);
+      await largura(800);
+      eq(innerWidth, 800);
+      eq(terminaram, 2, 'as chamadas substituídas');
+      await sleep(2500);
+      eq(innerWidth, 800);
+    });
+    test('sem then nenhum', async () => {
+      largura(300);
+      largura(500);
+      await largura(700);
+      await sleep(2500);
+      eq(innerWidth, 700);
+    });
+  `);
+  ok(passaram(r), JSON.stringify(r));
+  eq(r.stderr, undefined);
+});
+
+// Numa aba em segundo plano o resize pode não vir: no limite de 2 s, se a largura já é a pedida, vale.
+test('largura() sem o evento resize resolve no limite se a largura mudou', comNavegador, async () => {
+  const r = await rodar(LISTA, `
+    test('resize engolido', async () => {
+      // na janela, o ouvinte de captura roda antes do ouvinte do harness
+      addEventListener('resize', (e) => e.stopImmediatePropagation(), { capture: true });
+      const t0 = performance.now();
+      await largura(500);
+      eq(innerWidth, 500);
+      ok(performance.now() - t0 >= 1900, 'resolveu antes do limite: o resize passou?');
     });
   `);
   ok(passaram(r), JSON.stringify(r));
@@ -257,6 +297,43 @@ test('form.submit() pelo JS aparece em envios() e não navega', comNavegador, as
   `);
   ok(passaram(r), JSON.stringify(r));
   ok(r.logs.includes('Formulário enviado: {"titulo":"Lavar"}'), r.logs.join('\n'));
+});
+
+// Como num navegador de verdade: o submit que o código da página cancelou com preventDefault() não é envio. No
+// padrão "valida e chama submit()", a entrada válida dá 1 envio e a inválida, 0.
+test('submit cancelado pelo aluno não conta em envios()', comNavegador, async () => {
+  const r = await rodar([
+    html(`
+      <form id="valida"><label for="t">Título</label><input id="t" name="titulo"><button>Salvar</button></form>
+      <form id="cancela"><label for="n">Nota</label><input id="n" name="nota"><button>Anotar</button></form>
+    `),
+    {
+      nome: 'app.js',
+      codigo: `const valida = document.querySelector('#valida');
+valida.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (valida.titulo.value.trim() === '') return;
+  valida.submit();
+});
+document.querySelector('#cancela').addEventListener('submit', (e) => e.preventDefault());`,
+    },
+  ], `
+    test('inválido: 0 envios', async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+      eq(envios(), []);
+    });
+    test('válido: 1 envio', async () => {
+      await userEvent.type(screen.getByLabelText('Título'), 'Lavar');
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+      eq(envios(), [{ titulo: 'Lavar' }]);
+    });
+    test('só preventDefault: 0 envios', async () => {
+      await userEvent.type(screen.getByLabelText('Nota'), 'oi');
+      await userEvent.click(screen.getByRole('button', { name: 'Anotar' }));
+      eq(envios(), [{ titulo: 'Lavar' }]);
+    });
+  `);
+  ok(passaram(r), JSON.stringify(r));
 });
 
 test('form method="dialog" fecha o dialog', comNavegador, async () => {

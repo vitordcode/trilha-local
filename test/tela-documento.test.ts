@@ -57,7 +57,7 @@ test('escapa fechamento de script e style', () => {
 });
 
 // '<!--' seguido de '<script' dentro de um script põe o leitor de HTML no estado "double-escaped", e o </script>
-// seguinte não fecha nada. `<\!--` vale o mesmo dentro de um texto JS.
+// seguinte não fecha nada. `<\x21--` vale o mesmo num texto, num template, num comentário e numa regex (com /u também).
 test('escapa <!-- no JS e nos testes', () => {
   const d = montarDocumento({
     arquivos: [{ nome: 'app.js', codigo: "const s = '<!--<script>';" }, { nome: 'index.html', codigo: '<p>oi</p>' }],
@@ -66,8 +66,8 @@ test('escapa <!-- no JS e nos testes', () => {
     tests: "test('a', () => eq('<!--'.length, 4))",
   });
   ok(!d.includes('<!--'), d);
-  ok(d.includes("const s = '<\\!--<script>';"), d);
-  ok(d.includes("eq('<\\!--'.length, 4)"), d);
+  ok(d.includes("const s = '<\\x21--<script>';"), d);
+  ok(d.includes("eq('<\\x21--'.length, 4)"), d);
   eq(d.split('</script>').length - 1, 4); // só os nossos: testing-library, harness, app.js e testes
 });
 

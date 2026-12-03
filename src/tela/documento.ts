@@ -24,8 +24,9 @@ export const larguraValida = (px: unknown): px is number =>
 
 // `</script` ou `</style` no meio do código fecharia a tag antes da hora; `<\/` vale o mesmo em JS e em CSS.
 // No JS, um `<!--` seguido de `<script` (num texto, por exemplo) põe o leitor de HTML no estado "double-escaped": o
-// `</script>` seguinte não fecha nada, e o resto da página vira script. `<\!--` vale o mesmo num texto JS.
-const escaparScript = (s: string) => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
+// `</script>` seguinte não fecha nada, e o resto da página vira script. `<\x21--` vale o mesmo num texto, num template,
+// num comentário e numa regex, inclusive com /u ou /v (onde `<\!--` seria erro de sintaxe).
+const escaparScript = (s: string) => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\x21--');
 const escaparEstilo = (s: string) => s.replace(/<\/(style)/gi, '<\\/$1');
 const atributo = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
