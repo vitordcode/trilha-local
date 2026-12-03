@@ -3,7 +3,9 @@
 // :invalid, :user-invalid, :focus-visible; ValidityState, requestSubmit(), checkValidity(); papel banner; guias de
 // estrutura de documentos e de formulários) e web.dev (Learn HTML, Learn Forms, Learn Accessibility).
 // Conferido no Chromium do verificador (playwright-core, Chrome 159):
-// - a Testing Library dá o papel banner também a um header dentro de section: os testes pegam o primeiro banner;
+// - a Testing Library (aria-query) dá banner e contentinfo também a header e footer dentro de main, section ou
+//   article, e aceita div com role no lugar do elemento: os testes conferem a tag e onde o header e o footer estão;
+// - pattern inválido com a flag v (como \- fora dos colchetes) é ignorado pelo navegador, com erro só no console;
 // - minlength não marca tooShort com valor posto por script, nem pelo userEvent: o teste confere o atributo;
 // - requestSubmit() com campo inválido não envia e não escreve no console; pattern vale para o valor inteiro;
 // - fieldset com legend tem o papel group com o nome da legenda; o userEvent digita em input type="date".
@@ -19,11 +21,13 @@ const R = {
   meta: html('Reference/Elements/meta', '<meta>'),
   header: html('Reference/Elements/header', '<header>'),
   nav: html('Reference/Elements/nav', '<nav>'),
+  menu: html('Reference/Elements/menu', '<menu> (inglês)', 'en-US'),
   main: html('Reference/Elements/main', '<main>'),
   footer: html('Reference/Elements/footer', '<footer>'),
   titulos: html('Reference/Elements/Heading_Elements', '<h1> a <h6>'),
   ul: html('Reference/Elements/ul', '<ul>'),
   img: html('Reference/Elements/img', '<img>'),
+  listStyle: css('Reference/Properties/list-style', 'list-style e o Safari (inglês)', 'en-US'),
   banner: mdn('Web/Accessibility/ARIA/Reference/Roles/banner_role', 'papel banner (inglês)', 'en-US'),
   wdSemantico: webdev('learn/html/semantic-html', 'HTML semântico (inglês)'),
   wdTitulos: webdev('learn/html/headings-and-sections', 'Títulos e seções (inglês)'),
@@ -57,6 +61,7 @@ const R = {
   validity: mdn('Web/API/ValidityState', 'ValidityState'),
   patternMismatch: mdn('Web/API/ValidityState/patternMismatch', 'ValidityState.patternMismatch (inglês)', 'en-US'),
   requestSubmit: mdn('Web/API/HTMLFormElement/requestSubmit', 'requestSubmit() (inglês)', 'en-US'),
+  form: html('Reference/Elements/form', '<form> e o novalidate (inglês)', 'en-US'),
   tabindex: html('Reference/Global_attributes/tabindex', 'atributo tabindex'),
   wdValidacao: webdev('learn/forms/validation', 'Validação (inglês)'),
   wdFoco: webdev('learn/html/focus', 'Foco (inglês)'),
@@ -124,11 +129,11 @@ Nos exercícios de tela você escreve só o conteúdo do ´<body>´: a plataform
 | ´header´ | o topo do site: nome, logo e, muitas vezes, o menu | ´banner´ |
 | ´nav´ | um grupo de links de navegação | ´navigation´ |
 | ´main´ | o conteúdo principal; um só por página | ´main´ |
-| ´section´ | uma parte do conteúdo, com título próprio | ´region´, se ganhar um nome com ´aria-label´ |
+| ´section´ | uma parte do conteúdo, com título próprio | ´region´, se ganhar um nome; o comum é ´aria-labelledby´ apontando para o ´id´ do seu ´h2´ |
 | ´article´ | algo que faz sentido sozinho: um post, um comentário | ´article´ |
 | ´footer´ | o rodapé: créditos e links secundários | ´contentinfo´ |
 
-O papel é o que o leitor de tela anuncia e o que o ´getByRole´ procura. Um detalhe: ´header´ e ´footer´ só viram ´banner´ e ´contentinfo´ quando são o topo e o rodapé da página. Dentro de ´main´, ´article´ ou ´section´, são só o cabeçalho e o rodapé daquele pedaço.
+O papel é o que o leitor de tela anuncia e o que o ´getByRole´ procura. Um detalhe: ´header´ e ´footer´ só viram ´banner´ e ´contentinfo´ quando são o topo e o rodapé da página. Dentro de ´main´, ´article´, ´section´, ´aside´ ou ´nav´, são só o cabeçalho e o rodapé daquele pedaço. Por isso o ´header´ e o ´footer´ da página ficam fora do ´main´.
 
 ´div´ e ´span´ continuam úteis: são caixas sem significado, para agrupar coisas por causa do visual.
 
@@ -139,6 +144,8 @@ O papel é o que o leitor de tela anuncia e o que o ´getByRole´ procura. Um de
 ### Listas
 
 Itens do mesmo tipo formam uma lista: ´ul´ quando a ordem não importa (as tarefas do dia), ´ol´ quando importa (os passos de uma receita), e um ´li´ para cada item. O leitor de tela anuncia "lista, 3 itens", e a pessoa sabe quanto tem pela frente antes de começar.
+
+Um porém do Safari: quando o CSS tira os marcadores (´list-style: none´), o WebKit deixa de expor como lista um ´ul´ que está fora de um ´nav´, e o VoiceOver não anuncia mais "lista". Se o anúncio importa ali, ´<ul role="list">´ devolve o papel.
 
 ### Imagens e ´alt´
 
@@ -207,16 +214,16 @@ footer { padding: 12px 20px; color: #59636e; border-top: 1px solid #d0d7de; }` }
           explain: c`Nada aqui depende de classes ou de JavaScript: ´header´, ´nav´, ´main´, ´section´ e ´footer´ já dizem o papel de cada parte, e o CSS consegue selecionar pelas próprias tags (´nav a´, ´header h1´). Cada ´section´ tem o seu ´h2´, um nível abaixo do ´h1´ do app. As listas de tarefas são ´ul´ porque a ordem não muda o sentido, e o menu também é uma lista, de links: o leitor de tela anuncia quantos são.` },
 
         { id: 'css-01-l1-q1', type: 'quiz', nivel: 1,
-          refs: [R.nav(), R.wdSemantico()],
+          refs: [R.nav(), R.menu(), R.wdSemantico()],
           q: 'Qual destes trechos marca o menu do app de um jeito que o leitor de tela anuncia como "navegação"?',
           options: [
             '`<div class="menu">…os links…</div>`',
             '`<nav>…os links…</nav>`',
             '`<section class="nav">…os links…</section>`',
-            '`<header>…os links…</header>`, sem mais nada',
+            '`<menu>…os links…</menu>`',
           ],
           answer: 1,
-          explain: c`Só o ´nav´ tem o papel ´navigation´. A classe é um nome para o CSS e o JS: o navegador não lê ´class="menu"´ como menu. O ´header´ é o topo da página e pode conter o ´nav´, mas não ocupa o lugar dele.` },
+          explain: c`Só o ´nav´ tem o papel ´navigation´. A classe é um nome para o CSS e o JS: o navegador não lê ´class="menu"´ nem ´class="nav"´ como menu, e a ´section´ continua sendo uma seção. O ´<menu>´ existe, mas o navegador o trata igual a um ´ul´: é uma lista, não uma região de navegação.` },
 
         { id: 'css-01-l1-q2', type: 'quiz', nivel: 1,
           refs: [R.titulos(), R.wdTitulos()],
@@ -228,13 +235,13 @@ footer { padding: 12px 20px; color: #59636e; border-top: 1px solid #d0d7de; }` }
   <ul>…</ul>
 </section>`,
           options: [
-            'Nada: o nível do título é uma escolha visual, e o `h3` tem o tamanho certo aqui',
-            '`h3` não pode ficar dentro de `section`: lá dentro só vale `h2`',
-            'Os níveis contam a hierarquia: "Hoje" fica logo abaixo do `h1`, então é `h2`; o tamanho se ajusta no CSS',
-            'Falta um `h2` vazio antes do `h3` para a sequência ficar completa',
+            'Nada: o nível do título é escolha visual, e o `h3` tem o tamanho que a seção pede',
+            'O `h3` só vale dentro de `article`; numa `section`, o título tem que ser `h2`',
+            '"Hoje" fica logo abaixo de "Tarefas", então é `h2`; a letra menor vem do CSS',
+            'Falta um `h2` antes, nem que fique vazio, para a sequência de níveis não pular',
           ],
           answer: 2,
-          explain: c`Quem navega pelos títulos ouve "título nível 1, Tarefas" e logo depois "título nível 3, Hoje", e fica procurando o nível 2 que não existe. Diminuir a letra é uma linha de CSS (´h2 { font-size: 1.1rem }´); o HTML conta a estrutura.` },
+          explain: c`Quem navega pelos títulos ouve "título nível 1, Tarefas" e logo depois "título nível 3, Hoje", e fica procurando o nível 2 que não existe. O nível vem da hierarquia, não do elemento em volta: ´section´ e ´article´ aceitam qualquer nível. Um ´h2´ vazio só cria um título mudo na lista de títulos. Diminuir a letra é uma linha de CSS (´h2 { font-size: 1.1rem }´); o HTML conta a estrutura.` },
 
         { id: 'css-01-l1-q3', type: 'quiz', nivel: 2,
           refs: [R.img('Utilizando textos alternativos relevantes'), R.wdImagens()],
@@ -253,9 +260,9 @@ footer { padding: 12px 20px; color: #59636e; border-top: 1px solid #d0d7de; }` }
           prompt: 'Complete o esqueleto da página do app: modo padrão do navegador, língua português do Brasil, acentos certos e o logo (que é só enfeite) ignorado pelo leitor de tela.',
           contexto: c`O documento abre no modo padrão, avisa que está em ´pt-BR´, mostra acentos (como o de "Próximas") sem caracteres estranhos, e o leitor de tela vai direto do topo para o título "Tarefas".`,
           dicas: [
-            'As quatro palavras estão na teoria: três no esqueleto do documento e na lista logo abaixo dele, e a última na parte de imagens.',
-            'A primeira é "document type" abreviado numa palavra só. A segunda é "language" com as quatro primeiras letras.',
-            'A terceira junta o começo das palavras de "character set". A última é o atributo do texto alternativo, que já vem com o valor vazio.',
+            'As quatro palavras estão na teoria: três no esqueleto do documento, logo no começo, e a última na parte de imagens.',
+            'Cada lacuna é uma das funções da lista abaixo do esqueleto: a primeira diz o tipo do documento, a segunda diz a língua e a terceira diz o conjunto de caracteres.',
+            'O esqueleto da teoria tem as três primeiras linhas desta lacuna, na mesma ordem: compare uma com a outra. A última é o atributo que a teoria manda deixar vazio na imagem de enfeite.',
           ],
           code: c`<!{{0}} html>
 <html {{1}}="pt-BR">
@@ -274,7 +281,7 @@ footer { padding: 12px 20px; color: #59636e; border-top: 1px solid #d0d7de; }` }
           explain: c`´<!doctype html>´ não diferencia maiúsculas de minúsculas: ´<!DOCTYPE html>´ vale o mesmo. Nos exercícios de tela, a plataforma escreve essas linhas por você; num arquivo seu, elas são as primeiras que você digita.` },
 
         { id: 'css-01-l1-t1', type: 'tela', nivel: 3,
-          refs: [R.header(), R.nav(), R.main(), R.ul(), R.footer(), R.banner()],
+          refs: [R.header(), R.nav(), R.main(), R.ul(), R.footer(), R.banner(), R.listStyle('Safari does not recognize')],
           prompt: c`A primeira versão da página foi feita só com ´div´. Na prévia ela parece certa, mas para o leitor de tela (e para os testes) é um bloco de texto sem partes. Troque cada ´div´ pelo elemento que diz o que ela é:
 
 - o topo, com o nome do app e os links, é o cabeçalho da página;
@@ -284,11 +291,11 @@ footer { padding: 12px 20px; color: #59636e; border-top: 1px solid #d0d7de; }` }
 - a última linha é o rodapé.
 
 Mantenha as classes: o ´estilo.css´ (somente leitura) usa elas, e a prévia deve continuar com a mesma cara.`,
-          contexto: c`Os testes procuram as partes pelo papel, como um leitor de tela: um ´banner´ com o título de nível 1 "Tarefas" e uma ´navigation´ com os três links; um ´main´ com o título de nível 2 "Hoje" e uma lista com as 3 tarefas; e um ´contentinfo´ no fim. A aparência não muda.`,
+          contexto: c`Os testes procuram as partes pelo papel, como um leitor de tela: um ´banner´ com o título de nível 1 "Tarefas" e uma ´navigation´ com os três links; um ´main´ com o título de nível 2 "Hoje" e uma lista com as 3 tarefas; e um ´contentinfo´ no fim. Também conferem que cada parte é o elemento nativo: um ´div´ com ´role´ imita o papel, mas não vale aqui. A aparência não muda.`,
           dicas: [
-            'Cada papel tem o seu elemento, todos na tabela da teoria: `banner` é o `header` do topo, `navigation` é o `nav`, `contentinfo` é o `footer` do fim.',
-            'O papel `heading` vem de `h1` a `h6`, e o número é o nível. Uma lista é um `ul` com um `li` por item: `div` dentro de `ul` não conta como item.',
-            'O `nav` fica dentro do `header`, junto do `h1`; o `main` guarda o `h2` "Hoje" e o `ul`. Troque também a tag de fechamento: `<div class="menu">…</div>` vira `<nav class="menu">…</nav>`.',
+            'A tabela "As regiões da página", na teoria, diz qual elemento cumpre cada papel. Desça do topo ao fim e, para cada `div`, pergunte o que ela é.',
+            'Títulos são `h1` a `h6`, e o número é o nível: o nome do app vem antes de "Hoje" na hierarquia. Uma lista tem um item para cada tarefa, e `div` dentro dela não conta como item.',
+            'O topo vira o cabeçalho, com o menu dentro dele; "Hoje" e a lista ficam na região principal; a última linha é o rodapé. Cabeçalho e rodapé ficam fora da região principal, direto no corpo da página. Troque as duas pontas de cada tag: o fechamento também muda.',
           ],
           arquivos: [
             { nome: 'index.html',
@@ -353,47 +360,63 @@ Mantenha as classes: o ´estilo.css´ (somente leitura) usa elas, e a prévia de
 .tarefa { padding: 8px 0; border-bottom: 1px solid #d0d7de; }
 .rodape { padding: 12px 20px; color: #59636e; }` },
           ],
-          tests: c`// Cada parte é procurada pelo papel (role), como um leitor de tela faria.
-const topo = () => screen.queryAllByRole('banner')[0];
+          tests: c`// Cada parte é procurada pelo papel (role), como um leitor de tela faria, e depois a tag é conferida:
+// um div com role imita o papel, mas a lição pede o elemento nativo.
+// A Testing Library chama de banner/contentinfo até um header/footer dentro do main ou de uma section, onde eles
+// são só o cabeçalho e o rodapé daquele pedaço; por isso o topo e o rodapé são os que ficam fora desses pedaços.
+const PEDACOS = 'main, section, article, aside, nav';
+const daPagina = (tag) => $$(tag).find((el) => !el.parentElement.closest(PEDACOS));
 const principal = () => screen.queryAllByRole('main')[0];
 
-test('o topo é um <header>', () => {
-  ok(topo(), 'o topo (nome do app e links) precisa ser um <header>');
+test('o topo é um <header>, fora do <main>', () => {
+  const imitacao = $('[role="banner"]:not(header)');
+  ok(!imitacao, 'o topo precisa ser a tag <header>: role="banner" num div imita o papel, mas a lição pede o elemento');
+  ok($$('header').length > 0, 'o topo (nome do app e links) precisa ser um <header>');
+  ok(daPagina('header'), 'o <header> do topo fica fora do <main> (e de section ou article): lá dentro ele é só o cabeçalho daquele pedaço, não o da página');
 });
 
 test('"Tarefas" é o título de nível 1, dentro do topo', () => {
   const h1 = screen.queryAllByRole('heading', { level: 1 })[0];
   ok(h1, 'falta um título de nível 1: troque a div "Tarefas" por um <h1>');
+  eq(h1.tagName, 'H1', 'o título principal precisa ser a tag <h1>, não um div com role="heading"');
   eq(h1.textContent.trim(), 'Tarefas', 'o <h1> é o nome do app');
-  ok(topo()?.contains(h1), 'o <h1> fica dentro do <header>');
+  ok(daPagina('header')?.contains(h1), 'o <h1> fica dentro do <header> do topo da página');
 });
 
 test('os três links estão num <nav> dentro do topo', () => {
   const nav = screen.queryAllByRole('navigation')[0];
   ok(nav, 'os links Hoje, Próximas e Concluídas precisam ficar dentro de um <nav>');
+  eq(nav.tagName, 'NAV', 'os links ficam na tag <nav>, não num div com role="navigation"');
   eq(within(nav).queryAllByRole('link').length, 3, 'o <nav> precisa ter os três links');
-  ok(topo()?.contains(nav), 'o <nav> fica dentro do <header>, junto do nome do app');
+  ok(daPagina('header')?.contains(nav), 'o <nav> fica dentro do <header> do topo, junto do nome do app');
 });
 
 test('o conteúdo fica num <main>, com o título "Hoje"', () => {
   const main = principal();
   ok(main, 'o conteúdo principal ("Hoje" e as tarefas) precisa ficar dentro de um <main>');
+  eq(main.tagName, 'MAIN', 'o conteúdo principal fica na tag <main>, não num div com role="main"');
   const h2 = within(main).queryAllByRole('heading', { level: 2 })[0];
   ok(h2 && h2.textContent.trim() === 'Hoje', '"Hoje" fica um nível abaixo de "Tarefas": precisa ser um <h2> dentro do <main>');
+  eq(h2.tagName, 'H2', '"Hoje" precisa ser a tag <h2>, não um div com role="heading"');
 });
 
 test('as tarefas formam uma lista dentro do <main>', () => {
   const lista = screen.queryAllByRole('list').find((l) => l.textContent.includes('Pagar a conta de luz'));
   ok(lista, 'as tarefas precisam ficar num <ul>');
-  const itens = within(lista).queryAllByRole('listitem').map((li) => li.textContent.trim());
-  eq(itens, ['Pagar a conta de luz', 'Responder o e-mail da Ana', 'Comprar pão'], 'cada tarefa precisa ser um <li> do <ul>');
+  ok(lista.tagName === 'UL' || lista.tagName === 'OL', 'as tarefas ficam na tag <ul>, não num div com role="list"');
+  const itens = within(lista).queryAllByRole('listitem');
+  eq(itens.map((li) => li.textContent.trim()), ['Pagar a conta de luz', 'Responder o e-mail da Ana', 'Comprar pão'], 'cada tarefa precisa ser um <li> do <ul>');
+  ok(itens.every((li) => li.tagName === 'LI'), 'cada tarefa fica na tag <li>, não num div com role="listitem"');
   ok(principal()?.contains(lista), 'a lista de tarefas fica dentro do <main>');
 });
 
-test('a última linha é um <footer>', () => {
-  ok(screen.queryAllByRole('contentinfo')[0], 'a linha do fim precisa ser um <footer>');
+test('a última linha é um <footer>, fora do <main>', () => {
+  const imitacao = $('[role="contentinfo"]:not(footer)');
+  ok(!imitacao, 'o rodapé precisa ser a tag <footer>: role="contentinfo" num div imita o papel, mas a lição pede o elemento');
+  ok($$('footer').length > 0, 'a linha do fim precisa ser um <footer>');
+  ok(daPagina('footer'), 'o <footer> da página fica fora do <main> (e de section ou article): lá dentro ele é só o rodapé daquele pedaço');
 });`,
-          explain: c`O visual não mudou porque o CSS seleciona pelas classes, mas agora o leitor de tela anuncia "banner", "navegação, 3 links", "principal", "lista, 3 itens" e "informações de conteúdo", e quem usa um consegue pular direto para cada parte. Se a página tivesse também "Próximas", cada parte viraria uma ´section´ com o seu ´h2´ dentro do ´main´.` },
+          explain: c`O visual não mudou porque o CSS seleciona pelas classes, mas agora a página tem partes: o leitor de tela lista as regiões (o topo, a navegação, o conteúdo principal e o rodapé) e deixa a pessoa pular direto para cada uma, lê "Tarefas" como título de nível 1 e anuncia a lista de tarefas com o número de itens. No Safari, o ´list-style: none´ do ´.tarefas´ faz o VoiceOver deixar de anunciar essa lista; se isso importar, ´role="list"´ no ´ul´ resolve. Se a página tivesse também "Próximas", cada parte viraria uma ´section´ com o seu ´h2´ dentro do ´main´, e cada ´section´ poderia ter o seu próprio ´header´.` },
       ],
     },
 
@@ -523,13 +546,13 @@ Dentro de um ´form´, um ´button´ sem ´type´ é ´type="submit"´: ele envi
   <button>Salvar</button>
 </form>`,
           options: [
-            'Porque o campo não tem `required`',
-            'Porque só pode haver um botão por formulário',
-            'Dentro de um `form`, `button` sem `type` é `type="submit"`',
-            'É um defeito do navegador, que só se resolve no JS',
+            'Todo `button` num `form` envia; uma ação que não envia precisa ser `<a>` ou `div`',
+            'O primeiro `button` do `form` é sempre o de envio; trocar a ordem dos dois resolve',
+            'Dentro de um `form`, `button` sem `type` é `type="submit"`, então os dois enviam',
+            'Todo clique dentro de um `form` envia, a menos que o JS chame `preventDefault()`',
           ],
           answer: 2,
-          explain: c`O tipo padrão do ´button´ é ´submit´. O "Sugerir título" precisa de ´type="button"´, e o "Salvar" fica mais claro com ´type="submit"´ escrito. Em React é o mesmo HTML: ´<button type="button" onClick={…}>´.` },
+          explain: c`O tipo padrão do ´button´ é ´submit´. O "Sugerir título" precisa de ´type="button"´ (não de um ´a´ ou de um ´div´, que perdem o teclado ou prometem navegação), e o "Salvar" fica mais claro com ´type="submit"´ escrito. A ordem só decide qual botão o Enter num campo aciona: clicar em qualquer botão de envio envia. E clicar num campo ou num texto não envia nada. Em React é o mesmo HTML: ´<button type="button" onClick={…}>´.` },
 
         { id: 'css-01-l2-g1', type: 'lacuna', nivel: 2, lang: 'html',
           refs: [R.label(), R.input('name'), R.date()],
@@ -584,11 +607,11 @@ Dentro de um ´form´, um ´button´ sem ´type´ é ´type="submit"´: ele envi
 - **Salvar**: um botão que envia o formulário.
 
 Teste na prévia: clique nos rótulos, preencha e salve. O console mostra o envio.`,
-          contexto: c`Os testes acham cada campo pelo texto do rótulo (´getByLabelText('Título')´, como um leitor de tela), conferem o tipo de cada um, preenchem o formulário e enviam. O envio esperado é ´{"titulo":"Comprar pão","prazo":"2026-12-10","prioridade":"alta"}´.`,
+          contexto: c`Os testes acham cada campo pelo texto do rótulo (´getByLabelText('Título')´, como um leitor de tela), conferem que esse rótulo é um ´label´ de verdade (um ´aria-label´ dá nome, mas não fica clicável), conferem o tipo de cada campo, preenchem o formulário e enviam. O envio esperado é ´{"titulo":"Comprar pão","prazo":"2026-12-10","prioridade":"alta"}´.`,
           dicas: [
-            'Comece pelo Título: troque o `<p>` por um `<label for="…">` e dê ao `input` o `id` para onde o `for` aponta. Depois repita nos outros campos.',
-            'O `id` liga o campo ao rótulo; o `name` dá a chave do envio. Cada campo precisa dos dois. O Prazo também precisa do tipo de data da tabela da teoria.',
-            'Na Prioridade, o `input` vira um `select` com o mesmo `id` e o mesmo `name`, e três `option` com os `value` pedidos. O link "Salvar" vira um `button`, com o `type` que envia.',
+            'Um `<p>` com "Título" fica perto do campo só no visual: nada liga os dois. A primeira parte da teoria mostra o elemento que faz essa ligação, e duas formas de usar.',
+            'A ligação do rótulo usa o `id` do campo; o `name` é outra coisa, a chave do envio, e cada campo precisa do seu. O Prazo também muda de tipo: veja a tabela da teoria.',
+            'Na Prioridade, o `input` vira um `select` com três `option`, cada uma com o `value` pedido, e o rótulo se liga ao `select` como a um `input`. O link "Salvar" vira um `button`, com o `type` que envia.',
           ],
           arquivos: [
             { nome: 'index.html',
@@ -625,11 +648,15 @@ Teste na prévia: clique nos rótulos, preencha e salve. O console mostra o envi
             { nome: 'estilo.css', somenteLeitura: true, starter: CSS_FORM, solucao: CSS_FORM },
           ],
           tests: c`const user = userEvent.setup();
-const campo = (rotulo) => screen.queryByLabelText(rotulo);
+// Acha o campo pelo texto do rótulo, como um leitor de tela; aceita "Título:" com dois-pontos no fim.
+const campo = (rotulo) => screen.queryByLabelText(new RegExp('^' + rotulo + ':?$'));
 
-test('cada campo tem um rótulo ligado a ele', () => {
+test('cada campo tem um <label> ligado a ele', () => {
   for (const rotulo of ['Título', 'Prazo', 'Prioridade']) {
-    ok(campo(rotulo), ´o campo §{rotulo} precisa de um <label for="…"> igual ao id do campo´);
+    const el = campo(rotulo);
+    ok(el, ´não achei o campo pelo rótulo "§{rotulo}": use um <label> com esse texto e o for igual ao id do campo (ou ponha o campo dentro do <label>)´);
+    // aria-label e aria-labelledby dão nome ao campo, mas não deixam o rótulo clicável: só o <label> faz isso
+    ok(el.labels?.length > 0, ´o campo §{rotulo} tem nome por ARIA (aria-label ou aria-labelledby), mas precisa de um <label> de verdade: é ele que deixa o rótulo clicável´);
   }
 });
 
@@ -714,11 +741,16 @@ test('o envio traz titulo, prazo e prioridade', async () => {
             { nome: 'estilo.css', somenteLeitura: true, starter: CSS_FORM, solucao: CSS_FORM },
           ],
           tests: c`const user = userEvent.setup();
-const grupo = () => screen.queryByRole('group', { name: 'Prioridade' });
+const grupo = () => screen.queryAllByRole('group', { name: /^Prioridade:?$/ })[0];
 const radio = (nome) => screen.queryByRole('radio', { name: nome });
 
-test('as opções ficam num grupo "Prioridade"', () => {
-  ok(grupo(), 'agrupe as opções num <fieldset> com <legend>Prioridade</legend>');
+test('as opções ficam num <fieldset> com a <legend> "Prioridade"', () => {
+  const g = grupo();
+  ok(g, 'agrupe as opções num <fieldset> com <legend>Prioridade</legend>');
+  // role="group" com aria-label num div também vira grupo, mas sem o fieldset e a legend que a lição pede
+  eq(g.tagName, 'FIELDSET', 'o grupo precisa ser a tag <fieldset>: role="group" num div imita o papel, mas a lição pede o elemento');
+  const legenda = g.querySelector(':scope > legend');
+  ok(legenda && /^Prioridade:?$/.test(legenda.textContent.trim()), 'o nome do grupo vem de uma <legend>Prioridade</legend>, a primeira coisa dentro do <fieldset>');
 });
 
 test('o <select> antigo saiu', () => {
@@ -771,7 +803,7 @@ O navegador valida o formulário antes de enviar, sem uma linha de JS. Se algum 
 | Atributo | O que exige |
 |---|---|
 | ´required´ | não pode ficar vazio |
-| ´minlength´ e ´maxlength´ | tamanho mínimo e máximo do texto |
+| ´minlength´ e ´maxlength´ | tamanho mínimo e máximo do texto, em caracteres (espaço conta) |
 | ´type="email"´ | formato de e-mail, quando preenchido |
 | ´pattern´ | o valor casa com uma expressão regular |
 
@@ -789,6 +821,7 @@ Detalhes que pegam:
 - Campo vazio só é recusado com ´required´. ´type="email"´, ´minlength´ e ´pattern´ deixam passar o vazio: assim dá para ter um campo opcional que, se preenchido, precisa estar certo.
 - ´maxlength´ não deixa digitar além do limite. ´minlength´ só reclama do que a pessoa digitou: um valor posto pelo JS não é conferido.
 - ´pattern´ vale para o valor **inteiro**, sem você escrever ´^´ e ´$´: ´[0-9]{5}-[0-9]{3}´ recusa ´01310-1000´. Explique o formato num texto visível perto do campo; o ´title´ complementa, porque o navegador o mostra junto da mensagem de erro.
+- O navegador lê o ´pattern´ com as regras mais rígidas de expressão regular (a flag ´v´ do JS). Escapes que o JS antigo tolerava, como ´\-´ fora dos colchetes, viram erro, e um ´pattern´ com erro é ignorado: o campo aceita qualquer coisa, e o aviso aparece só no console.
 
 ### Validação no CSS e no JS
 
@@ -811,7 +844,7 @@ Muita gente usa a página só com o teclado: Tab vai para o próximo link, campo
 - A ordem do Tab é a ordem do HTML. Escreva o HTML na ordem em que a página deve ser lida; mudar a posição só pelo CSS deixa o foco pulando pela tela.
 - ´tabindex="0"´ põe na ordem do Tab um elemento que normalmente não recebe foco; ´tabindex="-1"´ tira da ordem, mas deixa o JS focar. Com ´button´, ´a´ e campos você quase nunca precisa deles.
 - Não use ´tabindex´ positivo (´1´, ´2´…): esses elementos passam na frente de todo o resto da página, e qualquer elemento novo fica fora da sequência que você planejou.
-- Não tire o contorno do foco (´outline: none´) sem pôr outro no lugar: é por ele que quem usa teclado sabe onde está. ´:focus-visible´ estiliza o foco quando ele vem do teclado.
+- Não tire o contorno do foco (´outline: none´) sem pôr outro no lugar: é por ele que quem usa teclado sabe onde está. ´:focus-visible´ estiliza o foco só quando o navegador acha que ele precisa aparecer: sempre que o foco vem do teclado, e também no clique em campos de texto, onde a pessoa vai digitar; num clique de mouse em botão ou link, não.
 
 ### Texto alternativo em botões
 
@@ -838,7 +871,7 @@ Botão só com ícone precisa de um nome, e o ´alt´ da imagem vira o nome do b
 
         { id: 'css-01-l3-q2', type: 'quiz', nivel: 2,
           refs: [R.minlength(), R.validacao('Restringindo o comprimento de suas entradas')],
-          q: 'O título pode ficar vazio, mas, se preenchido, precisa ter pelo menos 3 letras. Qual campo faz isso?',
+          q: 'O título pode ficar vazio, mas, se preenchido, precisa ter pelo menos 3 caracteres. Qual campo faz isso?',
           options: [
             '`<input name="titulo" required>`',
             '`<input name="titulo" minlength="3">`',
@@ -846,24 +879,24 @@ Botão só com ícone precisa de um nome, e o ´alt´ da imagem vira o nome do b
             '`<input name="titulo" maxlength="3">`',
           ],
           answer: 1,
-          explain: c`´minlength´ deixa passar o vazio e recusa 1 ou 2 letras. Com ´required´ junto, o vazio também seria recusado; ´maxlength="3"´ faria o contrário, no máximo 3 letras.` },
+          explain: c`´minlength´ deixa passar o vazio e recusa 1 ou 2 caracteres (espaço conta). Com ´required´ junto, o vazio também seria recusado; ´maxlength="3"´ faria o contrário, no máximo 3 caracteres.` },
 
         { id: 'css-01-l3-q3', type: 'quiz', nivel: 2,
           refs: [R.tabindex('Evite usar valores'), R.wdFoco()],
           q: 'Para o campo Título receber o foco primeiro, alguém pôs `tabindex="1"` nele. O que acontece?',
           options: [
-            'O Título passa na frente de tudo, até dos links do topo, e o resto vem depois: a ordem do Tab deixa de seguir a página',
-            'Nada de mais: valor positivo é o jeito recomendado de definir a ordem do Tab',
-            'O Título sai da ordem do Tab e só recebe foco por clique ou pelo JS',
-            'O navegador ignora `tabindex` em campos de formulário, que já recebem foco sozinhos',
+            'O Título recebe o foco antes de tudo, até do menu; depois o Tab volta ao topo da página',
+            'O Título vira o primeiro da fila, mas só dentro do `form`; fora dele, vale a ordem do HTML',
+            'O Título sai da ordem do Tab e passa a receber foco só pelo clique ou pelo JS',
+            'Nada muda: o navegador ignora `tabindex` em campos, que já recebem foco sozinhos',
           ],
           answer: 0,
-          explain: c`Valores positivos formam uma fila à parte, que vem antes da ordem do HTML. Basta um para o foco pular do Título, no meio da página, para o menu, no topo, e depois descer de novo. A ordem certa vem de escrever o HTML na ordem de leitura. Quem tira um elemento da ordem do Tab é o ´tabindex="-1"´.` },
+          explain: c`Valores positivos formam uma fila à parte, que vale para a página inteira e vem antes da ordem do HTML. Basta um para o foco começar no Título, no meio da página, depois voltar para o menu, no topo, e descer de novo. A ordem certa vem de escrever o HTML na ordem de leitura. Quem tira um elemento da ordem do Tab é o ´tabindex="-1"´, e em campos o ´tabindex´ vale como em qualquer elemento.` },
 
         { id: 'css-01-l3-g1', type: 'lacuna', nivel: 2, lang: 'html',
           refs: [R.required(), R.minlength(), R.email()],
-          prompt: 'O título é obrigatório e tem de 3 a 80 letras. O aviso por e-mail é opcional, mas, se preenchido, precisa ser um e-mail.',
-          contexto: c`Título vazio ou com 2 letras: envio recusado. A 81ª letra nem entra no campo. Aviso vazio: aceito; ´ana´: recusado; ´ana@exemplo.com´: aceito.`,
+          prompt: 'O título é obrigatório e tem de 3 a 80 caracteres. O aviso por e-mail é opcional, mas, se preenchido, precisa ser um e-mail.',
+          contexto: c`Título vazio ou com 2 caracteres: envio recusado. O 81º caractere nem entra no campo. Aviso vazio: aceito; ´ana´: recusado; ´ana@exemplo.com´: aceito.`,
           dicas: [
             'Um atributo sem valor resolve o "obrigatório".',
             'Tamanho mínimo e máximo são um par de atributos que terminam igual, em `length`.',
@@ -879,7 +912,7 @@ Botão só com ícone precisa de um nome, e o ´alt´ da imagem vira o nome do b
 
         { id: 'css-01-l3-g2', type: 'lacuna', nivel: 2, lang: 'css',
           refs: [R.userInvalid(), R.invalid(), R.focusVisible()],
-          prompt: c`No CSS do app, a borda vermelha aparece só depois que a pessoa mexeu no campo (nunca na página recém-aberta), e o campo que recebe o foco pelo teclado ganha um contorno azul.`,
+          prompt: c`No CSS do app, a borda vermelha aparece só depois que a pessoa mexeu no campo (nunca na página recém-aberta), e o campo em foco ganha um contorno azul nas situações em que o navegador decide que o foco precisa aparecer.`,
           contexto: c`Abrir a página não pinta nada de vermelho. Digitar ´ana´ no e-mail e sair do campo pinta a borda. Chegar ao campo com Tab mostra o contorno azul.`,
           dicas: [
             'As duas lacunas são pseudo-classes: o nome que vem depois dos dois-pontos.',
@@ -895,13 +928,13 @@ input:{{1}} {
   outline-offset: 2px;
 }`,
           answers: [['user-invalid'], ['focus-visible']],
-          explain: c`´:invalid´ pintaria o campo obrigatório de vermelho assim que a página abre. ´:user-invalid´ espera a pessoa interagir ou tentar enviar. ´:focus-visible´ mostra o contorno quando o foco vem do teclado; num clique de mouse em botão, por exemplo, o navegador não mostra.` },
+          explain: c`´:invalid´ pintaria o campo obrigatório de vermelho assim que a página abre. ´:user-invalid´ espera a pessoa interagir ou tentar enviar. ´:focus-visible´ mostra o contorno quando o foco vem do teclado; num clique de mouse em botão, por exemplo, o navegador não mostra. Em campo de texto ele vale também no clique, porque ali a pessoa vai digitar e precisa ver onde está.` },
 
         { id: 'css-01-l3-t1', type: 'tela', nivel: 2,
-          refs: [R.required(), R.minlength(), R.email(), R.requestSubmit()],
+          refs: [R.required(), R.minlength(), R.email(), R.requestSubmit(), R.form('be validated when submitted')],
           prompt: c`Hoje o formulário de nova tarefa aceita qualquer coisa, até vazio. Use só atributos do HTML para que o navegador barre o envio errado:
 
-- **Título**: obrigatório, de 3 a 80 letras;
+- **Título**: obrigatório, de 3 a 80 caracteres;
 - **Prazo**: obrigatório;
 - **Avisar por e-mail**: opcional, mas, se preenchido, precisa ser um e-mail.
 
@@ -951,6 +984,7 @@ Teste na prévia: clique em Salvar com tudo vazio, depois com "ana" no e-mail. O
 };
 // Preenche os três campos e tenta enviar; devolve true se o envio aconteceu.
 const enviou = (titulo, prazo, aviso) => {
+  ok(!$('form').noValidate, 'tire o novalidate do <form>: com ele o navegador envia sem validar nada');
   const c = campos();
   c.titulo.value = titulo;
   c.prazo.value = prazo;
@@ -968,7 +1002,7 @@ test('Prazo vazio não envia', () => {
   ok(!enviou('Comprar pão', '', ''), 'com o Prazo vazio o formulário foi enviado: falta required no Prazo');
 });
 
-test('o Título tem de 3 a 80 letras', () => {
+test('o Título tem de 3 a 80 caracteres', () => {
   // minlength só confere o que a pessoa digita (valor posto por script passa), por isso este teste olha os atributos
   eq(campos().titulo.minLength, 3, 'o Título precisa de minlength="3"');
   eq(campos().titulo.maxLength, 80, 'o Título precisa de maxlength="80"');
@@ -982,7 +1016,7 @@ test('com tudo certo, envia', () => {
   ok(enviou('Comprar pão', '2026-12-10', ''), 'com Título e Prazo preenchidos e o aviso vazio, o formulário precisa ser enviado: o aviso é opcional (sem required)');
   ok(enviou('Comprar pão', '2026-12-10', 'ana@exemplo.com'), 'com um e-mail certo no aviso, o formulário precisa ser enviado');
 });`,
-          explain: c`Três atributos e um tipo, e o navegador cuida do resto: barra o envio, foca o primeiro campo com problema e mostra a mensagem na língua de quem usa. No React, o mesmo HTML funciona; quando você quiser mensagens próprias, ´validity´ diz qual regra falhou, e o ´noValidate´ no ´form´ desliga só as mensagens do navegador.` },
+          explain: c`Três atributos e um tipo, e o navegador cuida do resto: barra o envio, foca o primeiro campo com problema e mostra a mensagem na língua de quem usa. No React, o mesmo HTML funciona; quando você quiser mensagens próprias, o ´noValidate´ no ´form´ desliga a validação no envio (o navegador para de barrar e de mostrar mensagens), e aí você confere com ´checkValidity()´ no ´onSubmit´: ´validity´ continua dizendo qual regra falhou.` },
 
         { id: 'css-01-l3-t2', type: 'tela', nivel: 3,
           refs: [R.pattern('Usability and accessibility considerations'), R.patternMismatch(), R.validacao('Validando com uma expressão regular')],
@@ -994,8 +1028,8 @@ test('com tudo certo, envia', () => {
           contexto: c`Aceitos: ´APP-042´, ´CAS-100´, ´TRB-999´ e o campo vazio. Recusados (´validity.patternMismatch´): ´app-042´, ´APP42´, ´APP-42´, ´APPS-042´, ´APP-0423´, ´AP-042´, ´APP-04A´. O formulário não envia com código errado e envia com ´APP-042´.`,
           dicas: [
             'O `pattern` recebe uma expressão regular sem as barras `/…/` e vale para o valor inteiro: não precisa de `^` nem `$`.',
-            'Uma letra maiúscula é `[A-Z]` e um algarismo é `[0-9]`; `{3}` repete três vezes o que vem antes. O hífen entre os dois pedaços é ele mesmo, escrito direto.',
-            'O padrão tem três pedaços em sequência: três maiúsculas, o hífen, três algarismos. Não ponha `required` (o vazio já passa), e escreva no `title` o mesmo formato que o texto abaixo do campo explica.',
+            'Colchetes aceitam um caractere de uma faixa (`[a-z]` é uma letra minúscula), e chaves dizem quantas vezes repetir o que vem logo antes. Fora dos colchetes, o hífen é ele mesmo, sem barra invertida.',
+            'O `pattern` do CEP, na teoria, tem o mesmo desenho: um bloco, o hífen, outro bloco. Mude o que cada bloco aceita e quantas vezes ele se repete. Sem `required` (o vazio já passa), e com um `title` que explique o formato para uma pessoa.',
           ],
           arquivos: [
             { nome: 'index.html',
@@ -1029,6 +1063,16 @@ test('com tudo certo, envia', () => {
   return campo;
 };
 
+test('o pattern é uma expressão válida', () => {
+  const p = codigo().getAttribute('pattern');
+  ok(p, 'falta o atributo pattern no campo Código');
+  ok(!/^\/.*\/$/.test(p), 'tire as barras /…/ do pattern: no HTML a expressão vai sem elas');
+  // O navegador compila o pattern assim, com a flag v; se der erro, ele ignora o pattern e aceita qualquer valor.
+  let valida = true;
+  try { new RegExp('^(?:' + p + ')$', 'v'); } catch { valida = false; }
+  ok(valida, ´o pattern "§{p}" não é uma expressão válida, e o navegador o ignora (o erro aparece no console). O caso mais comum é \\- fora dos colchetes: ali o hífen vai sem barra, só -´);
+});
+
 test('códigos no formato são aceitos', () => {
   for (const v of ['APP-042', 'CAS-100', 'TRB-999']) {
     codigo().value = v;
@@ -1049,7 +1093,9 @@ test('o código continua opcional', () => {
 });
 
 test('o title explica o formato', () => {
-  ok(codigo().title.trim().length >= 10, 'falta um title no campo Código explicando o formato, como no texto abaixo dele');
+  const title = codigo().title.trim();
+  ok(title, 'falta um title no campo Código explicando o formato, como no texto abaixo dele');
+  ok(title !== codigo().getAttribute('pattern'), 'o title é para pessoas: explique o formato em palavras ou com um exemplo, em vez de repetir a expressão');
 });
 
 test('o formulário barra o código errado e envia o certo', () => {
@@ -1085,7 +1131,7 @@ Faça num arquivo ´index.html´ no seu computador, abra no navegador e use a p�
       'Documento completo: `<!doctype html>`, `<html lang="pt-BR">`, `<meta charset="utf-8">` e um `<title>`',
       '`header` com o nome do app num `h1` e um `nav` com os links Hoje, Próximas e Concluídas; `main` com uma `section` por parte, cada uma com o seu `h2`; `footer` no fim',
       'As tarefas numa lista (`ul` e `li`), cada uma com um `checkbox` e um `label` ligado a ele, para marcar como feita',
-      'Formulário "Nova tarefa" com Título (texto obrigatório, de 3 a 80 letras), Prazo (`date`), Prioridade (rádios num `fieldset` com `legend`, Média marcada) e Código opcional com `pattern` e `title`',
+      'Formulário "Nova tarefa" com Título (texto obrigatório, de 3 a 80 caracteres), Prazo (`date`), Prioridade (rádios num `fieldset` com `legend`, Média marcada) e Código opcional com `pattern` e `title`',
       'Todo campo com `label` ligado e `name`; o Salvar é um `button type="submit"`, e o envio com campo obrigatório vazio é barrado pelo navegador',
       'Dá para usar a página inteira só com o teclado, na ordem da leitura e com o foco sempre visível, sem nenhum `tabindex` positivo',
       'Toda imagem tem `alt`: vazio nas decorativas, descritivo nas que informam',
