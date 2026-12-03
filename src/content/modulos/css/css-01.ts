@@ -1053,7 +1053,9 @@ test('o title explica o formato', () => {
 });
 
 test('o formulário barra o código errado e envia o certo', () => {
-  screen.queryByLabelText('Título').value = 'Revisar o PR';
+  const titulo = screen.queryByLabelText('Título');
+  ok(titulo, 'o campo Título precisa continuar com o rótulo "Título"');
+  titulo.value = 'Revisar o PR';
   codigo().value = 'app-42';
   const antes = envios().length;
   $('form').requestSubmit();
