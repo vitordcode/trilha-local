@@ -207,6 +207,125 @@ test('o mesmo texto vindo de um console.error, de um eval ou de um throw do alun
   }
 });
 
+// O que o aluno vê de uma execução: o fatal, o stderr e as mensagens dos testes. Nenhum traz a pasta da execução.
+type Visto = { fatal?: string; stderr?: string; results?: { error?: string }[] };
+const semCaminhoDaExecucao = (r: Visto) => {
+  const textos = [r.fatal, r.stderr, ...(r.results ?? []).map((t) => t.error)].filter((s) => s !== undefined);
+  ok(textos.every((s) => !s.includes(RUNS_DIR) && !s.includes('/.runs/') && !s.includes('desafio.mjs')), JSON.stringify(r));
+};
+const TAREFAS = { 'tarefas.js': 'export const tarefas = [1, 2];\n' };
+
+test('import default de um arquivo que só tem exports nomeados: resumo em português, e a linha do Node no stderr', async () => {
+  const casos: [string, Record<string, string>, string][] = [
+    ["import tarefas from './tarefas.js';", TAREFAS, "O arquivo ./tarefas.js não tem export default: ele só tem exports nomeados, então importe com chaves: import { tarefas } from './tarefas.js'"],
+    ["import t, { tarefas } from './tarefas.js';", TAREFAS, "O arquivo ./tarefas.js não tem export default: ele só tem exports nomeados, então importe com chaves: import { tarefas } from './tarefas.js'"],
+    ["import t from './lib.js';", { 'lib.js': 'export const a = 1;\nexport function b() {}\nconst c = 3;\nexport { c as cc };\n' }, "O arquivo ./lib.js não tem export default: ele só tem exports nomeados (a, b, cc), então importe com chaves o que precisar, como import { a } from './lib.js'"],
+  ];
+  for (const [code, files, fatal] of casos) {
+    const r = await runChallenge({ code, tests: "test('t', () => {});", files });
+    eq(r.fatal, fatal, JSON.stringify(r));
+    ok((r.stderr ?? '').includes("SyntaxError: The requested module './"), r.stderr);
+    ok(/^seu-codigo\.mjs:1\b/.test(r.stderr ?? ''), r.stderr);
+    semCaminhoDaExecucao(r);
+  }
+  // o import está num arquivo de apoio: o caminho e o resumo partem da pasta dele
+  const apoio = await runChallenge({
+    code: "import r from './relatorios/resumo.js';\nconsole.log(r());",
+    tests: "test('t', () => {});",
+    files: { ...TAREFAS, 'relatorios/resumo.js': "import tarefas from '../tarefas.js';\nexport default () => tarefas.length;\n" },
+  });
+  eq(apoio.fatal, "O arquivo ../tarefas.js não tem export default: ele só tem exports nomeados, então importe com chaves: import { tarefas } from '../tarefas.js'", JSON.stringify(apoio));
+  ok(/^\.\/relatorios\/resumo\.js:1\b/.test(apoio.stderr ?? ''), apoio.stderr);
+  semCaminhoDaExecucao(apoio);
+});
+
+test('import de um nome que o arquivo não exporta: diz o nome que falta e os que existem', async () => {
+  const casos: [string, Record<string, string>, string][] = [
+    ["import { tarefa } from './tarefas.js';", TAREFAS, 'O arquivo ./tarefas.js não exporta o nome tarefa. Os exports nomeados dele são: tarefas. Confira se o nome está escrito igual no import e no export'],
+    // import em várias linhas: o Node aponta a linha do nome
+    ["import {\n  tarefa,\n} from './tarefas.js';", TAREFAS, 'O arquivo ./tarefas.js não exporta o nome tarefa. Os exports nomeados dele são: tarefas. Confira se o nome está escrito igual no import e no export'],
+    ["import { resumo } from './resumo.js';", { 'resumo.js': "export default function resumo() { return 'ok'; }\n" }, "O arquivo ./resumo.js não exporta o nome resumo: ele só tem o export default, então importe sem chaves: import resumo from './resumo.js'"],
+    ["import { naoExiste } from 'node:fs';", {}, 'O módulo node:fs não exporta o nome naoExiste: confira se o nome está escrito igual no import e no export, e se ele é mesmo exportado'],
+  ];
+  for (const [code, files, fatal] of casos) {
+    const r = await runChallenge({ code, tests: "test('t', () => {});", files });
+    eq(r.fatal, fatal, JSON.stringify(r));
+    ok(/SyntaxError: The requested module '[^']+' does not provide an export named '\w+'/.test(r.stderr ?? ''), r.stderr);
+    semCaminhoDaExecucao(r);
+  }
+});
+
+test('import sem a extensão, com o .js na pasta: resumo diz que o ESM precisa da extensão', async () => {
+  const casos: [string, Record<string, string>, string][] = [
+    ["import { tarefas } from './tarefas';", TAREFAS, "O import de './tarefas' no seu código não achou o arquivo: no ESM o import precisa da extensão: './tarefas.js'"],
+    ["import { lista } from './dados/lista';", { 'dados/lista.js': 'export const lista = [];\n' }, "O import de './dados/lista' no seu código não achou o arquivo: no ESM o import precisa da extensão: './dados/lista.js'"],
+    ["const m = await import('./tarefas');", TAREFAS, "O import de './tarefas' no seu código não achou o arquivo: no ESM o import precisa da extensão: './tarefas.js'"],
+  ];
+  for (const [code, files, fatal] of casos) {
+    const r = await runChallenge({ code, tests: "test('t', () => {});", files });
+    eq(r.fatal, fatal, JSON.stringify(r));
+    ok(/Error \[ERR_MODULE_NOT_FOUND\]: Cannot find module '\.\/[\w/]+' imported from seu-codigo\.mjs/.test(r.stderr ?? ''), r.stderr);
+    ok((r.stderr ?? '').includes('Did you mean to import'), r.stderr);
+    semCaminhoDaExecucao(r);
+  }
+  // o import sem extensão está num arquivo de apoio: o caminho do resumo é o que ele escreveu
+  const apoio = await runChallenge({
+    code: "import r from './relatorios/resumo.js';",
+    tests: "test('t', () => {});",
+    files: { ...TAREFAS, 'relatorios/resumo.js': "import { tarefas } from '../tarefas';\nexport default () => tarefas;\n" },
+  });
+  eq(apoio.fatal, "O import de '../tarefas' em ./relatorios/resumo.js não achou o arquivo: no ESM o import precisa da extensão: '../tarefas.js'", JSON.stringify(apoio));
+  semCaminhoDaExecucao(apoio);
+});
+
+test('import de um arquivo que não existe: resumo com o caminho como foi escrito e os arquivos de apoio', async () => {
+  const casos: [string, Record<string, string>, string][] = [
+    ["import { x } from './nada.js';", TAREFAS, "O import de './nada.js' no seu código não achou o arquivo: confira o nome, a extensão e a pasta (o caminho parte da pasta do arquivo que faz o import). Os arquivos de apoio são: tarefas.js"],
+    ["import { x } from '../fora/x.js';", {}, "O import de '../fora/x.js' no seu código não achou o arquivo: confira o nome, a extensão e a pasta (o caminho parte da pasta do arquivo que faz o import)"],
+  ];
+  for (const [code, files, fatal] of casos) {
+    const r = await runChallenge({ code, tests: "test('t', () => {});", files });
+    eq(r.fatal, fatal, JSON.stringify(r));
+    ok(/Cannot find module '\.\.?\/[\w/.]+' imported from seu-codigo\.mjs/.test(r.stderr ?? ''), r.stderr);
+    semCaminhoDaExecucao(r);
+  }
+  // um pacote que não existe fica com a mensagem do Node
+  const pacote = await runChallenge({ code: "import x from 'pacote-que-nao-existe';", tests: "test('t', () => {});" });
+  eq(pacote.fatal, "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'pacote-que-nao-existe' imported from seu-codigo.mjs", JSON.stringify(pacote));
+});
+
+test('nenhum caminho da pasta da execução no stderr, no fatal nem nas mensagens dos testes', async () => {
+  // um import() que falha dentro de um teste: a mensagem do teste fica com o caminho relativo
+  const teste = await runChallenge({ code: 'export const a = 1;', tests: "test('import()', async () => { await import('./nada.js'); });" });
+  eq(teste.results?.[0]?.error, "Cannot find module './nada.js' imported from seu-codigo.mjs", JSON.stringify(teste));
+  semCaminhoDaExecucao(teste);
+  // um erro com pilha num arquivo de apoio
+  const pilha = await runChallenge({ code: "import { quebra } from './lib/q.js';\nquebra();", tests: "test('t', () => {});", files: { 'lib/q.js': "export function quebra() { throw new Error('quebrou'); }\n" } });
+  eq(pilha.fatal, 'Error: quebrou', JSON.stringify(pilha));
+  ok((pilha.stderr ?? '').includes('./lib/q.js:1'), pilha.stderr);
+  semCaminhoDaExecucao(pilha);
+  // runScript (exemplo, saída e playground): o mesmo stderr limpo, sem o resumo em português
+  for (const code of ["import { tarefas } from './tarefas';", "import { x } from './nada.js';", "import { x } from '../fora/x.js';"]) {
+    const r = await runScript({ code, files: TAREFAS });
+    eq(r.exitCode, 1);
+    ok(/Cannot find module '\.\.?\/[\w/.]+' imported from main\.mjs/.test(r.stderr), r.stderr);
+    ok(!r.stderr.includes(RUNS_DIR) && !r.stderr.includes('/.runs/'), r.stderr);
+  }
+});
+
+test('o mesmo texto de um erro de import num throw ou num console.error fica com a mensagem do Node', async () => {
+  const texto = "SyntaxError: The requested module './tarefas.js' does not provide an export named 'default'";
+  const casos: [string, string][] = [
+    [`throw new SyntaxError(${JSON.stringify(texto.slice('SyntaxError: '.length))});`, texto],
+    [`console.error(${JSON.stringify('seu-codigo.mjs:1\n' + texto)});\nprocess.exit(1);`, texto],
+    ["const e = new Error(\"Cannot find module './tarefas' imported from seu-codigo.mjs\");\nthrow e;", "Error: Cannot find module './tarefas' imported from seu-codigo.mjs"],
+  ];
+  for (const [code, fatal] of casos) {
+    const r = await runChallenge({ code, tests: "test('t', () => {});", files: TAREFAS });
+    eq(r.fatal, fatal, JSON.stringify(r));
+  }
+});
+
 test('runScript recusa o mesmo nome inválido, sem consertar o caminho', async () => {
   const id = randomUUID();
   const r = await runScript({ code: "console.log('rodou')", files: { [`../fora-${id}.js`]: 'x' } });
