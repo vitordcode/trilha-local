@@ -4,19 +4,6 @@ import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
-    id: 'ts-02', num: 2, title: 'Funções, generics e tipos utilitários',
-    summary: 'Tipar funções reutilizáveis e transformar tipos que você já tem em vez de reescrevê-los.',
-    topics: [
-      'Tipar parâmetros, retornos e callbacks, inclusive funções assíncronas',
-      'Generics de uso diário: ´function pegarPrimeiro<T>(lista: T[])´',
-      '´Partial´, ´Pick´, ´Omit´ e ´Required´ para formulários e atualizações',
-      '´Record´ e ´keyof´ para dicionários e acesso seguro por chave',
-      '´ReturnType´ e ´Awaited´ para reaproveitar o tipo de uma função',
-      'Sobrecargas e quando uma union resolve melhor',
-    ],
-    project: { title: 'Utilitários tipados de tarefas', brief: 'Escreva funções genéricas (´agruparPor´, ´atualizar´, ´buscarPorId´) e tipos derivados (´NovaTarefa´, ´AtualizacaoDeTarefa´) a partir de ´Tarefa´, sem copiar campos à mão.' },
-  },
-  {
     id: 'ts-03', num: 3, title: 'Tipando props e eventos',
     summary: 'Os tipos que você mais usa em React: props, estado, eventos e filhos.',
     topics: [
