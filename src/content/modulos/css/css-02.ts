@@ -406,7 +406,7 @@ body {
 }
 .caixa.antiga { box-sizing: content-box; }` },
           ],
-          explain: c`O ´align-items: center´ põe o contador e o botão na altura do meio do ´h2´; sem ele, os dois esticariam até a altura do título, com o texto no topo. O ´margin-left: auto´ no botão fica com o espaço livre e o leva para a ponta direita, enquanto o título e o contador continuam juntos, separados pelo ´gap´. Nas caixas, ´border-box´ faz o padding e a borda caberem dentro dos 300 px; a caixa com ´content-box´ soma 32 px de padding e 2 de borda por fora e passa da régua. O roxo, a borda, o cinza do contador e o espaço vêm das variáveis do ´:root´: mude ´--roxo´ ali e a régua e a linha do cabeçalho mudam juntas.` },
+          explain: c`O ´align-items: center´ põe o contador e o botão na altura do meio do ´h2´. Sem ele, os dois esticariam até a altura do título: o ´<button>´ continua com o texto no meio da caixa dele, mas o texto do contador fica grudado no topo, acima do meio do título. O ´margin-left: auto´ no botão fica com o espaço livre e o leva para a ponta direita, enquanto o título e o contador continuam juntos, separados pelo ´gap´. Nas caixas, ´border-box´ faz o padding e a borda caberem dentro dos 300 px; a caixa com ´content-box´ soma 32 px de padding e 2 de borda por fora e passa da régua. O roxo, a borda, o cinza do contador e o espaço vêm das variáveis do ´:root´: mude ´--roxo´ ali e a régua e a linha do cabeçalho mudam juntas.` },
 
         { id: 'css-02-l1-q1', type: 'quiz', nivel: 1,
           refs: [R.alignItems(), R.flexAlinhar()],
@@ -437,11 +437,11 @@ body {
           q: 'Num projeto sem o reset de `box-sizing`, o card tem `width: 300px; padding: 16px; border: 1px solid`. Quanto ele ocupa de largura na tela?',
           options: ['300 px', '316 px', '332 px', '334 px'],
           answer: 3,
-          explain: c`Sem o reset vale ´content-box´: os 300 px são só do conteúdo, e somam 16 de padding e 1 de borda de cada lado: 300 + 32 + 2 = 334. Com ´box-sizing: border-box´ o card ocupa os 300 px, e o conteúdo fica com 266. 316 esquece um dos lados do padding, e 332 esquece a borda.` },
+          explain: c`Sem o reset vale ´content-box´: os 300 px são só do conteúdo, e somam 16 de padding e 1 de borda de cada lado: 300 + 32 + 2 = 334. Com ´box-sizing: border-box´ o card ocupa os 300 px, e o conteúdo fica com 266. 316 soma o padding de um lado só e esquece as duas bordas, e 332 esquece as bordas.` },
 
         { id: 'css-02-l1-g1', type: 'lacuna', nivel: 2, lang: 'css',
           refs: [R.boxSizing(), R.variaveis(), R.varFn(), R.wdVariaveis()],
-          prompt: 'Todo elemento usa a largura com padding e borda inclusos, a cor roxa do app vira a variável `--roxo`, e a barra usa essa variável no fundo.',
+          prompt: 'Todo elemento usa a largura com padding e borda inclusos, a cor roxa do app vira uma variável no `:root`, e a barra lê essa variável no fundo.',
           contexto: c`Uma caixa com ´width: 300px´ e padding ocupa 300 px na tela. Mudar o roxo no ´:root´ muda a cor da barra, sem mexer na regra da ´.barra´.`,
           dicas: [
             'A primeira lacuna é o valor de `box-sizing` que faz o `width` incluir o padding e a borda.',
@@ -554,7 +554,9 @@ test('as ações são outra fila flex, com espaço entre os itens', () => {
 });
 
 test('o logo fica na esquerda e as ações na direita, na mesma linha', () => {
-  ok(!['absolute', 'fixed'].includes(css(acoes, 'position')), 'as ações precisam ficar na fila do flex: position absolute ou fixed tira o elemento dela');
+  for (const [el, quem] of [[logo, 'o logo (.logo) precisa'], [acoes, 'as ações (.acoes) precisam']]) {
+    ok(!['absolute', 'fixed'].includes(css(el, 'position')), ´§{quem} ficar na fila do flex: position absolute ou fixed tira o elemento dela´);
+  }
   for (const largura of [null, 700]) naLargura(largura, (onde) => {
     const b = rect(barra), l = rect(logo), a = rect(acoes);
     const inicio = b.left + parseFloat(css(barra, 'padding-left'));
@@ -659,7 +661,7 @@ O ´min-width: 0´ vai no item da fila (´.texto´), não no assunto: é o item 
 
 ### Os vizinhos não encolhem
 
-Com ´flex: 1´ o texto parte do zero e só fica com a sobra, então a hora continua do tamanho dela. Com ´flex-grow: 1´ sozinho a base continua ´auto´: o texto parte do tamanho inteiro, falta espaço, e todos os itens encolhem juntos, até o texto de um botão quebrar em duas linhas. Para impedir que um item encolha, use ´flex-shrink: 0´ nele.
+Troque a hora da mensagem por um botão "Marcar como lida". Com ´flex: 1´ o ´.texto´ parte do zero e só fica com a sobra, então o botão continua do tamanho do texto dele. Com ´flex-grow: 1´ sozinho a base continua ´auto´: o ´.texto´ parte do tamanho do assunto inteiro, falta espaço, e os dois encolhem juntos, até o texto do botão quebrar em duas linhas. Para impedir que um item encolha, use ´flex-shrink: 0´ nele.
 `,
       exercises: [
         { id: 'css-02-l2-x1', type: 'exemplo', nivel: 1,
@@ -871,7 +873,7 @@ p { margin: 0; }
 - o texto ocupa todo o espaço que sobra, e os botões ficam colados na direita;
 - o título fica numa linha só e, quando não cabe, termina em reticências (…), sem empurrar os botões para fora;
 - o texto dos botões não quebra em duas linhas.`,
-          contexto: c`Os testes conferem o ´display´ de cada ´.tarefa´ e medem as três linhas a 1024 px e de novo com a lista estreitada para 520 px, para pegar larguras fixas. Em cada linha: os itens lado a lado, no meio da altura e com espaço entre eles; o ´.info´ indo até perto dos botões; o último botão encostado na direita, sem passar dela; o título numa linha só, com ´text-overflow: ellipsis´; e o texto de cada botão numa linha só.`,
+          contexto: c`Os testes conferem o ´display´ de cada ´.tarefa´ e medem as três linhas a 1024 px e de novo com a lista estreitada para 520 px, para pegar larguras fixas. Em cada linha: os itens lado a lado, no meio da altura e com espaço entre eles; o ´.info´ indo até perto dos botões; o último botão encostado na direita, sem passar dela; o título numa linha só, com ´text-overflow: ellipsis´, e o longo cortado só no fim do espaço do ´.info´; e o texto de cada botão numa linha só.`,
           dicas: [
             'A fila é a `.tarefa`, e os itens dela são os filhos diretos: a caixa, o `.info` e os dois botões. O título e o prazo estão dentro do `.info`.',
             'Quem cresce para ficar com a sobra é o `.info`. As três propriedades das reticências vão no título, não no `.info`.',
@@ -953,9 +955,12 @@ test('o texto fica com a sobra e os botões ficam na direita', () => {
     const passou = Math.round(ultimo.right - fimDaLinha(li));
     ok(passou <= 1, ´§{onde}, na tarefa §{nome(li)}, o botão Excluir passou §{passou} px da linha: o .info não encolheu. O mínimo padrão de um item flex é o conteúdo dele (aqui, o título inteiro), e uma largura fixa também o segura´);
     ok(passou >= -2, ´§{onde}, na tarefa §{nome(li)}, o botão Excluir precisa encostar na direita da linha´);
-    const antes = rect(p.info).left - rect(p.caixa).right;
-    const depois = rect(p.botoes[0]).left - rect(p.info).right;
-    ok(depois <= antes + 2, ´§{onde}, na tarefa §{nome(li)}, sobram §{depois} px entre o texto e os botões: o .info precisa crescer e ficar com o espaço que sobra´);
+    // Entre o texto e os botões cabem só o gap e as margens. Cada margem conta até 48 px: o valor calculado
+    // de uma margem auto é o espaço vazio que ela ocupa, e esse espaço devia ser do .info.
+    const margem = (el, lado) => Math.min(parseFloat(css(el, 'margin-' + lado)) || 0, 48);
+    const previsto = (parseFloat(css(li, 'column-gap')) || 0) + margem(p.info, 'right') + margem(p.botoes[0], 'left');
+    const distancia = Math.round(rect(p.botoes[0]).left - rect(p.info).right);
+    ok(distancia <= previsto + 2, ´§{onde}, na tarefa §{nome(li)}, há §{distancia} px entre o texto e os botões, mais que o gap e as margens: o .info precisa crescer e ficar com o espaço que sobra´);
   });
 });
 
@@ -965,8 +970,13 @@ test('o título fica numa linha só, com reticências', () => {
     ok(n === 1, ´§{onde}, o título §{nome(li)} ocupa §{n} linhas: ele precisa ficar numa linha só´);
     ok(css(p.titulo, 'text-overflow') === 'ellipsis' && css(p.titulo, 'overflow-x') !== 'visible', ´§{onde}, o título §{nome(li)} precisa terminar em reticências: text-overflow: ellipsis, que só aparece com o que passa da caixa escondido´);
   });
-  const longo = partes(linhas[1]).titulo;
-  ok(longo.scrollWidth > longo.clientWidth, 'o título longo precisa ser cortado no fim do espaço dele, antes dos botões');
+  emCadaLinha((li, p, onde) => {
+    if (li !== linhas[1]) return;
+    ok(p.titulo.scrollWidth > p.titulo.clientWidth, ´§{onde}, o título longo precisa ser cortado, com reticências, antes dos botões´);
+    const fimDoInfo = p.info.getBoundingClientRect().right - parseFloat(css(p.info, 'padding-right')) - parseFloat(css(p.info, 'border-right-width'));
+    const falta = Math.round(fimDoInfo - p.titulo.getBoundingClientRect().right);
+    ok(falta <= 2, ´§{onde}, o título longo termina §{falta} px antes do fim do .info: ele precisa ir até o fim do espaço do texto, sem largura fixa, e ser cortado só ali´);
+  });
 });
 
 test('o texto dos botões não quebra', () => {
@@ -1241,14 +1251,16 @@ const naLargura = (largura, fn) => {
   try { fn(largura ? ´com o painel a §{largura} px´ : 'a 1024 px'); } finally { painel.style.width = ''; }
 };
 const LARGURAS = [null, 760, 500];
-// Os cards agrupados por linha (mesmo topo), cada linha da esquerda para a direita.
+// Os cards agrupados por linha, cada linha da esquerda para a direita. Um card entra na linha cuja faixa na
+// vertical ele cruza: com align-items center ou end, os cards de uma linha não começam no mesmo topo.
 const porLinha = () => {
   const linhas = [];
-  for (const el of cards) {
-    const linha = linhas.find((l) => Math.abs(rect(l[0]).top - rect(el).top) <= 1);
-    if (linha) linha.push(el); else linhas.push([el]);
+  for (const el of [...cards].sort((a, b) => rect(a).top - rect(b).top)) {
+    const atual = linhas[linhas.length - 1];
+    if (atual && rect(el).top < Math.max(...atual.map((c) => rect(c).bottom)) - 1) atual.push(el);
+    else linhas.push([el]);
   }
-  return linhas.map((l) => l.sort((a, b) => rect(a).left - rect(b).left)).sort((a, b) => rect(a[0]).top - rect(b[0]).top);
+  return linhas.map((l) => l.sort((a, b) => rect(a).left - rect(b).left));
 };
 
 test('o .painel é um grid', () => {
