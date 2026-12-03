@@ -158,6 +158,162 @@ test('testes vazios: zero casos, sem fatal', comNavegador, async () => {
   eq(r.results, []);
 });
 
+// Dentro de um <script>, um texto "<!--<script>" põe o leitor de HTML no estado "double-escaped": sem escapar o
+// <!--, o </script> seguinte não fecha nada e o resto da página (testes e corpo) vira parte do script.
+test('"<!--<script>" no JS do aluno e nos testes não engole a página', comNavegador, async () => {
+  const r = await rodar([html('<h1>Oi</h1>'), { nome: 'app.js', codigo: "const s = '<!--<script>';\nconsole.log(s.length);" }], `
+    test('tem h1', () => ok($('h1'), 'sumiu o h1'));
+    test('o texto chega inteiro', () => eq('<!--<script>'.length, 12));
+  `);
+  eq([r.fatal, r.logs], [undefined, ['12']], JSON.stringify(r));
+  eq(r.results?.map((c) => c.pass), [true, true], JSON.stringify(r));
+});
+
+// ── largura(px) ──
+const LISTA: ArquivoTela[] = [
+  html('<ul class="lista"><li>Lavar</li><li>Secar</li></ul>'),
+  { nome: 'estilo.css', codigo: '.lista { display: block }\n@media (min-width: 700px) { .lista { display: grid } }' },
+];
+const passaram = (r: { fatal?: string; results?: { pass: boolean }[] }) => !r.fatal && !!r.results?.length && r.results.every((c) => c.pass);
+
+test('largura muda a media query', comNavegador, async () => {
+  const r = await rodar(LISTA, `
+    test('390 e depois 1024', async () => {
+      await largura(390);
+      eq(css($('.lista'), 'display'), 'block', 'a 390');
+      eq(innerWidth, 390);
+      await largura(1024);
+      eq(css($('.lista'), 'display'), 'grid', 'a 1024');
+      eq(innerWidth, 1024);
+    });
+    test('a largura vale para o caso seguinte', async () => {
+      await largura(500);
+    });
+    test('continua 500', () => { eq(innerWidth, 500); eq(innerHeight, 600); });
+  `);
+  ok(passaram(r), JSON.stringify(r));
+});
+
+test('largura igual à atual resolve logo', comNavegador, async () => {
+  const r = await rodar(LISTA, `
+    test('1024 de novo', async () => {
+      const t0 = performance.now();
+      await largura(1024);
+      const ms = Math.round(performance.now() - t0);
+      ok(ms < 200, 'levou ' + ms + ' ms');
+    });
+  `);
+  ok(passaram(r), JSON.stringify(r));
+});
+
+test('largura inválida lança erro em português e não muda nada', comNavegador, async () => {
+  const r = await rodar(LISTA, `
+    test('throws', () => throws(() => largura(5000)));
+    test('mensagens', async () => {
+      for (const v of [5000, 0, 239, 1921, 390.5, '390', NaN, undefined, null]) {
+        let msg = 'não lançou';
+        try { await largura(v); } catch (err) { msg = err.message; }
+        ok(msg.includes('240 a 1920'), String(v) + ': ' + msg);
+      }
+    });
+    test('recebeu o valor', async () => {
+      let msg = '';
+      try { await largura('390'); } catch (err) { msg = err.message; }
+      eq(msg, 'largura(px) aceita de 240 a 1920 px; recebeu "390"');
+    });
+    test('a página ficou em 1024', async () => { await sleep(100); eq(innerWidth, 1024); });
+  `);
+  ok(passaram(r), JSON.stringify(r));
+});
+
+test('duas chamadas seguidas terminam na última largura', comNavegador, async () => {
+  const r = await rodar(LISTA, `
+    test('500 e depois 800', async () => {
+      await largura(500);
+      await largura(800);
+      eq(innerWidth, 800);
+    });
+    test('sem esperar a primeira', async () => {
+      largura(300).catch(() => {});
+      await largura(600);
+      await sleep(100);
+      eq(innerWidth, 600);
+    });
+  `);
+  ok(passaram(r), JSON.stringify(r));
+});
+
+// ── Navegação pelo JS do aluno ──
+test('form.submit() pelo JS aparece em envios() e não navega', comNavegador, async () => {
+  const form = '<form action="/enviar"><label for="t">Título</label><input id="t" name="titulo"><button type="button" id="salvar">Salvar</button></form>';
+  const r = await rodar([html(form), { nome: 'app.js', codigo: "document.querySelector('#salvar').addEventListener('click', () => document.querySelector('form').submit());" }], `
+    test('envia pelo JS', async () => {
+      await userEvent.type(screen.getByLabelText('Título'), 'Lavar');
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+      eq(envios(), [{ titulo: 'Lavar' }]);
+      await sleep(300);
+    });
+    test('a página continua a mesma', () => eq($('#t').value, 'Lavar'));
+  `);
+  ok(passaram(r), JSON.stringify(r));
+  ok(r.logs.includes('Formulário enviado: {"titulo":"Lavar"}'), r.logs.join('\n'));
+});
+
+test('form method="dialog" fecha o dialog', comNavegador, async () => {
+  const r = await rodar([html(`
+    <dialog open id="apagar"><p>Apagar?</p><form method="dialog"><button value="sim">Sim</button></form></dialog>
+    <dialog open id="editar"><form><input name="nome" aria-label="Nome"><button formmethod="dialog" value="fechar">Fechar</button></form></dialog>
+    <dialog open id="pelojs"><form method="dialog"></form></dialog>
+  `)], `
+    test('method="dialog"', async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Sim' }));
+      ok(!$('#apagar').open, 'o dialog continuou aberto');
+      eq($('#apagar').returnValue, 'sim');
+    });
+    test('formmethod="dialog"', async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+      ok(!$('#editar').open, 'o dialog continuou aberto');
+      eq($('#editar').returnValue, 'fechar');
+    });
+    test('form.submit() num form method="dialog"', () => {
+      $('#pelojs form').submit();
+      ok(!$('#pelojs').open, 'o dialog continuou aberto');
+    });
+    test('fechar um dialog não é envio', () => eq(envios(), []));
+  `);
+  ok(passaram(r), JSON.stringify(r));
+});
+
+test("location.href = '/x' e location.assign não derrubam os testes", comNavegador, async () => {
+  const r = await rodar([html('<p>oi</p>'), { nome: 'app.js', codigo: "document.querySelector('p').addEventListener('click', () => { location.href = '/x'; });" }], `
+    test('o JS do aluno muda o endereço', async () => { await userEvent.click($('p')); await sleep(300); });
+    test('assign', async () => { location.assign('/y'); await sleep(300); });
+    test('a página continua a mesma', () => eq($('p').textContent, 'oi'));
+  `);
+  ok(passaram(r), JSON.stringify(r));
+  eq(r.results?.length, 3);
+  ok(r.logs.some((l) => l.includes('navegação')), r.logs.join('\n'));
+});
+
+// Durante o carregamento: um <meta http-equiv="refresh"> e uma navegação no DOMContentLoaded ficam paradas e os
+// testes rodam (o harness dispara o load que o stop() cancelou). No topo do JS do aluno, o stop() também descarta os
+// módulos que ainda não rodaram, inclusive o dos testes: sai na hora um fatal que explica, não o tempo esgotado.
+test('navegação enquanto a página carrega', comNavegador, async () => {
+  const CONTINUA = "test('a página continua a mesma', async () => { await sleep(500); eq($('p').textContent, 'oi'); });";
+  const meta = await rodar([html('<p>oi</p><meta http-equiv="refresh" content="0; url=/m">')], CONTINUA);
+  ok(passaram(meta) && meta.logs.some((l) => l.includes('navegação')), JSON.stringify(meta));
+  const noDcl = await rodar([
+    html('<p>oi</p>'),
+    { nome: 'app.js', codigo: "document.addEventListener('DOMContentLoaded', () => { location.href = '/x'; });\naddEventListener('load', () => console.log('load do aluno'));" },
+  ], CONTINUA);
+  ok(passaram(noDcl), JSON.stringify(noDcl));
+  ok(noDcl.logs.some((l) => l.includes('navegação')) && noDcl.logs.includes('load do aluno'), JSON.stringify(noDcl));
+  const t0 = performance.now();
+  const noTopo = await rodar([html('<p>oi</p>'), { nome: 'app.js', codigo: "location.href = '/x';" }], CONTINUA);
+  ok(performance.now() - t0 < 4000, 'esperou o tempo esgotado');
+  ok(/enquanto a página carregava, e aqui a navegação fica desligada/.test(noTopo.fatal ?? ''), JSON.stringify(noTopo));
+});
+
 // ── host.ts numa página de verdade ──
 // Chromium com --site-per-process, como o Chrome de mesa: o iframe sandbox roda noutro processo e um laço infinito
 // lá não trava a página de fora. Um servidor HTTP de verdade em 127.0.0.1 (contexto seguro: crypto.randomUUID
@@ -281,6 +437,128 @@ describe('host.ts e o aviso de pronto', { ...comNavegador, concurrency: true }, 
     ok(r.focoNoIframe, 'o foco devia estar no iframe durante a execução');
     ok(r.resultadoDoIframe, 'o iframe devia ter mandado o resultado depois do cancelamento');
     ok(r.focoDepois, 'o foco não devia ter saído do iframe');
+  });
+
+  // O iframe como na View numa tela estreita: 1024 px encolhido por transform. A media query segue a largura do
+  // próprio iframe (a do CSS, não a desenhada), e no fim ele volta à largura que tinha.
+  test('rodarTela atende largura() e devolve a largura do iframe no fim', async () => {
+    const r = await comPagina((page) => page.evaluate(async (lista) => {
+      const { rodarTela } = (globalThis as unknown as { __host: typeof Host }).__host;
+      document.body.innerHTML = '<iframe sandbox="allow-scripts allow-forms" style="width: 1024px; height: 600px; border: 0; transform: scale(0.5); transform-origin: 0 0"></iframe>';
+      const iframe = document.querySelector('iframe')!;
+      const vistas = new Set<string>();
+      new MutationObserver(() => vistas.add(iframe.style.width)).observe(iframe, { attributes: true, attributeFilter: ['style'] });
+      const res = await rodarTela(iframe, { arquivos: lista, tests: `
+        test('390', async () => {
+          await largura(390);
+          eq([innerWidth, innerHeight], [390, 600]);
+          eq(css($('.lista'), 'display'), 'block');
+        });
+        test('1440', async () => {
+          await largura(1440);
+          eq(innerWidth, 1440);
+          eq(css($('.lista'), 'display'), 'grid');
+        });
+      ` });
+      return { res, vistas: [...vistas], depois: iframe.style.width, altura: iframe.style.height };
+    }, LISTA));
+    ok(passaram(r.res), JSON.stringify(r.res));
+    eq(r.vistas, ['390px', '1440px', '1024px']);
+    eq([r.depois, r.altura], ['1024px', '600px']);
+  });
+
+  // Abaixo de 1100 px de janela a prévia fica embaixo do editor e pode estar toda fora da área visível ao rodar. Aí o
+  // Chromium não entrega a largura nova ao iframe (de outra origem) nem roda o requestAnimationFrame dele: o host
+  // traz o iframe à vista. Com um pixel à vista já funciona, e a página não rola. Como na trilha: a rolagem é num
+  // .main com overflow-y: auto, e o palco (overflow: hidden) tem o iframe encolhido por transform.
+  test('largura() com o iframe fora da área visível: o host traz o iframe à vista', async () => {
+    const r = await comPagina((page) => page.evaluate(async (lista) => {
+      const { rodarTela } = (globalThis as unknown as { __host: typeof Host }).__host;
+      const rodarEm = async (topo: number) => {
+        document.documentElement.style.height = '100%';
+        document.body.style.cssText = 'height: 100%; margin: 0';
+        document.body.innerHTML = `<div class="main" style="height: 100%; overflow-y: auto">
+          <div class="palco" style="margin-top: ${topo}px; width: 512px; height: 300px; overflow: hidden">
+            <iframe sandbox="allow-scripts allow-forms" style="display: block; width: 1024px; height: 600px; border: 0; transform: scale(0.5); transform-origin: 0 0"></iframe>
+          </div>
+          <div style="height: 3000px"></div>
+        </div>`;
+        const main = document.querySelector<HTMLElement>('.main')!;
+        const palco = document.querySelector<HTMLElement>('.palco')!;
+        const res = await rodarTela(document.querySelector('iframe')!, { arquivos: lista, tests: `
+          test('390 e 1440', async () => {
+            const t0 = performance.now();
+            await largura(390);
+            eq(css($('.lista'), 'display'), 'block');
+            await largura(1440);
+            eq(css($('.lista'), 'display'), 'grid');
+            const ms = Math.round(performance.now() - t0);
+            ok(ms < 1000, 'levou ' + ms + ' ms');
+          });
+        ` });
+        const p = palco.getBoundingClientRect();
+        return { res, rolou: main.scrollTop > 0, palcoAVista: p.top >= 0 && p.bottom <= innerHeight, palcoParado: palco.scrollTop + palco.scrollLeft === 0 };
+      };
+      return { fora: await rodarEm(5000), umPixel: await rodarEm(innerHeight - 1) };
+    }, LISTA));
+    ok(passaram(r.fora.res), JSON.stringify(r.fora.res));
+    eq([r.fora.rolou, r.fora.palcoAVista, r.fora.palcoParado], [true, true, true]);
+    ok(passaram(r.umPixel.res), JSON.stringify(r.umPixel.res));
+    eq([r.umPixel.rolou, r.umPixel.palcoParado], [false, true]);
+  });
+
+  // O token está no DOM do iframe (data-token do harness): o JS da página pode postar o pedido direto, e o host confere.
+  test('rodarTela ignora pedido de largura fora de 240–1920', async () => {
+    const r = await comPagina((page) => page.evaluate(async () => {
+      const { rodarTela } = (globalThis as unknown as { __host: typeof Host }).__host;
+      document.body.innerHTML = '<iframe sandbox="allow-scripts allow-forms" style="width: 1024px; height: 600px; border: 0"></iframe>';
+      const iframe = document.querySelector('iframe')!;
+      const vistas = new Set<string>();
+      new MutationObserver(() => vistas.add(iframe.style.width)).observe(iframe, { attributes: true, attributeFilter: ['style'] });
+      const res = await rodarTela(iframe, { arquivos: [], tests: `
+        test('pedidos inválidos', async () => {
+          const token = document.querySelector('script[data-token]').dataset.token;
+          for (const px of [5000, 100, 0, '390', 390.5, null]) parent.postMessage({ __trilha: token, tipo: 'largura', px }, '*');
+          await sleep(300);
+          eq(innerWidth, 1024);
+        });
+      ` });
+      return { res, vistas: [...vistas] };
+    }));
+    ok(passaram(r.res), JSON.stringify(r.res));
+    eq(r.vistas, []); // nem a devolução do fim mexe: o valor já é o de antes
+  });
+
+  test('rodarTela cancelado ou com tempo esgotado também devolve a largura', async () => {
+    const r = await comPagina((page) => page.evaluate(async () => {
+      const { rodarTela } = (globalThis as unknown as { __host: typeof Host }).__host;
+      document.body.innerHTML = '<iframe id="a" sandbox="allow-scripts allow-forms" style="width: 1024px"></iframe><iframe id="b" sandbox="allow-scripts allow-forms" style="width: 768px"></iframe>';
+      const [a, b] = [...document.querySelectorAll('iframe')];
+      const ate = (iframe: HTMLIFrameElement, w: string) => new Promise((r, rej) => {
+        const fim = Date.now() + 3000;
+        const t = setInterval(() => {
+          if (iframe.style.width !== w && Date.now() < fim) return;
+          clearInterval(t);
+          if (iframe.style.width === w) r(null);
+          else rej(new Error(`${iframe.id} não chegou a ${w}`));
+        }, 10);
+      });
+      // a: cancelado no meio do caso, depois de a largura mudar
+      const ac = new AbortController();
+      const cancelada = rodarTela(a!, { arquivos: [], tests: "test('muda e espera', async () => { await largura(390); await sleep(3000); })" }, { signal: ac.signal });
+      // b: muda a largura e trava (o host desiste em 8 s)
+      const travada = rodarTela(b!, { arquivos: [], tests: "test('muda e trava', async () => { await largura(500); for (;;) {} })" });
+      await ate(a!, '390px');
+      ac.abort();
+      const resA = await cancelada;
+      const larguraA = a!.style.width;
+      await ate(b!, '500px');
+      const resB = await travada;
+      const larguraB = b!.style.width;
+      b!.remove();
+      return { resA, larguraA, fatalB: resB.fatal, larguraB };
+    }));
+    eq(r, { resA: { fatal: 'Execução cancelada.', logs: [] }, larguraA: '1024px', fatalB: 'Os testes passaram de 8 s. Tem um laço infinito ou uma espera que nunca termina?', larguraB: '768px' });
   });
 
   test('mostrarPrevia avisa quando a prévia trava', async () => {

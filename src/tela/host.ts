@@ -11,26 +11,36 @@
 // No React, remover o velho e montar o novo como irmãos com keys diferentes no mesmo pai cumpre a ordem: o commit
 // apaga antes de inserir.
 import type { ChallengeResult } from '../../lib/runner.d.ts';
-import { montarDocumento, TELA_ESGOTADO, TELA_LIMITE_MS, type ArquivoTela } from './documento.ts';
+import { larguraValida, montarDocumento, TELA_ESGOTADO, TELA_LIMITE_MS, type ArquivoTela } from './documento.ts';
 
 const CANCELADA = 'Execução cancelada.';
 const TRAVOU = 'A prévia travou: a página passou de 8 s sem terminar de carregar. Tem um laço infinito?';
 
-interface Mensagem { __trilha?: unknown; tipo?: unknown }
+interface Mensagem { __trilha?: unknown; tipo?: unknown; px?: unknown }
 const deste = (iframe: HTMLIFrameElement, token: string, e: MessageEvent): Mensagem | null => {
   const d = e.data as Mensagem | null;
   return e.source === iframe.contentWindow && d && typeof d === 'object' && d.__trilha === token ? d : null;
 };
+// Nem um pixel na janela (basta um para o Chromium entregar a largura nova ao iframe).
+const foraDaTela = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth;
+};
 
 /**
  * Roda os testes no iframe e devolve o resultado (ou o fatal de tempo esgotado em TELA_LIMITE_MS).
- * Com `signal` abortado, larga o timer e o ouvinte sem mexer em nada e resolve com um fatal que quem chama ignora.
+ * Atende o `largura(px)` dos testes mudando a largura do iframe (a altura fica), e no fim devolve a que ele tinha.
+ * Com `signal` abortado, larga o timer e o ouvinte, devolve a largura e resolve com um fatal que quem chama ignora;
+ * o foco fica onde está.
  */
 export function rodarTela(iframe: HTMLIFrameElement, i: { arquivos: ArquivoTela[]; tests: string }, opts: { signal?: AbortSignal } = {}): Promise<ChallengeResult> {
   const { signal } = opts;
   if (signal?.aborted) return Promise.resolve({ fatal: CANCELADA, logs: [] });
   const token = crypto.randomUUID();
   const antes = document.activeElement;
+  // A View controla o style do iframe pelo React; mudar a largura direto aqui vale porque cada execução tem um iframe
+  // novo e a largura volta no fim. Um transform (a View encolhe a página que não cabe) não muda o que o iframe vê.
+  const larguraAntes = iframe.style.width;
   // Sem foco na janela do iframe, o focus() lá dentro é ignorado e o userEvent.type não digita nada.
   const focar = () => iframe.contentWindow?.focus();
   return new Promise((resolve) => {
@@ -39,6 +49,7 @@ export function rodarTela(iframe: HTMLIFrameElement, i: { arquivos: ArquivoTela[
       removeEventListener('message', ouvir);
       iframe.removeEventListener('load', focar);
       signal?.removeEventListener('abort', cancelar);
+      iframe.style.width = larguraAntes;
     };
     const fim = (r: ChallengeResult) => {
       largar();
@@ -52,6 +63,15 @@ export function rodarTela(iframe: HTMLIFrameElement, i: { arquivos: ArquivoTela[
     };
     const ouvir = (e: MessageEvent) => {
       const d = deste(iframe, token, e);
+      if (d?.tipo === 'largura') {
+        // o token está no DOM do iframe: o pedido pode vir do JS da página, então o valor é conferido aqui também
+        if (!larguraValida(d.px)) return;
+        iframe.style.width = `${d.px}px`;
+        // O Chromium não entrega a largura nova a um iframe de outra origem que está todo fora da área visível (numa
+        // janela estreita a prévia fica embaixo do editor): a largura só muda quando ele aparece, então ele vem à vista.
+        if (foraDaTela(iframe)) iframe.scrollIntoView({ block: 'nearest' });
+        return;
+      }
       if (d?.tipo !== 'resultado') return;
       const { __trilha, tipo, ...resultado } = d;
       fim(resultado as ChallengeResult);

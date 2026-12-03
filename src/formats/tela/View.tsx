@@ -245,7 +245,9 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
     onReveal();
   }
 
-  // Largura do iframe: a escolhida (ou 1024 nos testes); se não cabe, encolhe por transform.
+  // Largura do iframe: a escolhida (ou 1024 nos testes); se não cabe, encolhe por transform. Durante os testes, o
+  // largura() deles muda o style.width do iframe por fora do React (rodarTela, em host.ts), que o devolve no fim; o
+  // transform não muda a largura que a página vê, então as media queries seguem a largura pedida.
   const alvo = palco?.modo === 'teste' ? TELA_LARGURA_TESTE : largura;
   const escala = alvo === 'ajustar' || !larguraCaixa || alvo <= larguraCaixa ? 1 : larguraCaixa / alvo;
   const estiloFrame: CSSProperties = alvo === 'ajustar'
@@ -313,7 +315,7 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
             )}
           </div>
           {palco?.modo === 'teste' ? (
-            <p className="muted small">Os testes rodam nesta página, a {TELA_LARGURA_TESTE} px; o console deles aparece no resultado. Mude o código ou a largura para voltar à prévia.</p>
+            <p className="muted small">Os testes rodam nesta página, a {TELA_LARGURA_TESTE} px ou na largura que pedirem com <code>largura()</code>; o console deles aparece no resultado. Mude o código ou a largura para voltar à prévia.</p>
           ) : (
             <ConsolePrevia linhas={linhas} />
           )}

@@ -4,6 +4,9 @@
 export interface ArquivoTela { nome: string; codigo: string }
 
 export const TELA_LARGURA_TESTE = 1024;
+/** Os limites de `largura(px)` nos testes (o harness confere os mesmos). */
+export const TELA_LARGURA_MIN = 240;
+export const TELA_LARGURA_MAX = 1920;
 export const TELA_ALTURA = 600;
 export const TELA_LIMITE_MS = 8000;
 /** O `fatal` de quando a execução inteira passa de TELA_LIMITE_MS. */
@@ -15,8 +18,14 @@ export const langDe = (nome: string): 'html' | 'css' | 'js' => {
   const ext = extensao(nome);
   return ext === 'html' || ext === 'css' ? ext : 'js';
 };
+/** O pedido `{ tipo: 'largura', px }` do harness vale com px inteiro de TELA_LARGURA_MIN a TELA_LARGURA_MAX. */
+export const larguraValida = (px: unknown): px is number =>
+  typeof px === 'number' && Number.isInteger(px) && px >= TELA_LARGURA_MIN && px <= TELA_LARGURA_MAX;
+
 // `</script` ou `</style` no meio do código fecharia a tag antes da hora; `<\/` vale o mesmo em JS e em CSS.
-const escaparScript = (s: string) => s.replace(/<\/(script)/gi, '<\\/$1');
+// No JS, um `<!--` seguido de `<script` (num texto, por exemplo) põe o leitor de HTML no estado "double-escaped": o
+// `</script>` seguinte não fecha nada, e o resto da página vira script. `<\!--` vale o mesmo num texto JS.
+const escaparScript = (s: string) => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 const escaparEstilo = (s: string) => s.replace(/<\/(style)/gi, '<\\/$1');
 const atributo = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 

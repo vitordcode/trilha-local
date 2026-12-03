@@ -5,7 +5,9 @@ import { randomUUID } from 'node:crypto';
 import { chromium, type Browser } from 'playwright-core';
 import { arquivoSandbox } from '../lib/tela/sandbox.js';
 import type { ChallengeResult } from '../lib/runner.d.ts';
-import { montarDocumento, TELA_ALTURA, TELA_ESGOTADO, TELA_LARGURA_TESTE, TELA_LIMITE_MS, type ArquivoTela } from '../src/tela/documento.ts';
+import {
+  montarDocumento, TELA_ALTURA, TELA_ESGOTADO, TELA_LARGURA_MAX, TELA_LARGURA_MIN, TELA_LARGURA_TESTE, TELA_LIMITE_MS, type ArquivoTela,
+} from '../src/tela/documento.ts';
 
 const ORIGEM = 'http://trilha.local';
 const PAGINA = '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><body></body></html>';
@@ -40,13 +42,22 @@ export async function abrirNavegador(): Promise<NavegadorTela | null> {
       await page.goto(`${ORIGEM}/`);
       const token = randomUUID();
       const doc = montarDocumento({ arquivos, origem: ORIGEM, token, tests });
-      const resultado = page.evaluate(({ doc, token, largura, altura }) => new Promise<ChallengeResult>((resolve) => {
+      // Como o rodarTela de src/tela/host.ts: atende o largura(px) dos testes e devolve a largura no fim. No tempo
+      // esgotado a página inteira fecha, então não sobra largura para devolver. Aqui o iframe está sempre à vista
+      // (no topo da página), então não precisa rolar até ele como lá.
+      const resultado = page.evaluate(({ doc, token, largura, altura, min, max }) => new Promise<ChallengeResult>((resolve) => {
         const iframe = document.createElement('iframe');
         iframe.setAttribute('sandbox', 'allow-scripts allow-forms');
         iframe.style.cssText = `width:${largura}px;height:${altura}px;border:0`;
         addEventListener('message', (e) => {
           const d = e.data;
-          if (e.source !== iframe.contentWindow || !d || d.__trilha !== token || d.tipo !== 'resultado') return;
+          if (e.source !== iframe.contentWindow || !d || d.__trilha !== token) return;
+          if (d.tipo === 'largura') {
+            if (Number.isInteger(d.px) && d.px >= min && d.px <= max) iframe.style.width = `${d.px}px`;
+            return;
+          }
+          if (d.tipo !== 'resultado') return;
+          iframe.style.width = `${largura}px`;
           const { __trilha, tipo, ...r } = d;
           resolve(r);
         });
@@ -55,7 +66,7 @@ export async function abrirNavegador(): Promise<NavegadorTela | null> {
         iframe.srcdoc = doc;
         document.body.append(iframe);
         iframe.contentWindow?.focus();
-      }), { doc, token, largura: TELA_LARGURA_TESTE, altura: TELA_ALTURA });
+      }), { doc, token, largura: TELA_LARGURA_TESTE, altura: TELA_ALTURA, min: TELA_LARGURA_MIN, max: TELA_LARGURA_MAX });
       // o limite fica do lado do Node: um laço infinito pode travar a página inteira
       const esgotou = new Promise<ChallengeResult>((resolve) => {
         timer = setTimeout(() => resolve({ fatal: TELA_ESGOTADO, logs: [] }), TELA_LIMITE_MS);
