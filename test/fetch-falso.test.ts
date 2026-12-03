@@ -77,13 +77,27 @@ test('atraso: a chamada entra em chamadas antes de esperar', async () => {
 });
 
 test('atraso nas opções vale para todas as rotas, e o da resposta tem preferência', async () => {
+  // só limite de baixo e ordem: com outros arquivos de teste em paralelo, um limite de cima pode estourar à toa
   const f = simularFetch({ '/a': { json: 'a' }, '/b': { json: 'b', atraso: 0 } }, { atraso: 60 });
-  let t0 = performance.now();
-  await f('/a');
-  ok(performance.now() - t0 >= 55);
-  t0 = performance.now();
-  await f('/b');
-  ok(performance.now() - t0 < 40);
+  const ordem: string[] = [];
+  const t0 = performance.now();
+  await Promise.all([f('/a').then(() => ordem.push('a')), f('/b').then(() => ordem.push('b'))]);
+  ok(performance.now() - t0 >= 55, 'o /a esperou o atraso das opções');
+  eq(ordem, ['b', 'a'], 'o /b, com atraso 0 na resposta, chega antes');
+});
+
+test('chave de rota com acento ou espaço casa com o fetch do mesmo texto (percent-encoding dos dois lados)', async () => {
+  const f = simularFetch({
+    '/tarefas?status=concluída': { json: 'concluídas' },
+    'GET /busca?q=a b': { json: 'busca' },
+    '/tarefas/olá': { json: 'olá' },
+  });
+  eq(await (await f('/tarefas?status=concluída')).json(), 'concluídas');
+  eq(await (await f('/tarefas?status=conclu%C3%ADda')).json(), 'concluídas');
+  eq(await (await f('/busca?q=a b')).json(), 'busca');
+  eq(await (await f('/busca?q=a%20b')).json(), 'busca');
+  eq(await (await f('/tarefas/olá')).json(), 'olá');
+  eq((await f('/busca?q=a b', { method: 'POST', body: '' })).status, 404);
 });
 
 const timers = () => process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length;
@@ -127,7 +141,7 @@ test('signal já abortado: recusa sem esperar', async () => {
   const f = simularFetch({ '/lento': { json: 1, atraso: 1000 } });
   const t0 = performance.now();
   await rejects(f('/lento', { signal: AbortSignal.abort() }), { name: 'AbortError' });
-  ok(performance.now() - t0 < 100);
+  ok(performance.now() - t0 < 500, 'o atraso é de 1000 ms');
   eq(f.chamadas.length, 1);
 });
 

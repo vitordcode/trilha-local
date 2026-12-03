@@ -60,10 +60,77 @@ test('arquivo de apoio com nome perigoso: fatal claro e nada gravado fora da pas
     eq(r, { fatal: `Arquivo de apoio com nome inválido: ${nome}`, logs: [] });
     ok(!(await existe(alvo!)), `gravou ${alvo}`);
   }
-  for (const nome of ['', 'a\\b.js', '..', 'pasta/', 'fetch-falso.js', './fetch-falso.js', 'seu-codigo.mjs']) {
+  const reservados = ['fetch-falso.js', './fetch-falso.js', 'Fetch-Falso.JS', 'preludio.js', 'seu-codigo.mjs', 'seu-codigo.js', 'desafio.mjs', 'package.json', 'fetch-falso.js/x.js'];
+  for (const nome of ['', ' ', '  ', 'a\\b.js', '..', 'pasta/', 'a/.', '.', ...reservados]) {
     const r = await runChallenge({ code: 'export const x = 1;', tests: "test('x', () => eq(x, 1));", files: { [nome]: 'export const y = 2;' } });
     eq(r, { fatal: `Arquivo de apoio com nome inválido: ${nome}`, logs: [] });
   }
+});
+
+test('arquivo e pasta com o mesmo nome: fatal em português, sem lançar', async () => {
+  const casos: Record<string, string>[] = [{ a: 'x', 'a/b.js': 'y' }, { 'a/b.js': 'y', a: 'x' }, { 'dados.js': 'x', 'Dados.js/b.js': 'y' }];
+  for (const files of casos) {
+    const r = await runChallenge({ code: '', tests: '', files });
+    eq(r.logs, []);
+    ok(/^Arquivos de apoio em conflito: /.test(r.fatal ?? ''), JSON.stringify(r));
+  }
+  const s = await runScript({ code: '', files: { a: 'x', 'a/b.js': 'y' } });
+  eq(s.exitCode, 1);
+  ok(/^Arquivos de apoio em conflito: /.test(s.stderr), s.stderr);
+});
+
+test('arquivo de apoio usa simularFetch no topo e instala um fetch falso: os dois valem', async () => {
+  const r = await runChallenge({
+    code: "import { api } from './api.js';\nimport './servidor.js';\nexport const buscar = async () => (await api('/t')).json();\nexport const buscarGlobal = async () => (await fetch('/g')).json();",
+    tests: "test('api do arquivo de apoio', async () => eq(await buscar(), [1]));\ntest('fetch instalado pelo arquivo de apoio', async () => eq(await buscarGlobal(), [2]));",
+    files: {
+      'api.js': "export const api = simularFetch({ '/t': { json: [1] } });",
+      'servidor.js': "globalThis.fetch = simularFetch({ '/g': { json: [2] } });",
+    },
+  });
+  ok(passou(r), JSON.stringify(r));
+});
+
+test('fetch no topo de um arquivo de apoio já pega o fetch sem internet', async () => {
+  const r = await runChallenge({
+    code: "import { p } from './cedo.js';\nexport const r = await p;",
+    tests: "test('d', () => eq(r, 'sem internet'));",
+    files: { 'cedo.js': "export const p = fetch('http://bypass.invalid/').then(() => 'resolveu', (e) => (/rodam sem internet/.test(e.message) ? 'sem internet' : 'rede: ' + e.message));" },
+  });
+  ok(passou(r), JSON.stringify(r));
+});
+
+test('o fetch sem internet recusa URL relativa, api.local e imitações de localhost', async () => {
+  const urls = [
+    "'/relativa'", "'http://api.local/x'", "'http://localhost.evil.invalid/'", "'http://127.0.0.1.nip.io/'",
+    "'http://127.0.0.1@bypass.invalid/'", "new URL('https://exemplo.com/')",
+    "Object.defineProperty(new Request('http://bypass.invalid/'), 'url', { value: 'http://127.0.0.1:9/' })",
+  ];
+  const tests = urls.map((u) => `test(${JSON.stringify(u)}, async () => { await fetch(${u}).then(() => { throw new Error('resolveu'); }, (e) => { if (!/rodam sem internet/.test(e.message)) throw new Error('foi à rede: ' + e.message); }); });`).join('\n');
+  const r = await runChallenge({ code: '', tests });
+  eq(r.results?.length, urls.length, JSON.stringify(r));
+  ok(passou(r), JSON.stringify(r.results));
+});
+
+test('objeto com toString que muda: a URL conferida é a mesma que vai para a rede', async () => {
+  const r = await runChallenge({
+    code: '',
+    tests: "const $http = await import('node:http');\nconst $s = $http.createServer((req, res) => res.end('local')).listen(0, '127.0.0.1');\nawait new Promise((r) => $s.once('listening', r));\ntest('troca', async () => {\n  const alvo = { n: 0, toString() { return this.n++ ? 'http://bypass.invalid/' : 'http://127.0.0.1:' + $s.address().port + '/'; } };\n  try { eq(await (await fetch(alvo)).text(), 'local'); } finally { $s.close(); }\n});",
+  });
+  ok(passou(r), JSON.stringify(r));
+});
+
+test('o código do aluno não enxerga o fetch de verdade guardado pelo prelúdio', async () => {
+  const r = await runChallenge({ code: '', tests: "test('escondido', () => { eq(typeof __fetchReal, 'undefined'); eq(typeof fetchReal, 'undefined'); });" });
+  ok(passou(r), JSON.stringify(r));
+});
+
+test('erro em tempo de execução aponta a linha do código do aluno', async () => {
+  const r = await runChallenge({ code: "export const a = 1;\nconst b = 2;\nthrow new Error('x');", tests: "test('t', () => ok(true));", files: { 'x.js': '' } });
+  ok(r.fatal, JSON.stringify(r));
+  ok(/Error: x/.test(r.stderr ?? ''), r.stderr);
+  ok(/seu-codigo\.mjs:3\b/.test(r.stderr ?? ''), r.stderr);
+  ok(!/seu-codigo\.mjs:(?!3\b)\d/.test(r.stderr ?? ''), r.stderr);
 });
 
 test('runScript recusa o mesmo nome inválido, sem consertar o caminho', async () => {
@@ -76,6 +143,8 @@ test('runScript recusa o mesmo nome inválido, sem consertar o caminho', async (
   ok(!(await existe(path.join(RUNS_DIR, `fora-${id}.js`))));
   const sombra = await runScript({ code: "console.log('rodou')", files: { 'fetch-falso.js': 'export const simularFetch = 1;' } });
   eq([sombra.exitCode, sombra.stderr], [1, 'Arquivo de apoio com nome inválido: fetch-falso.js']);
+  const pacote = await runScript({ lang: 'cjs', code: "console.log('rodou')", files: { 'package.json': '{"type":"module"}' } });
+  eq([pacote.exitCode, pacote.stderr], [1, 'Arquivo de apoio com nome inválido: package.json']);
 });
 
 test('runScript continua gravando arquivos de apoio válidos, inclusive em subpastas', async () => {

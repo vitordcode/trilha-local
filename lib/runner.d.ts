@@ -19,11 +19,14 @@ export interface ScriptResult {
 
 /**
  * `files`: arquivos de apoio gravados na pasta da execução (o código do aluno e os testes importam com './nome.js').
- * Nome inválido (vazio, absoluto, com `..`, com barra invertida, ou um arquivo do próprio runner como fetch-falso.js)
- * devolve `{ fatal: 'Arquivo de apoio com nome inválido: <nome>', logs: [] }`.
+ * Eles rodam depois do preludio.js, então já veem `simularFetch` global e o fetch sem internet.
+ * Nome inválido (vazio ou só espaços, absoluto, com `..`, com barra invertida, terminado em `/` ou `/.`, ou um arquivo
+ * do próprio runner: fetch-falso.js, preludio.js, package.json, seu-codigo.js...) devolve
+ * `{ fatal: 'Arquivo de apoio com nome inválido: <nome>', logs: [] }`; um nome que é arquivo e também pasta de outro
+ * devolve `{ fatal: 'Arquivos de apoio em conflito: …', logs: [] }`.
  */
 export function runChallenge(i: { code: string; tests: string; files?: Record<string, string> }): Promise<ChallengeResult>;
-/** Com `files` de nome inválido, não roda: `exitCode` 1 e o stderr 'Arquivo de apoio com nome inválido: <nome>'. */
+/** Com `files` inválido (as mesmas regras, com package.json e main.<ext> reservados), não roda: `exitCode` 1 e a mensagem no stderr. */
 export function runScript(i: {
   code: string;
   lang?: 'mjs' | 'cjs';
