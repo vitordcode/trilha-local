@@ -6,7 +6,7 @@ import { readFile, writeFile, rename, mkdir, stat, copyFile } from 'node:fs/prom
 import { constants as fsConstants, createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
-import { limparSobras, runChallenge, runScript } from './lib/runner.js';
+import { limparSobras, runChallenge, runScript, tscDisponivel } from './lib/runner.js';
 import { arquivoSandbox } from './lib/tela/sandbox.js';
 
 // 22.18 é a primeira versão que roda .ts sem flag (o conteúdo e o verificador são TypeScript).
@@ -187,7 +187,11 @@ async function handle(req, res) {
 
   switch (route) {
     case 'GET /api/health':
-      return sendJson(res, 200, { ok: true, node: process.version, platform: process.platform, dataFile: path.relative(ROOT, DATA_FILE), capacidades: ['node', 'tela'] });
+      return sendJson(res, 200, {
+        ok: true, node: process.version, platform: process.platform, dataFile: path.relative(ROOT, DATA_FILE),
+        // tsc: os desafios em TypeScript (o typescript do node_modules)
+        capacidades: ['node', ...(tscDisponivel() ? ['tsc'] : []), 'tela'],
+      });
     case 'GET /api/progress':
       return sendJson(res, 200, { state: await loadProgress() });
     case 'PUT /api/progress': {
@@ -197,19 +201,20 @@ async function handle(req, res) {
       return sendJson(res, 200, { ok: true });
     }
     case 'POST /api/run': {
-      const { code, tests, files } = await readJson(req);
+      const { code, tests, files, lang } = await readJson(req);
       if (typeof code !== 'string' || typeof tests !== 'string') throw new HttpError(422, 'Envie code e tests');
       // arquivos de apoio: { nome: conteúdo }, só texto; os nomes o runner confere
       const textos = files !== null && typeof files === 'object' && !Array.isArray(files) && Object.values(files).every((v) => typeof v === 'string');
       if (files !== undefined && !textos) throw new HttpError(422, 'Envie files como { nome: conteúdo }');
-      return sendJson(res, 200, await limited(() => runChallenge({ code, tests, files })));
+      if (lang !== undefined && lang !== 'js' && lang !== 'ts') throw new HttpError(422, "Envie lang 'js' ou 'ts'");
+      return sendJson(res, 200, await limited(() => runChallenge({ code, tests, files, lang })));
     }
     case 'POST /api/exec': {
       const { code, lang, args, env, files } = await readJson(req);
       if (typeof code !== 'string') throw new HttpError(422, 'Envie code');
       return sendJson(res, 200, await limited(() => runScript({
         code,
-        lang: lang === 'cjs' ? 'cjs' : 'mjs',
+        lang: lang === 'cjs' || lang === 'ts' ? lang : 'mjs',
         args: Array.isArray(args) ? args.map(String) : [],
         env: env && typeof env === 'object' ? env : {},
         files: files && typeof files === 'object' ? files : {},

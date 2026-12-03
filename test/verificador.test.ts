@@ -117,7 +117,7 @@ test('m06 continua isento', () => {
 
 // Execução: lacunas de CSS e HTML e o exemplo com prévia, num m01 só com eles e um ctx falso.
 const nao = () => { throw new Error('não devia rodar'); };
-const ctxFalso = (c: Partial<VerifyCtx>): VerifyCtx => ({ runChallenge: nao, runScript: nao, checkSyntax: nao, runTela: nao, ...c });
+const ctxFalso = (c: Partial<VerifyCtx>): VerifyCtx => ({ runChallenge: nao, runScript: nao, checkSyntax: nao, checkTypes: nao, runTela: nao, ...c });
 function soCom(...exercises: Exercise[]): Conteudo {
   const c = structuredClone(CONTEUDO);
   const m = escrito(c, 'm01');
@@ -171,6 +171,56 @@ test('desafio com arquivos de apoio: a solução e o código inicial rodam com e
   eq(pedidos, [{ code: 'solucao', tests: 't', files }, { code: 'inicial', tests: 't', files }]);
 });
 
+// TypeScript: o verificador repassa lang 'ts' e confere os tipos de exemplo, saída e lacuna.
+test('desafio TS: a solução e o código inicial rodam com lang ts', async () => {
+  const pedidos: Parameters<VerifyCtx['runChallenge']>[0][] = [];
+  const ctx = ctxFalso({
+    async runChallenge(i) {
+      pedidos.push(i);
+      const pass = i.code === 'solucao';
+      return { results: [{ name: 'Tipos (tsc)', pass }, { name: 't', pass: true }], logs: [] };
+    },
+  });
+  const desafio: Exercise = { id: 'm01-d', type: 'desafio', lang: 'ts', prompt: 'p', starter: 'inicial', tests: 't', solution: 'solucao', nivel: 1, refs: [] };
+  const r = await verificarExecucao(soCom(desafio), ctx, 'm01');
+  eq(r.problems, []);
+  eq(pedidos, [{ code: 'solucao', tests: 't', files: undefined, lang: 'ts' }, { code: 'inicial', tests: 't', files: undefined, lang: 'ts' }]);
+});
+
+test('saída e exemplo TS: rodam com lang ts e o código precisa compilar no tsc', async () => {
+  const rodados: string[] = [];
+  const conferidos: [string, Record<string, string> | undefined][] = [];
+  const ctx = ctxFalso({
+    async runScript(i) {
+      rodados.push(i.lang);
+      return { stdout: 'ok\n', stderr: '', exitCode: 0, killed: false, ms: 1 };
+    },
+    async checkTypes(code, files) {
+      conferidos.push([code, files]);
+      return code.includes('errado') ? "main.ts:1:7 — TS2322: Type 'string' is not assignable to type 'number'." : null;
+    },
+  });
+  const files = { 'tarefas.ts': 'export const t = 1;' };
+  const saida = (id: string, code: string): Exercise => ({ id, type: 'saida', lang: 'ts', code, answer: 'ok', files, nivel: 1, refs: [] });
+  const exemplo = (id: string, code: string): Exercise => ({ id, type: 'exemplo', lang: 'ts', code, output: 'ok', nivel: 1, refs: [] });
+  const r = await verificarExecucao(soCom(saida('m01-s1', 'certo'), saida('m01-s2', 'errado'), exemplo('m01-x1', 'certo'), exemplo('m01-x2', 'errado')), ctx, 'm01');
+  eq(rodados, ['ts', 'ts', 'ts', 'ts']);
+  eq(conferidos, [['certo', files], ['errado', files], ['certo', undefined], ['errado', undefined]]);
+  eq(r.problems, [
+    { id: 'm01-s2', msg: "não compila no tsc:\nmain.ts:1:7 — TS2322: Type 'string' is not assignable to type 'number'." },
+    { id: 'm01-x2', msg: "exemplo: não compila no tsc:\nmain.ts:1:7 — TS2322: Type 'string' is not assignable to type 'number'." },
+  ]);
+});
+
+test('lacuna TS: preenchida, confere com checkSyntax(…, "ts")', async () => {
+  const pedidos: string[][] = [];
+  const ctx = ctxFalso({ async checkSyntax(code, lang) { pedidos.push([code, lang]); return null; } });
+  const lacuna: Exercise = { id: 'm01-g', type: 'lacuna', lang: 'ts', code: "{{0}} { Tarefa } from './tarefas.ts';", answers: [['import type']], nivel: 1, refs: [] };
+  const r = await verificarExecucao(soCom(lacuna), ctx, 'm01');
+  eq(pedidos, [["import type { Tarefa } from './tarefas.ts';", 'ts']]);
+  eq(r.problems, []);
+});
+
 // npm run verificar -- mXX: a estrutura também é conferida, só que filtrada para o módulo
 test('só um módulo: a estrutura confere o módulo pedido e deixa os outros de fora', () => {
   const c = semEtapa('m03');
@@ -196,7 +246,7 @@ function comTela(): { c: Conteudo; ctx: VerifyCtx; telas: () => number } {
   let telas = 0;
   const nao = () => { throw new Error('não devia rodar no Node'); };
   const ctx: VerifyCtx = {
-    runChallenge: nao, runScript: nao, checkSyntax: nao,
+    runChallenge: nao, runScript: nao, checkSyntax: nao, checkTypes: nao,
     async runTela({ arquivos }) {
       telas++;
       const pass = arquivos[0]!.codigo.includes('ok');

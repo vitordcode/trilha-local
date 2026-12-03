@@ -5,7 +5,7 @@ import { access, mkdir, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { limparSobras, nomearLinhas, runChallenge, runScript, RUNS_DIR } from '../lib/runner.js';
+import { checkTypes, explicarErroTs, limparSobras, nomearLinhas, runChallenge, runScript, RUNS_DIR, tscDisponivel } from '../lib/runner.js';
 
 const existe = (p: string) => access(p).then(() => true, () => false);
 const passou = (r: Awaited<ReturnType<typeof runChallenge>>) => !r.fatal && !!r.results?.length && r.results.every((t) => t.pass);
@@ -212,7 +212,7 @@ test('o mesmo texto vindo de um console.error, de um eval ou de um throw do alun
 type Visto = { fatal?: string; stderr?: string; results?: { error?: string }[] };
 const semCaminhoDaExecucao = (r: Visto) => {
   const textos = [r.fatal, r.stderr, ...(r.results ?? []).map((t) => t.error)].filter((s) => s !== undefined);
-  ok(textos.every((s) => !s.includes(RUNS_DIR) && !s.includes('/.runs/') && !s.includes('desafio.mjs')), JSON.stringify(r));
+  ok(textos.every((s) => !s.includes(RUNS_DIR) && !s.includes('/.runs/') && !s.includes('desafio.mjs') && !s.includes('desafio.ts')), JSON.stringify(r));
 };
 const TAREFAS = { 'tarefas.js': 'export const tarefas = [1, 2];\n' };
 
@@ -393,4 +393,241 @@ test('nomearLinhas remapeia as linhas também quando o caminho da pasta precisa 
   const trechos: [string, number, number][] = [['seu-codigo.js', 20, 40]];
   eq(nomearLinhas(`${url}:23\nthrow x\n^`, file, trechos), 'seu-codigo.js:3\nthrow x\n^');
   eq(nomearLinhas(`at f (${url}:25:7)\nat g (${file}:26:9)`, file, trechos), 'at f (seu-codigo.js:5:7)\nat g (seu-codigo.js:6:9)');
+});
+
+// ── TypeScript (lang: 'ts'): o tsc confere os tipos e o Node roda com type stripping ──
+const TIPOS = 'Tipos (tsc)';
+const rodarTs = (code: string, tests: string, files?: Record<string, string>) => runChallenge({ code, tests, files, lang: 'ts' });
+const TAREFAS_TS = { 'tarefas.ts': "export interface Tarefa { id: number; titulo: string }\nexport const tarefas: Tarefa[] = [{ id: 1, titulo: 'a' }];\n" };
+
+test('desafio TS certo: "Tipos (tsc)" vem primeiro e passa, e os testes de execução também', async () => {
+  const r = await rodarTs(
+    'export interface Tarefa { id: number; titulo: string }\nexport function criar(titulo: string): Tarefa {\n  return { id: 1, titulo };\n}',
+    "// criar devolve uma Tarefa\ntype _criar = Expect<Equal<ReturnType<typeof criar>, Tarefa>>;\ntest('cria', () => eq(criar('a'), { id: 1, titulo: 'a' }));",
+  );
+  eq(r.fatal, undefined, JSON.stringify(r));
+  eq(r.results, [{ name: TIPOS, pass: true }, { name: 'cria', pass: true }]);
+});
+
+test('erro de tipo no código do aluno: "Tipos (tsc)" falha com a linha e o TS2322, e os testes de execução rodam', async () => {
+  const r = await rodarTs(
+    'interface Tarefa { id: number; titulo: string }\nexport const t: Tarefa = { id: 1, titulo: 2 };\nexport const dobro = (n: number) => n * 2;',
+    "test('dobro', () => eq(dobro(2), 4));",
+  );
+  eq(r.fatal, undefined, JSON.stringify(r));
+  eq(r.results, [
+    { name: TIPOS, pass: false, error: `seu-codigo.ts:2:35 — ${explicarErroTs(2322)} (TS2322: Type 'number' is not assignable to type 'string'.)` },
+    { name: 'dobro', pass: true },
+  ]);
+  semCaminhoDaExecucao(r);
+});
+
+test('parâmetro sem tipo: TS7006 explicado', async () => {
+  const r = await rodarTs('export function dobro(n) {\n  return n * 2;\n}', "test('dobro', () => eq(dobro(2), 4));");
+  const tipos = r.results?.[0];
+  eq(tipos?.pass, false, JSON.stringify(r));
+  eq(tipos?.error, `seu-codigo.ts:1:23 — ${explicarErroTs(7006)} (TS7006: Parameter 'n' implicitly has an 'any' type.)`);
+  ok(explicarErroTs(7006)!.startsWith('o parâmetro precisa de um tipo'), explicarErroTs(7006));
+  eq(r.results?.[1], { name: 'dobro', pass: true });
+});
+
+test('teste de tipo que falha: a linha é a de testes.ts, com o comentário de cima', async () => {
+  const r = await rodarTs(
+    'export function f() {\n  return 1;\n}',
+    "test('f roda', () => eq(f(), 1));\n// f devolve um texto\ntype _f = Expect<Equal<ReturnType<typeof f>, string>>;",
+  );
+  eq(r.results, [
+    { name: TIPOS, pass: false, error: "testes.ts:3:18 — f devolve um texto (TS2344: Type 'false' does not satisfy the constraint 'true'.)" },
+    { name: 'f roda', pass: true },
+  ], JSON.stringify(r));
+});
+
+test('@ts-expect-error sobrando: TS2578 explicado, com o comentário de cima', async () => {
+  const r = await rodarTs(
+    'export function criar(titulo: string | number) {\n  return { titulo: String(titulo) };\n}',
+    "// criar recusa um número no título\n// @ts-expect-error\ncriar(1);\ntest('cria', () => eq(criar('a'), { titulo: 'a' }));",
+  );
+  ok(/deveria dar erro de tipo, mas compilou/.test(explicarErroTs(2578) ?? ''), explicarErroTs(2578));
+  eq(r.results, [
+    { name: TIPOS, pass: false, error: `testes.ts:2:1 — criar recusa um número no título: ${explicarErroTs(2578)} (TS2578: Unused '@ts-expect-error' directive.)` },
+    { name: 'cria', pass: true },
+  ], JSON.stringify(r));
+});
+
+test('Equal<any, string> é false: dentro de @ts-expect-error, compila', async () => {
+  const r = await rodarTs(
+    "export const x: string = 'a';",
+    "// any não passa por string\n// @ts-expect-error\ntype _any = Expect<Equal<any, string>>;\ntype _x = Expect<Equal<typeof x, string>>;\ntest('x', () => eq(x, 'a'));",
+  );
+  eq(r.results, [{ name: TIPOS, pass: true }, { name: 'x', pass: true }], JSON.stringify(r));
+});
+
+test('enum, namespace e parameter property: TS1294 explicado e o fatal do Node com resumo em português', async () => {
+  const casos: [string, RegExp, string][] = [
+    ['export enum Cor { Azul, Verde }\nexport const nome = (c: Cor) => Cor[c];', /Troque o enum por um objeto as const e uma union/, 'seu-codigo.ts:1:13'],
+    ['export namespace Util {\n  export const dobro = (n: number) => n * 2;\n}', /Troque o namespace por funções/, 'seu-codigo.ts:1:18'],
+    ['export class Tarefa {\n  constructor(public titulo: string) {}\n}', /Declare o campo na classe/, 'seu-codigo.ts:2:15'],
+  ];
+  for (const [code, dica, posicao] of casos) {
+    const r = await rodarTs(code, "test('t', () => ok(true));");
+    ok(/^O Node só apaga os tipos: enum, namespace e parameter properties não rodam nele \(seu-codigo\.ts:\d+\)\. /.test(r.fatal ?? ''), JSON.stringify(r));
+    ok(dica.test(r.fatal ?? ''), r.fatal);
+    ok((r.stderr ?? '').includes(`${posicao} — ${explicarErroTs(1294)} (TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.)`), r.stderr);
+    ok((r.stderr ?? '').includes('ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX'), r.stderr);
+    // o Node mostra as linhas em volta do enum: nada do cabeçalho interno nem das linhas que a trilha junta
+    ok(!(r.stderr ?? '').includes('triggerUncaughtException') && !(r.stderr ?? '').includes('// ----'), r.stderr);
+    semCaminhoDaExecucao(r);
+  }
+});
+
+test('arquivo de apoio .ts importado com ./tarefas.ts e import type: passa', async () => {
+  const r = await rodarTs(
+    "import type { Tarefa } from './tarefas.ts';\nimport { tarefas } from './tarefas.ts';\nexport const titulos = (lista: Tarefa[] = tarefas): string[] => lista.map((t) => t.titulo);",
+    "test('titulos', () => eq(titulos(), ['a']));\ntest('os testes também importam', async () => { const m = await import('./tarefas.ts'); eq(m.tarefas.length, 1); });",
+    TAREFAS_TS,
+  );
+  eq(r.results, [{ name: TIPOS, pass: true }, { name: 'titulos', pass: true }, { name: 'os testes também importam', pass: true }], JSON.stringify(r));
+  // o arquivo de apoio também é conferido, com o caminho relativo
+  const errado = await rodarTs("import { n } from './util/num.ts';\nexport const m = n;", "test('t', () => ok(true));", { 'util/num.ts': "export const n: number = 'um';\n" });
+  eq(errado.results?.[0], { name: TIPOS, pass: false, error: `./util/num.ts:1:14 — ${explicarErroTs(2322)} (TS2322: Type 'string' is not assignable to type 'number'.)` });
+});
+
+test('erro de sintaxe TS: fatal com seu-codigo.ts:N, sem rodar o Node', async () => {
+  const casos: [string, string][] = [
+    ['export const a = (;', 'seu-codigo.ts:1:19 — TS1109: Expression expected.'],
+    ['export const t: = 1;', 'seu-codigo.ts:1:17 — TS1110: Type expected.'],
+    // a chave que falta: o tsc acusa no fim do código do aluno, e não nos testes que vêm depois dele no desafio
+    ['export function f() {\n  return 1;\n', "seu-codigo.ts:3:1 — TS1005: '}' expected."],
+  ];
+  for (const [code, fatal] of casos) {
+    const r = await rodarTs(code, "test('t', () => ok(true));");
+    eq([r.fatal, r.results, r.logs], [fatal, undefined, []], JSON.stringify(r));
+    semCaminhoDaExecucao(r);
+  }
+});
+
+test('desafio TS: erro em tempo de execução aponta a linha de seu-codigo.ts', async () => {
+  const r = await rodarTs("export const a: number = 1;\nthrow new Error('x');", "test('t', () => ok(true));");
+  eq(r.fatal, 'Error: x', JSON.stringify(r));
+  ok(/seu-codigo\.ts:2\b/.test(r.stderr ?? ''), r.stderr);
+  semCaminhoDaExecucao(r);
+});
+
+test('desafio TS: nome dos testes declarado de novo dá o fatal em português', async () => {
+  const r = await rodarTs('const ok = 1;\nexport const a = ok;', "test('t', () => {});");
+  eq(r.fatal, 'O nome ok já existe nos desafios (é uma das funções dos testes): dê outro nome à sua variável ou função.', JSON.stringify(r));
+  ok(/seu-codigo\.ts:1\b/.test(r.stderr ?? ''), r.stderr);
+  semCaminhoDaExecucao(r);
+});
+
+test('desafio TS: os tipos do Node (process.argv, node:fs), e simularFetch, sleep e os ajudantes dos testes tipados', async () => {
+  const r = await rodarTs(
+    "import { readFileSync } from 'node:fs';\nexport const ler = (p: string): string => readFileSync(p, 'utf8');\nexport const primeiro: string = process.argv[0]!;\nexport const n: number = process.argv[0];",
+    "test('fetch simulado', async () => {\n  const f = simularFetch({ '/t': { json: [1] } });\n  globalThis.fetch = f;\n  await sleep(1);\n  eq(await (await fetch('/t')).json(), [1]);\n  eq(f.chamadas[0]!.method, 'GET');\n  ok(primeiro.length > 0);\n  await throws(() => { throw new Error('x'); });\n});",
+  );
+  eq(r.results, [
+    { name: TIPOS, pass: false, error: `seu-codigo.ts:4:14 — ${explicarErroTs(2322)} (TS2322: Type 'string' is not assignable to type 'number'.)` },
+    { name: 'fetch simulado', pass: true },
+  ], JSON.stringify(r));
+});
+
+test('desafio TS: import sem extensão, com .js e de um tipo sem import type: resumo em português', async () => {
+  const casos: [string, string][] = [
+    ["import { tarefas } from './tarefas';\nexport const n = tarefas.length;", "O import de './tarefas' no seu código não achou o arquivo: no ESM o import precisa da extensão: './tarefas.ts'"],
+    ["import { tarefas } from './tarefas.js';\nexport const n = tarefas.length;", "O import de './tarefas.js' no seu código não achou o arquivo: ele é um arquivo TypeScript, então o import leva a extensão .ts: './tarefas.ts'"],
+    ["import { Tarefa, tarefas } from './tarefas.ts';\nexport const t: Tarefa | undefined = tarefas[0];", "O arquivo ./tarefas.ts exporta Tarefa só como tipo, e o Node apaga os tipos antes de rodar: importe com import type { Tarefa } from './tarefas.ts'"],
+  ];
+  for (const [code, fatal] of casos) {
+    const r = await rodarTs(code, "test('t', () => ok(true));", TAREFAS_TS);
+    eq(r.fatal, fatal, JSON.stringify(r));
+    semCaminhoDaExecucao(r);
+  }
+});
+
+test('desafio TS: arquivo de apoio com nome reservado do modo TS é recusado', async () => {
+  for (const nome of ['desafio.ts', 'seu-codigo.ts', 'tsconfig.json', 'globais.d.ts', 'fetch-falso.d.ts', 'preludio.js']) {
+    const r = await rodarTs('export const x = 1;', "test('x', () => eq(x, 1));", { [nome]: 'export const y = 2;' });
+    eq(r, { fatal: `Arquivo de apoio com nome inválido: ${nome}`, logs: [] });
+  }
+});
+
+test('runScript com lang ts: grava main.ts e roda no Node', async () => {
+  const r = await runScript({
+    lang: 'ts',
+    code: "import type { Tarefa } from './tarefas.ts';\nimport { tarefas } from './tarefas.ts';\nconst t: Tarefa = tarefas[0]!;\nconsole.log(t.titulo, process.argv[2]);",
+    args: ['x'],
+    files: TAREFAS_TS,
+  });
+  eq([r.exitCode, r.stdout, r.stderr], [0, 'a x\n', '']);
+  const erro = await runScript({ lang: 'ts', code: "const a: number = 1;\nthrow new Error('quebrou');" });
+  eq(erro.exitCode, 1);
+  ok(/^main\.ts:2\b/m.test(erro.stderr) && erro.stderr.includes('Error: quebrou'), erro.stderr);
+  ok(!erro.stderr.includes(RUNS_DIR), erro.stderr);
+});
+
+test('checkTypes: null no código certo e os erros mapeados no errado', async () => {
+  eq(await checkTypes({ code: "import { readFileSync } from 'node:fs';\nconst texto: string = readFileSync('x.txt', 'utf8');\nconst n: number = process.argv.length;\nconsole.log(texto, n);" }), null);
+  // sem o @types/node, process seria "Cannot find name 'process'"
+  eq(await checkTypes({ code: 'const n: number = process.argv[0];' }), `main.ts:1:7 — ${explicarErroTs(2322)} (TS2322: Type 'string' is not assignable to type 'number'.)`);
+  // as linhas de detalhe do tsc entram na mesma mensagem; dois erros, duas linhas
+  eq(await checkTypes({ code: "function g(p: { a: string }) {}\nconst o = { a: 1 };\ng(o);\ng();" }), [
+    `main.ts:3:3 — ${explicarErroTs(2345)} (TS2345: Argument of type '{ a: number; }' is not assignable to parameter of type '{ a: string; }'. Types of property 'a' are incompatible. Type 'number' is not assignable to type 'string'.)`,
+    `main.ts:4:1 — ${explicarErroTs(2554)} (TS2554: Expected 1 arguments, but got 0.)`,
+  ].join('\n'));
+  // os arquivos de apoio entram, e o fetch-falso.js tem tipos (exemplos e saídas importam simularFetch dele)
+  eq(await checkTypes({
+    // (no @types/node, o json() da Response devolve Promise<unknown>)
+    code: "import type { Tarefa } from './tarefas.ts';\nimport { simularFetch } from './fetch-falso.js';\nconst f = simularFetch({ '/t': { json: [] } });\nconst lista = (await (await f('/t')).json()) as Tarefa[];\nconsole.log(lista, f.chamadas.length);",
+    files: TAREFAS_TS,
+  }), null);
+  // os testes de tipo valem em exemplo e saída; sleep e simularFetch globais são só dos desafios
+  eq(await checkTypes({ code: 'type _ = Expect<Equal<1, 1>>;' }), null);
+  eq(await checkTypes({ code: 'await sleep(1);' }), `main.ts:1:7 — ${explicarErroTs(2304)} (TS2304: Cannot find name 'sleep'.)`);
+});
+
+test('explicarErroTs: explicação para os erros mais comuns, e nada para os outros', () => {
+  for (const codigo of [2322, 2345, 2339, 2741, 2367, 2531, 18047, 18048, 7006, 2578, 1294, 2307, 2304, 2554]) {
+    ok(explicarErroTs(codigo), `sem explicação para TS${codigo}`);
+  }
+  eq(explicarErroTs(2551), undefined);
+  eq(explicarErroTs(1005), undefined);
+});
+
+// TRILHA_TSC (só dos testes) troca o caminho do tsc: um que não existe e um que nunca termina.
+async function comTsc<T>(caminho: string, fn: () => Promise<T>): Promise<T> {
+  const antes = process.env.TRILHA_TSC;
+  process.env.TRILHA_TSC = caminho;
+  try {
+    return await fn();
+  } finally {
+    if (antes === undefined) delete process.env.TRILHA_TSC;
+    else process.env.TRILHA_TSC = antes;
+  }
+}
+const SEM_TSC = 'O TypeScript (tsc) não está instalado: rode npm install na pasta da trilha.';
+
+test('sem o tsc: tscDisponivel é false, e o desafio TS e o checkTypes dizem para instalar', async () => {
+  ok(tscDisponivel());
+  await comTsc(path.join(tmpdir(), 'nao-existe-' + randomUUID(), 'tsc'), async () => {
+    eq(tscDisponivel(), false);
+    eq(await rodarTs('export const x = 1;', "test('x', () => eq(x, 1));"), { fatal: SEM_TSC, logs: [] });
+    eq(await checkTypes({ code: 'const x = 1;' }), SEM_TSC);
+  });
+});
+
+test('tsc que quebra sem listar erros: fatal em português com o motivo', async () => {
+  await comTsc(path.join(import.meta.dirname, 'fixtures', 'tsc-quebrado.ts'), async () => {
+    const fatal = 'Não consegui conferir os tipos com o tsc: Error: o tsc quebrou';
+    eq(await rodarTs('export const x = 1;', "test('x', () => eq(x, 1));"), { fatal, logs: [] });
+    eq(await checkTypes({ code: 'const x = 1;' }), fatal);
+  });
+});
+
+test('tsc que passa de 10 s: fatal em português, sem travar', async () => {
+  await comTsc(path.join(import.meta.dirname, 'fixtures', 'tsc-lento.ts'), async () => {
+    const t0 = performance.now();
+    const r = await rodarTs('export const x = 1;', "test('x', () => eq(x, 1));");
+    eq(r, { fatal: 'Tempo esgotado (10 s) na conferência de tipos: o tsc não terminou. Tente de novo.', logs: [] });
+    ok(performance.now() - t0 < 13_000);
+  });
 });

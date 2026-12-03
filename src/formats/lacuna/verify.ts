@@ -9,8 +9,9 @@ export async function verify(ex: LacunaEx, ctx: VerifyCtx): Promise<string[]> {
   // HTML não tem erro de sintaxe que pare a página: só a contagem vale
   if (ex.lang === 'html') return out;
   const filled = ex.code.replace(/\{\{(\d+)\}\}/g, (_, k) => ex.answers[Number(k)]?.[0] ?? '');
-  // CSS precisa ser uma folha inteira (seletor e bloco): declarações soltas não compilam
-  const err = await ctx.checkSyntax(filled, ex.lang === 'css' ? 'css' : ex.lang === 'cjs' ? 'cjs' : 'mjs');
+  // CSS precisa ser uma folha inteira (seletor e bloco): declarações soltas não compilam. TS confere também os tipos.
+  const lang = ex.lang === 'css' || ex.lang === 'cjs' || ex.lang === 'ts' ? ex.lang : 'mjs';
+  const err = await ctx.checkSyntax(filled, lang);
   if (err !== null) out.push('não compila preenchida: ' + err);
   return out;
 }

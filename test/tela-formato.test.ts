@@ -40,7 +40,7 @@ function ctxFalso(): VerifyCtx & { chamadas: ArquivoTela[][] } {
   const nao = () => { throw new Error('não devia rodar no Node'); };
   return {
     chamadas,
-    runChallenge: nao, runScript: nao, checkSyntax: nao,
+    runChallenge: nao, runScript: nao, checkSyntax: nao, checkTypes: nao,
     async runTela({ arquivos }): Promise<ChallengeResult> {
       chamadas.push(arquivos);
       const html = arquivos.filter((a) => a.nome.endsWith('.html')).map((a) => a.codigo).join('');

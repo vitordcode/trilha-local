@@ -29,21 +29,26 @@ function put(state: object) {
   return fetch(`${base}/api/progress`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-trilha': '1' }, body: JSON.stringify({ state }) });
 }
 
+// Sobe o server.js numa porta livre, com o `env` a mais; resolve quando ele diz que está rodando.
+async function subir(env: Record<string, string>, args: string[] = []): Promise<{ child: ChildProcess; base: string }> {
+  const port = await portaLivre();
+  const c = spawn(process.execPath, [...args, 'server.js'], { cwd: ROOT, env: { ...process.env, ...env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
+  await new Promise<void>((resolve, reject) => {
+    c.once('exit', (code) => reject(new Error(`servidor saiu com ${code}`)));
+    c.stdout!.on('data', (d) => { if (String(d).includes('rodando em')) resolve(); });
+  });
+  return { child: c, base: `http://127.0.0.1:${port}` };
+}
+
 before(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'trilha-test-'));
   dataFile = path.join(dir, 'progress.json');
   bak = path.join(dir, 'progress.v1.bak.json');
   await writeFile(dataFile, JSON.stringify({ v: 1, xp: 275, done: {} }));
-  const port = await portaLivre();
-  base = `http://127.0.0.1:${port}`;
   // relógio parado (as cópias "antes" sempre disputam o mesmo nome) e stderr guardado em logErro
   const relogio = path.join(ROOT, 'test', 'fixtures', 'relogio-fixo.ts');
-  child = spawn(process.execPath, ['--import', relogio, 'server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(port), TRILHA_DATA: dataFile }, stdio: ['ignore', 'pipe', 'pipe'] });
+  ({ child, base } = await subir({ TRILHA_DATA: dataFile }, ['--import', relogio]));
   child.stderr!.on('data', (d) => { logErro += String(d); });
-  await new Promise<void>((resolve, reject) => {
-    child.once('exit', (code) => reject(new Error(`servidor saiu com ${code}`)));
-    child.stdout!.on('data', (d) => { if (String(d).includes('rodando em')) resolve(); });
-  });
 });
 
 after(async () => {
@@ -104,7 +109,37 @@ test('Origin null é recusado', async () => {
 
 test('health lista as capacidades', async () => {
   const h = (await (await fetch(`${base}/api/health`)).json()) as { capacidades: string[] };
-  ok(h.capacidades.includes('node') && h.capacidades.includes('tela'));
+  eq(h.capacidades, ['node', 'tsc', 'tela']);
+});
+
+test('sem o tsc instalado, health não lista tsc', async () => {
+  const outro = await subir({ TRILHA_DATA: path.join(dir, 'sem-tsc.json'), TRILHA_TSC: path.join(dir, 'nao-existe', 'tsc') });
+  try {
+    const h = (await (await fetch(`${outro.base}/api/health`)).json()) as { capacidades: string[] };
+    eq(h.capacidades, ['node', 'tela']);
+  } finally {
+    outro.child.kill();
+  }
+});
+
+test('/api/run com lang ts confere os tipos e roda; outro lang → 422', async () => {
+  const r = await run({ lang: 'ts', code: 'export const dobro = (n: number): number => n * 2;', tests: "test('dobro', () => eq(dobro(2), 4));" });
+  eq(r.status, 200);
+  eq(((await r.json()) as { results: unknown }).results, [{ name: 'Tipos (tsc)', pass: true }, { name: 'dobro', pass: true }]);
+  const js = await run({ lang: 'js', code: 'export const a = 1;', tests: "test('a', () => eq(a, 1));" });
+  eq(((await js.json()) as { results: unknown }).results, [{ name: 'a', pass: true }]);
+  for (const lang of ['py', 'TS', 1]) eq((await run({ lang, code: '', tests: '' })).status, 422, String(lang));
+});
+
+test('/api/exec com lang ts roda main.ts', async () => {
+  const r = await fetch(`${base}/api/exec`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-trilha': '1' },
+    body: JSON.stringify({ lang: 'ts', code: "const nome: string = 'ts';\nconsole.log(nome);" }),
+  });
+  eq(r.status, 200);
+  const s = (await r.json()) as { stdout: string; exitCode: number };
+  eq([s.exitCode, s.stdout], [0, 'ts\n']);
 });
 
 test('/sandbox/harness.js com CORS aberto', async () => {

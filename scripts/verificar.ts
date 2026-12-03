@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { transform } from 'lightningcss';
-import { runChallenge, runScript } from '../lib/runner.js';
+import { checkTypes, runChallenge, runScript } from '../lib/runner.js';
 import { CONTEUDO } from '../src/content/index.ts';
 import type { VerifyCtx } from '../src/formats/types.ts';
 import { idsDoModulo, verificarEstrutura } from '../src/verificador/estrutura.ts';
@@ -31,8 +31,10 @@ function checkCSS(code: string): string | null {
   }
 }
 
-async function checkSyntax(code: string, lang: 'mjs' | 'cjs' | 'css'): Promise<string | null> {
+async function checkSyntax(code: string, lang: 'mjs' | 'cjs' | 'css' | 'ts'): Promise<string | null> {
   if (lang === 'css') return checkCSS(code);
+  // o node --check não entende TypeScript: o tsc confere a sintaxe e os tipos
+  if (lang === 'ts') return checkTypes({ code });
   const dir = await mkdtemp(path.join(tmpdir(), 'trilha-verificar-'));
   try {
     const file = path.join(dir, 'main.' + lang);
@@ -70,7 +72,7 @@ async function runTela(i: Parameters<VerifyCtx['runTela']>[0]) {
   return nav.runTela(i);
 }
 
-const ctx: VerifyCtx = { runChallenge, runScript, checkSyntax, runTela };
+const ctx: VerifyCtx = { runChallenge, runScript, checkSyntax, checkTypes: (code, files) => checkTypes({ code, files }), runTela };
 
 if (only !== undefined && !idsDoModulo(CONTEUDO, only)) {
   const escritos = CONTEUDO.modulos.filter((m) => !m.planned).map((m) => m.id);

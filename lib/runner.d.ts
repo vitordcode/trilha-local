@@ -24,18 +24,43 @@ export interface ScriptResult {
  * do próprio runner: fetch-falso.js, preludio.js, package.json, seu-codigo.js...) devolve
  * `{ fatal: 'Arquivo de apoio com nome inválido: <nome>', logs: [] }`; um nome que é arquivo e também pasta de outro
  * devolve `{ fatal: 'Arquivos de apoio em conflito: …', logs: [] }`.
+ *
+ * `lang: 'ts'`: o tsc confere os tipos (o código do aluno é `seu-codigo.ts`, os testes `testes.ts`, e os arquivos de
+ * apoio `.ts` entram, importados com './tarefas.ts') e o Node roda só apagando os tipos. Os testes têm `Equal` e
+ * `Expect` globais (`type _ = Expect<Equal<A, B>>`) e `// @ts-expect-error`.
+ * - `results` começa por `{ name: 'Tipos (tsc)', pass, error? }`; `error` lista cada erro numa linha,
+ *   `seu-codigo.ts:L:C — <explicação> (TSnnnn: <mensagem do tsc>)`, com o comentário `// …` de cima nos testes.
+ * - Erro de sintaxe vira `fatal` (`seu-codigo.ts:L:C — TSnnnn: …`), sem rodar o Node.
+ * - Um fatal do Node (enum, import de um tipo sem import type…) leva os erros do tsc no começo do `stderr`.
+ * - Sem o tsc instalado, ou passando de 10 s, um `fatal` em português.
  */
-export function runChallenge(i: { code: string; tests: string; files?: Record<string, string> }): Promise<ChallengeResult>;
-/** Com `files` inválido (as mesmas regras, com package.json e main.<ext> reservados), não roda: `exitCode` 1 e a mensagem no stderr. */
+export function runChallenge(i: { code: string; tests: string; files?: Record<string, string>; lang?: 'js' | 'ts' }): Promise<ChallengeResult>;
+/**
+ * `lang: 'ts'` grava main.ts e roda no Node (sem conferir os tipos: isso é o checkTypes).
+ * Com `files` inválido (as mesmas regras, com package.json e main.<ext> reservados), não roda: `exitCode` 1 e a mensagem no stderr.
+ */
 export function runScript(i: {
   code: string;
-  lang?: 'mjs' | 'cjs';
+  lang?: 'mjs' | 'cjs' | 'ts';
   args?: string[];
   env?: Record<string, string>;
   files?: Record<string, string>;
 }): Promise<ScriptResult>;
+/**
+ * Confere os tipos de um código TS (main.ts) com os arquivos de apoio: null quando compila; senão os erros, um por
+ * linha (`main.ts:L:C — <explicação> (TSnnnn: …)`), ou o motivo de não ter conferido. Só `Equal` e `Expect` são
+ * globais (sleep e simularFetch globais são só dos desafios).
+ */
+export function checkTypes(i: { code: string; files?: Record<string, string> }): Promise<string | null>;
+/** A explicação em português de um erro do tsc pelo código (2322 → …), ou undefined para os que não têm. */
+export function explicarErroTs(codigo: number): string | undefined;
+/** O tsc do projeto está instalado (node_modules/typescript)? */
+export function tscDisponivel(): boolean;
 export const RUNS_DIR: string;
-/** Troca as posições `arquivo:linha[:coluna]` do desafio.mjs juntado pelas do arquivo de quem escreveu (cru ou como URL com %). */
-export function nomearLinhas(stderr: string, file: string, trechos: Array<[string, number, number]>): string;
+/**
+ * Troca as posições `arquivo:linha[:coluna]` do desafio juntado pelas do arquivo de quem escreveu (cru ou como URL
+ * com %). O que fica fora dos `trechos` vira `fora` (padrão trilha.mjs).
+ */
+export function nomearLinhas(stderr: string, file: string, trechos: Array<[string, number, number]>, fora?: string): string;
 /** Apaga as pastas de execução mais velhas que `idadeMs` (padrão 60 s): sobras de um servidor que caiu no meio. */
 export function limparSobras(idadeMs?: number): Promise<void>;

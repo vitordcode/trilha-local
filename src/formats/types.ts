@@ -7,8 +7,11 @@ export interface ExBase {
   id: string;
   prompt?: string;
   explain?: string;
-  /** Linguagem do código: 'cjs' (CommonJS no Node), ou 'css' e 'html' (lacuna e leitura de HTML/CSS). Sem ela, JS. */
-  lang?: 'cjs' | 'css' | 'html';
+  /**
+   * Linguagem do código: 'cjs' (CommonJS no Node), 'ts' (TypeScript: o tsc confere os tipos e o Node roda apagando
+   * os tipos), ou 'css' e 'html' (lacuna e leitura de HTML/CSS). Sem ela, JS.
+   */
+  lang?: 'cjs' | 'ts' | 'css' | 'html';
   runtime?: 'node';
 }
 
@@ -26,10 +29,12 @@ export function execLang(code: string, lang?: string): 'cjs' | 'mjs' {
 }
 
 export interface VerifyCtx {
-  runChallenge(i: { code: string; tests: string; files?: Record<string, string> }): Promise<ChallengeResult>;
-  runScript(i: { code: string; lang: 'mjs' | 'cjs'; args?: string[]; env?: Record<string, string>; files?: Record<string, string> }): Promise<ScriptResult>;
-  /** null quando o código compila; senão, a mensagem do erro. JS pelo `node --check`; CSS pelo lightningcss. */
-  checkSyntax(code: string, lang: 'mjs' | 'cjs' | 'css'): Promise<string | null>;
+  runChallenge(i: { code: string; tests: string; files?: Record<string, string>; lang?: 'js' | 'ts' }): Promise<ChallengeResult>;
+  runScript(i: { code: string; lang: 'mjs' | 'cjs' | 'ts'; args?: string[]; env?: Record<string, string>; files?: Record<string, string> }): Promise<ScriptResult>;
+  /** null quando o código compila; senão, a mensagem do erro. JS pelo `node --check`; CSS pelo lightningcss; TS pelo checkTypes. */
+  checkSyntax(code: string, lang: 'mjs' | 'cjs' | 'css' | 'ts'): Promise<string | null>;
+  /** null quando o código TS compila no tsc (com os arquivos de apoio); senão, os erros (lib/runner.js). */
+  checkTypes(code: string, files?: Record<string, string>): Promise<string | null>;
   /** Roda a tela num Chromium sem cabeça, a 1024 × 600 (scripts/tela-playwright.ts). */
   runTela(i: { arquivos: ArquivoTela[]; tests: string }): Promise<ChallengeResult>;
 }
