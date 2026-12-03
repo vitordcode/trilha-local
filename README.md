@@ -77,7 +77,7 @@ A **tela** é o exercício de página: um editor com uma aba por arquivo (por ex
 - A página, na prévia e nos testes, nunca sai do lugar: um clique em link ou um `location.href = …`/`location.assign(…)` vira uma linha no console ("a navegação fica desligada aqui"), e um envio de formulário vai para `envios()`. Um `<form method="dialog">` fecha o `<dialog>` normalmente.
 - Limites: 8 s por execução e 4 s por caso de teste. Um laço infinito no código termina com o aviso de tempo esgotado, e a página da trilha continua respondendo.
 - O harness e a Testing Library vêm de `/sandbox/*`, a única rota com CORS aberto (`Access-Control-Allow-Origin: *`). Na primeira tela aberta, a Testing Library é empacotada (rolldown) e guardada em `.cache/tela-vendor/`; depois disso, só é lida de lá.
-- O **exemplo com prévia** usa o mesmo iframe, só para ler: os arquivos do exemplo e a página funcionando, sem testes.
+- O **exemplo com prévia** usa o mesmo iframe, só para ler: os arquivos do exemplo e a página funcionando, sem testes. Ele tem os mesmos botões de largura da tela, que mudam a largura do iframe sem recarregar a página.
 
 O próprio `server.js` é material de estudo: ele usa quase tudo dos módulos 1 a 5 (`process`, `fs/promises`, streams, `pipeline`, `http`, erros com status, gravação atômica e graceful shutdown).
 

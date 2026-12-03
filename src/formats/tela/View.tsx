@@ -3,15 +3,16 @@
 // Cada execução e cada atualização da prévia monta um iframe NOVO (key que muda), irmão do anterior no mesmo pai:
 // um laço infinito deixa o iframe velho travado, e ele precisa sair da página antes de o próximo entrar (host.ts).
 // Rascunho, "intocado", `ocupado`, dica e "Ver resposta" seguem o desafio; a geração e a trava ficam em execucao.ts.
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { CSSProperties, KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import { IDX } from '../../content/index.ts';
 import type { Apoio } from '../../content/schema.ts';
-import { langDe, TELA_ALTURA, TELA_ESGOTADO, TELA_LARGURA_TESTE, type ArquivoTela } from '../../tela/documento.ts';
+import { langDe, TELA_ESGOTADO, TELA_LARGURA_TESTE, type ArquivoTela } from '../../tela/documento.ts';
 import { mostrarPrevia, rodarTela } from '../../tela/host.ts';
+import type { Largura } from '../../tela/larguras.ts';
 import { health } from '../../web/api.ts';
 import type { ChallengeResult } from '../../web/api.ts';
-import { ConsolePrevia, Resultados, Revelada, type LinhaConsole } from '../../web/exercise/partes.tsx';
+import { BotoesLargura, ConsolePrevia, Resultados, Revelada, usePalcoLargura, type LinhaConsole } from '../../web/exercise/partes.tsx';
 import type { FormatViewProps } from '../../web/exercise/types.ts';
 import { CodeBlock } from '../../web/ui/CodeBlock.tsx';
 import { EditorLazy } from '../../web/ui/EditorLazy.tsx';
@@ -23,11 +24,9 @@ import type { TelaEx } from './schema.ts';
 
 type Ex = TelaEx & Apoio;
 type Codigos = Record<string, string>;
-type Largura = 'ajustar' | 390 | 768 | 1024;
 type PalcoTeste = { id: number; modo: 'teste'; arquivos: ArquivoTela[]; g: number; signal: AbortSignal; intocado: boolean };
 type Palco = { id: number; modo: 'previa'; arquivos: ArquivoTela[] } | PalcoTeste;
 
-const LARGURAS: Largura[] = ['ajustar', 390, 768, 1024];
 /** A prévia se atualiza este tempo depois da última tecla. */
 const ATRASO_PREVIA_MS = 400;
 const MAX_LINHAS = 60;
@@ -70,8 +69,6 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
   const timerPrevia = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [linhas, setLinhas] = useState<LinhaConsole[]>([]);
   const [largura, setLargura] = useState<Largura>('ajustar');
-  const caixa = useRef<HTMLDivElement>(null);
-  const [larguraCaixa, setLarguraCaixa] = useState(0);
 
   const [rodando, setRodando] = useState(false);
   // Geração e trava das execuções: resultado de código velho é descartado, e só a execução dona solta a trava.
@@ -95,14 +92,6 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
   }, [draft]);
 
   useEffect(() => () => clearTimeout(timerPrevia.current), []);
-
-  useLayoutEffect(() => {
-    const el = caixa.current!;
-    setLarguraCaixa(el.clientWidth);
-    const ro = new ResizeObserver(([e]) => setLarguraCaixa(e.contentRect.width));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   // Liga o iframe recém-montado: a prévia (com o console) ou os testes. A limpeza solta o ouvinte e cancela a execução.
   // As duas ligações ficam para a próxima tarefa: ao montar, o StrictMode roda o efeito, limpa e roda de novo na hora,
@@ -248,15 +237,8 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
   // Largura do iframe: a escolhida (ou 1024 nos testes); se não cabe, encolhe por transform. Durante os testes, o
   // largura() deles muda o style.width do iframe por fora do React (rodarTela, em host.ts), que o devolve no fim; o
   // transform não muda a largura que a página vê, então as media queries seguem a largura pedida.
-  const alvo = palco?.modo === 'teste' ? TELA_LARGURA_TESTE : largura;
-  const escala = alvo === 'ajustar' || !larguraCaixa || alvo <= larguraCaixa ? 1 : larguraCaixa / alvo;
-  const estiloFrame: CSSProperties = alvo === 'ajustar'
-    ? { width: '100%', height: TELA_ALTURA }
-    : { width: alvo, height: TELA_ALTURA, transform: escala < 1 ? `scale(${escala})` : undefined, marginInline: escala < 1 ? 0 : 'auto' };
-  const pct = escala < 1 ? ` · ${Math.round(escala * 100)}%` : '';
-  const medida = palco?.modo === 'teste'
-    ? `testes a ${TELA_LARGURA_TESTE} px${pct}`
-    : alvo === 'ajustar' ? (larguraCaixa ? `${Math.round(larguraCaixa)} px` : '') : `${alvo} px${pct}`;
+  const enquadro = usePalcoLargura(palco?.modo === 'teste' ? TELA_LARGURA_TESTE : largura);
+  const medida = palco?.modo === 'teste' ? `testes a ${TELA_LARGURA_TESTE} px${enquadro.pct}` : enquadro.medida;
 
   return (
     <>
@@ -295,19 +277,13 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
         <div className="tela-lado">
           <div className="tela-barra">
             <span className="label">Prévia</span>
-            <div className="tela-larguras" role="group" aria-label="Largura da prévia">
-              {LARGURAS.map((l) => (
-                <button key={l} type="button" className="tela-largura" aria-pressed={largura === l} onClick={() => escolherLargura(l)}>
-                  {l === 'ajustar' ? 'Ajustar' : l}
-                </button>
-              ))}
-            </div>
+            <BotoesLargura valor={largura} onEscolher={escolherLargura} />
             <span className="muted small mono tela-medida">{medida}</span>
           </div>
-          <div ref={caixa} className="tela-palco" style={{ height: Math.round(TELA_ALTURA * escala) }}>
+          <div ref={enquadro.caixa} className="tela-palco" style={{ height: enquadro.alturaCaixa }}>
             {palco ? (
               <iframe
-                key={palco.id} ref={iframe} className="tela-frame" style={estiloFrame}
+                key={palco.id} ref={iframe} className="tela-frame" style={enquadro.frame}
                 sandbox="allow-scripts allow-forms" title={palco.modo === 'teste' ? 'Página rodando os testes' : 'Prévia da página'}
               />
             ) : (

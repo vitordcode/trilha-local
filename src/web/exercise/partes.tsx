@@ -1,10 +1,12 @@
 // Pedaços repetidos entre os formatos e a lição: "Onde consultar", "Executar no Node" (e a saída dele,
-// que o playground também usa), console.log, o console da prévia de uma página e o aviso de resposta revelada.
-import { useState } from 'react';
+// que o playground também usa), console.log, a largura e o console da prévia de uma página e o aviso de resposta revelada.
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import type { Ref } from '../../content/schema.ts';
 import type { ExemploNode } from '../../formats/exemplo/schema.ts';
 import type { SaidaEx } from '../../formats/saida/schema.ts';
 import { execLang } from '../../formats/types.ts';
+import { enquadrar, LARGURAS, type Enquadro, type Largura } from '../../tela/larguras.ts';
 import { exec } from '../api.ts';
 import type { ChallengeResult, ScriptResult } from '../api.ts';
 import { useTrilha } from '../store.tsx';
@@ -59,6 +61,36 @@ export function Resultados({ res }: { res: ChallengeResult }) {
 export const Revelada = () => <p className="status bad">Resposta revelada. Esse exercício vai para a Revisar.</p>;
 
 export interface LinhaConsole { nivel: 'log' | 'erro'; texto: string }
+
+/** Os botões Ajustar, 390, 768 e 1024 da prévia de uma página (tela e exemplo com prévia). */
+export function BotoesLargura({ valor, onEscolher }: { valor: Largura; onEscolher: (l: Largura) => void }) {
+  return (
+    <div className="tela-larguras" role="group" aria-label="Largura da prévia">
+      {LARGURAS.map((l) => (
+        <button key={l} type="button" className="tela-largura" aria-pressed={valor === l} onClick={() => onEscolher(l)}>
+          {l === 'ajustar' ? 'Ajustar' : l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A caixa da prévia (o ref vai no `.tela-palco`) e como uma página de largura `alvo` cabe nela (enquadrar, em
+ * tela/larguras.ts): a largura da caixa é acompanhada por um ResizeObserver.
+ */
+export function usePalcoLargura(alvo: 'ajustar' | number): Enquadro & { caixa: RefObject<HTMLDivElement | null> } {
+  const caixa = useRef<HTMLDivElement>(null);
+  const [larguraCaixa, setLarguraCaixa] = useState(0);
+  useLayoutEffect(() => {
+    const el = caixa.current!;
+    setLarguraCaixa(el.clientWidth);
+    const ro = new ResizeObserver(([e]) => setLarguraCaixa(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return { caixa, ...enquadrar(alvo, larguraCaixa) };
+}
 
 /** O console da prévia de uma página (tela e exemplo com prévia): as linhas que o harness repassa. */
 export function ConsolePrevia({ linhas }: { linhas: LinhaConsole[] }) {

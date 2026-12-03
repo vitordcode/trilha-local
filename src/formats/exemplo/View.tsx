@@ -2,9 +2,10 @@
 // os arquivos (.html, .css, .js) e a prévia deles, só de leitura, com o console embaixo.
 import { useEffect, useRef, useState } from 'react';
 import type { Apoio } from '../../content/schema.ts';
-import { langDe, TELA_ALTURA, type ArquivoTela } from '../../tela/documento.ts';
+import { langDe, type ArquivoTela } from '../../tela/documento.ts';
 import { mostrarPrevia } from '../../tela/host.ts';
-import { ConsolePrevia, ExecBox, type LinhaConsole } from '../../web/exercise/partes.tsx';
+import type { Largura } from '../../tela/larguras.ts';
+import { BotoesLargura, ConsolePrevia, ExecBox, usePalcoLargura, type LinhaConsole } from '../../web/exercise/partes.tsx';
 import type { FormatViewProps } from '../../web/exercise/types.ts';
 import { CodeBlock } from '../../web/ui/CodeBlock.tsx';
 import type { ExemploEx, ExemploNode } from './schema.ts';
@@ -39,14 +40,17 @@ function Node({ ex }: { ex: ExemploNode }) {
 }
 
 // A prévia segue a da tela (src/formats/tela/View.tsx), sem editor e sem testes: carrega na largura do cartão
-// ("Ajustar") e só recarrega no botão. Cada carga monta um iframe NOVO (key); se a página travar, o iframe sai
-// antes de o próximo entrar (regra do host.ts).
+// ("Ajustar"), os mesmos botões de largura da tela mudam a largura do iframe (sem recarregar a página), e ela só
+// recarrega no botão. Cada carga monta um iframe NOVO (key); se a página travar, o iframe sai antes de o próximo
+// entrar (regra do host.ts).
 function Pagina({ arquivos }: { arquivos: ArquivoTela[] }) {
   // key do iframe; null quando a prévia travou e o iframe saiu da página
   const [previa, setPrevia] = useState<number | null>(0);
   const proximoId = useRef(0);
   const iframe = useRef<HTMLIFrameElement>(null);
   const [linhas, setLinhas] = useState<LinhaConsole[]>([]);
+  const [largura, setLargura] = useState<Largura>('ajustar');
+  const enquadro = usePalcoLargura(largura);
 
   // Liga o iframe recém-montado à prévia. A chamada fica para a próxima tarefa: no StrictMode o efeito roda, limpa
   // e roda de novo na hora, e um segundo srcdoc logo depois do primeiro às vezes se perde no Chromium (o iframe
@@ -83,12 +87,14 @@ function Pagina({ arquivos }: { arquivos: ArquivoTela[] }) {
       <div className="tela-lado">
         <div className="tela-barra">
           <span className="label">Prévia</span>
+          <BotoesLargura valor={largura} onEscolher={setLargura} />
           <button type="button" className="btn" onClick={recarregar}>Recarregar</button>
+          <span className="muted small mono tela-medida">{enquadro.medida}</span>
         </div>
-        <div className="tela-palco" style={{ height: TELA_ALTURA }}>
+        <div ref={enquadro.caixa} className="tela-palco" style={{ height: enquadro.alturaCaixa }}>
           {previa !== null ? (
             <iframe
-              key={previa} ref={iframe} className="tela-frame" style={{ width: '100%', height: TELA_ALTURA }}
+              key={previa} ref={iframe} className="tela-frame" style={enquadro.frame}
               sandbox="allow-scripts allow-forms" title="Prévia da página"
             />
           ) : (
