@@ -1136,38 +1136,51 @@ test('o teto do clamp() é 48 px', async () => {
   // do clamp() (ou do min()) é o teto, e ele é calculado à parte, num elemento de teste, porque as larguras dos testes
   // param em 1920 px e não chegam a mostrar se o título continua crescendo depois.
   await largura(1920);
+  // Separa uma lista nas vírgulas de cima, sem cortar dentro de parênteses.
+  const dividir = (s) => {
+    const partes = [];
+    let nivel = 0, atual = '';
+    for (const ch of s) {
+      if (ch === '(') nivel++;
+      if (ch === ')') nivel--;
+      if (ch === ',' && nivel === 0) { partes.push(atual.trim()); atual = ''; } else atual += ch;
+    }
+    partes.push(atual.trim());
+    return partes;
+  };
+  // Uma regra aninhada vale junto com a de fora: o & vira :is(seletor de fora), e sem & cada parte da lista fica
+  // dentro do seletor de fora. As @media e @layer aninhadas, e as declarações soltas dentro delas, ficam com o de fora.
+  const aninhar = (sel, pai) => {
+    if (!pai) return sel;
+    if (sel.includes('&')) return sel.replaceAll('&', ´:is(§{pai})´);
+    return dividir(sel).map((p) => ´:is(§{pai}) §{p}´).join(', ');
+  };
   const regras = [];
-  const visitar = (lista) => {
+  const visitar = (lista, pai) => {
     for (const r of lista) {
-      if (r.media) { if (matchMedia(r.media.mediaText).matches) visitar(r.cssRules); }
-      else if (r.selectorText) {
+      if (r.media) { if (r.cssRules && matchMedia(r.media.mediaText).matches) visitar(r.cssRules, pai); continue; }
+      const sel = typeof r.selectorText === 'string' ? aninhar(r.selectorText, pai) : pai;
+      if (r.style && sel) {
         let vale = false;
-        try { vale = h1.matches(r.selectorText); } catch { vale = false; }
+        try { vale = h1.matches(sel); } catch { vale = false; }
         if (vale && r.style.getPropertyValue('font-size')) regras.push(r);
-      } else if (r.cssRules) visitar(r.cssRules);
+      }
+      if (r.cssRules) visitar(r.cssRules, sel);
     }
   };
-  for (const folha of document.styleSheets) visitar(folha.cssRules);
+  for (const folha of document.styleSheets) visitar(folha.cssRules, null);
   ok(regras.length, 'não achei no CSS uma regra com font-size para o h1: o clamp() vai no font-size do h1, no tipografia.css');
-  // Se houver mais de uma, vale a última (as regras de base.css não mexem no font-size do h1).
+  // Se houver mais de uma, vale a última (as regras de base.css não mexem no font-size do h1). O CSSOM já abre o
+  // atalho font em font-size, então font: 700 clamp(...)/1.2 sans-serif também conta.
   let valor = regras[regras.length - 1].style.getPropertyValue('font-size').trim();
   const vars = getComputedStyle(h1);
   for (let i = 0; i < 5 && valor.includes('var('); i++) {
     valor = valor.replace(/var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)/g, (_, nomeVar, reserva) => vars.getPropertyValue(nomeVar).trim() || (reserva || '').trim());
   }
-  // Separa "nome(a, b, c)" nos argumentos de cima, sem cortar dentro de parênteses.
+  // Separa "nome(a, b, c)" no nome e nos argumentos de cima.
   const funcao = (s) => {
     const m = /^\s*([a-z-]+)\(([\s\S]*)\)\s*$/i.exec(s);
-    if (!m) return null;
-    const args = [];
-    let nivel = 0, atual = '';
-    for (const ch of m[2]) {
-      if (ch === '(') nivel++;
-      if (ch === ')') nivel--;
-      if (ch === ',' && nivel === 0) { args.push(atual.trim()); atual = ''; } else atual += ch;
-    }
-    args.push(atual.trim());
-    return { nome: m[1].toLowerCase(), args };
+    return m ? { nome: m[1].toLowerCase(), args: dividir(m[2]) } : null;
   };
   const doTeto = (s) => {
     const f = funcao(s);
