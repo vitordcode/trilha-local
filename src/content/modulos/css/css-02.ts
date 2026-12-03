@@ -1266,7 +1266,7 @@ test('cards comuns da mesma largura, de pelo menos 220 px', () => {
   for (const largura of LARGURAS) naLargura(largura, (onde) => {
     const larguras = comuns.map((el) => rect(el).width);
     const menor = Math.min(...larguras), maior = Math.max(...larguras);
-    ok(menor >= 219, ´§{onde}, há card com §{menor} px: cada coluna tem pelo menos 220 px, e o número de colunas precisa diminuir quando o painel estreita´);
+    ok(menor >= 219, ´§{onde}, há card com §{menor} px: cada coluna tem no mínimo 220 px, o número de colunas diminui quando o painel estreita, e a 500 px ainda cabem 2´);
     ok(maior - menor <= 1, ´§{onde}, os cards comuns têm larguras diferentes (de §{menor} a §{maior} px): numa grade, todos seguem a largura das colunas´);
   });
 });
