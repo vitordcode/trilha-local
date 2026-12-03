@@ -127,10 +127,25 @@ test('o código do aluno não enxerga o fetch de verdade guardado pelo prelúdio
 
 test('erro em tempo de execução aponta a linha do código do aluno', async () => {
   const r = await runChallenge({ code: "export const a = 1;\nconst b = 2;\nthrow new Error('x');", tests: "test('t', () => ok(true));", files: { 'x.js': '' } });
-  ok(r.fatal, JSON.stringify(r));
+  // o resumo é a linha do erro, não a linha de código ecoada (que também tem "Error")
+  eq(r.fatal, 'Error: x', JSON.stringify(r));
   ok(/Error: x/.test(r.stderr ?? ''), r.stderr);
   ok(/seu-codigo\.mjs:3\b/.test(r.stderr ?? ''), r.stderr);
   ok(!/seu-codigo\.mjs:(?!3\b)\d/.test(r.stderr ?? ''), r.stderr);
+});
+
+test('o fatal é a linha do erro, não um console.error de antes nem a linha de código', async () => {
+  const casos: [string, string][] = [
+    ["console.error('Error: de mentira');\nthrow new RangeError('fora');", 'RangeError: fora'],
+    ["class MeuErro extends Error { name = 'MeuErro'; }\nthrow new MeuErro('meu');", 'MeuErro: meu'],
+    ["const o = null;\no.x;", "TypeError: Cannot read properties of null (reading 'x')"],
+    // erro de sintaxe (o node --check) numa linha que tem "Error"
+    ["throw new Error('x'", 'SyntaxError: missing ) after argument list'],
+  ];
+  for (const [code, fatal] of casos) {
+    const r = await runChallenge({ code, tests: "test('t', () => ok(true));" });
+    eq(r.fatal, fatal, JSON.stringify(r));
+  }
 });
 
 test('runScript recusa o mesmo nome inválido, sem consertar o caminho', async () => {
