@@ -1,0 +1,117 @@
+import { test } from 'node:test';
+import { deepStrictEqual as eq, ok } from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { access, mkdir, rm, utimes } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { limparSobras, runChallenge, runScript, RUNS_DIR } from '../lib/runner.js';
+
+const existe = (p: string) => access(p).then(() => true, () => false);
+const passou = (r: Awaited<ReturnType<typeof runChallenge>>) => !r.fatal && !!r.results?.length && r.results.every((t) => t.pass);
+
+test('desafio com fetch real: o teste do aluno falha com "rodam sem internet" em menos de 1 s', async () => {
+  const r = await runChallenge({
+    code: "export async function buscar() {\n  const r = await fetch('https://exemplo.com/tarefas');\n  return r.json();\n}",
+    tests: "test('busca', async () => {\n  const t0 = performance.now();\n  try { await buscar(); } finally { console.log('levou ' + Math.round(performance.now() - t0)); }\n});",
+  });
+  eq(r.fatal, undefined, r.stderr);
+  eq(r.results?.length, 1);
+  eq(r.results![0]!.pass, false);
+  ok(/rodam sem internet/.test(r.results![0]!.error ?? ''), r.results![0]!.error);
+  const ms = Number(/levou (\d+)/.exec(r.logs.join('\n'))?.[1]);
+  ok(ms < 1000, `levou ${ms} ms`);
+});
+
+test('desafio: simularFetch é global e os testes trocam o fetch por ele', async () => {
+  const r = await runChallenge({
+    code: "export async function buscarTarefas() {\n  const r = await fetch('/tarefas');\n  if (!r.ok) throw new Error('HTTP ' + r.status);\n  return r.json();\n}",
+    tests: "test('lista', async () => {\n  const f = simularFetch({ 'GET /tarefas': { json: [{ id: 1 }] } });\n  globalThis.fetch = f;\n  eq(await buscarTarefas(), [{ id: 1 }]);\n  eq(f.chamadas[0].method, 'GET');\n});",
+  });
+  ok(passou(r), JSON.stringify(r));
+});
+
+test('desafio: fetch para o próprio computador (127.0.0.1) continua indo ao servidor local', async () => {
+  const r = await runChallenge({
+    code: "export async function saude(base) {\n  return (await fetch(base + '/saude')).json();\n}",
+    tests: "const $http = await import('node:http');\nconst $s = $http.createServer((req, res) => res.end('{\"ok\":true}')).listen(0, '127.0.0.1');\nawait new Promise((r) => $s.once('listening', r));\ntest('saude', async () => {\n  try { eq(await saude('http://127.0.0.1:' + $s.address().port), { ok: true }); } finally { $s.close(); }\n});",
+  });
+  ok(passou(r), JSON.stringify(r));
+});
+
+test('desafio com arquivos de apoio: o código do aluno e os testes importam', async () => {
+  const r = await runChallenge({
+    code: "import { lista } from './tarefas.js';\nimport { dobro } from './util/conta.js';\nexport const total = () => lista.map(dobro).reduce((a, b) => a + b, 0);",
+    tests: "test('total', () => eq(total(), 6));\ntest('os testes também importam', async () => { const m = await import('./tarefas.js'); eq(m.lista, [1, 2]); });",
+    files: { 'tarefas.js': 'export const lista = [1, 2];', 'util/conta.js': 'export const dobro = (n) => n * 2;' },
+  });
+  ok(passou(r), JSON.stringify(r));
+  eq(r.results!.length, 2);
+});
+
+test('arquivo de apoio com nome perigoso: fatal claro e nada gravado fora da pasta da execução', async () => {
+  const id = randomUUID();
+  const fora = [
+    [`../fora-${id}.js`, path.join(RUNS_DIR, `fora-${id}.js`)],
+    [`a/../../fora2-${id}.js`, path.join(RUNS_DIR, `fora2-${id}.js`)],
+    [path.join(tmpdir(), `abs-${id}.js`), path.join(tmpdir(), `abs-${id}.js`)],
+  ];
+  for (const [nome, alvo] of fora) {
+    const r = await runChallenge({ code: 'export const x = 1;', tests: "test('x', () => eq(x, 1));", files: { 'ok.js': '', [nome!]: 'export const y = 2;' } });
+    eq(r, { fatal: `Arquivo de apoio com nome inválido: ${nome}`, logs: [] });
+    ok(!(await existe(alvo!)), `gravou ${alvo}`);
+  }
+  for (const nome of ['', 'a\\b.js', '..', 'pasta/', 'fetch-falso.js', './fetch-falso.js', 'seu-codigo.mjs']) {
+    const r = await runChallenge({ code: 'export const x = 1;', tests: "test('x', () => eq(x, 1));", files: { [nome]: 'export const y = 2;' } });
+    eq(r, { fatal: `Arquivo de apoio com nome inválido: ${nome}`, logs: [] });
+  }
+});
+
+test('runScript recusa o mesmo nome inválido, sem consertar o caminho', async () => {
+  const id = randomUUID();
+  const r = await runScript({ code: "console.log('rodou')", files: { [`../fora-${id}.js`]: 'x' } });
+  eq(r.exitCode, 1);
+  eq(r.stdout, '');
+  eq(r.stderr, `Arquivo de apoio com nome inválido: ../fora-${id}.js`);
+  eq(r.killed, false);
+  ok(!(await existe(path.join(RUNS_DIR, `fora-${id}.js`))));
+  const sombra = await runScript({ code: "console.log('rodou')", files: { 'fetch-falso.js': 'export const simularFetch = 1;' } });
+  eq([sombra.exitCode, sombra.stderr], [1, 'Arquivo de apoio com nome inválido: fetch-falso.js']);
+});
+
+test('runScript continua gravando arquivos de apoio válidos, inclusive em subpastas', async () => {
+  const r = await runScript({ code: "import { a } from './lib/a.js';\nconsole.log(a)", files: { 'lib/a.js': 'export const a = 42;' } });
+  eq([r.exitCode, r.stdout, r.stderr], [0, '42\n', '']);
+});
+
+test('runScript grava fetch-falso.js: exemplo e saída importam simularFetch', async () => {
+  const r = await runScript({
+    code: "import { simularFetch } from './fetch-falso.js';\nconst f = simularFetch({ '/oi': { texto: 'olá' } });\nconsole.log(await (await f('/oi')).text());",
+  });
+  eq([r.exitCode, r.stdout, r.stderr], [0, 'olá\n', '']);
+});
+
+test('runScript em CommonJS: require do fetch-falso.js também funciona', async () => {
+  const r = await runScript({
+    lang: 'cjs',
+    code: "const { simularFetch } = require('./fetch-falso.js');\nconst f = simularFetch({ '/oi': { json: { ok: true } } });\nf('/oi').then((r) => r.json()).then((j) => console.log(j.ok));",
+  });
+  eq([r.exitCode, r.stdout, r.stderr], [0, 'true\n', '']);
+});
+
+test('limparSobras apaga só as execuções antigas: as recentes podem ser de outro processo rodando agora', async () => {
+  const velha = path.join(RUNS_DIR, 'velha-' + randomUUID());
+  const nova = path.join(RUNS_DIR, 'nova-' + randomUUID());
+  await mkdir(velha, { recursive: true });
+  await mkdir(nova, { recursive: true });
+  const ontem = new Date(Date.now() - 24 * 3600_000);
+  await utimes(velha, ontem, ontem);
+  try {
+    await limparSobras();
+    ok(!(await existe(velha)));
+    ok(await existe(nova));
+  } finally {
+    // limparSobras(0) aqui apagaria também execuções de outros arquivos de teste rodando em paralelo
+    await rm(velha, { recursive: true, force: true });
+    await rm(nova, { recursive: true, force: true });
+  }
+});

@@ -38,8 +38,9 @@ export function putProgress(state: Progress, opts: { keepalive?: boolean } = {})
   return api('/api/progress', { method: 'PUT', body, keepalive }, opts.keepalive ? undefined : LIMITE_MS);
 }
 
-export const runTests = (code: string, tests: string): Promise<ChallengeResult> =>
-  api('/api/run', { method: 'POST', body: JSON.stringify({ code, tests }) });
+/** `files`: os arquivos de apoio do desafio, gravados ao lado do código do aluno. */
+export const runTests = (code: string, tests: string, files?: Record<string, string>): Promise<ChallengeResult> =>
+  api('/api/run', { method: 'POST', body: JSON.stringify({ code, tests, files }) });
 
 export const exec = (i: {
   code: string;

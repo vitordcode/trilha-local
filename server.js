@@ -2,11 +2,11 @@
 // Servidor local da Trilha Web: serve a interface e executa seu código no Node de verdade.
 // Só aceita conexões de 127.0.0.1: ele roda qualquer código que receber.
 import { createServer } from 'node:http';
-import { readFile, writeFile, rename, mkdir, stat, rm, copyFile } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdir, stat, copyFile } from 'node:fs/promises';
 import { constants as fsConstants, createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
-import { runChallenge, runScript, RUNS_DIR } from './lib/runner.js';
+import { limparSobras, runChallenge, runScript } from './lib/runner.js';
 import { arquivoSandbox } from './lib/tela/sandbox.js';
 
 // 22.18 é a primeira versão que roda .ts sem flag (o conteúdo e o verificador são TypeScript).
@@ -197,9 +197,12 @@ async function handle(req, res) {
       return sendJson(res, 200, { ok: true });
     }
     case 'POST /api/run': {
-      const { code, tests } = await readJson(req);
+      const { code, tests, files } = await readJson(req);
       if (typeof code !== 'string' || typeof tests !== 'string') throw new HttpError(422, 'Envie code e tests');
-      return sendJson(res, 200, await limited(() => runChallenge({ code, tests })));
+      // arquivos de apoio: { nome: conteúdo }, só texto; os nomes o runner confere
+      const textos = files !== null && typeof files === 'object' && !Array.isArray(files) && Object.values(files).every((v) => typeof v === 'string');
+      if (files !== undefined && !textos) throw new HttpError(422, 'Envie files como { nome: conteúdo }');
+      return sendJson(res, 200, await limited(() => runChallenge({ code, tests, files })));
     }
     case 'POST /api/exec': {
       const { code, lang, args, env, files } = await readJson(req);
@@ -247,7 +250,7 @@ if (DEV) {
   vite = await createVite({ root: ROOT, server: { middlewareMode: true, ws: { server } }, appType: 'spa' });
 }
 
-await rm(RUNS_DIR, { recursive: true, force: true }); // sobras de execuções interrompidas
+await limparSobras(); // sobras de execuções interrompidas (as recentes podem ser de outro processo rodando agora)
 server.listen(PORT, HOST, () => {
   console.log(`\n  Trilha Web rodando em http://localhost:${PORT}${DEV ? ' (dev)' : ''}`);
   console.log(`  Node ${process.version} · progresso em ${path.relative(process.cwd(), DATA_FILE) || DATA_FILE}`);

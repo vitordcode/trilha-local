@@ -76,6 +76,27 @@ test('DELETE e PATCH em /api/* sem x-trilha → 403 (as rotas futuras já nascem
   eq((await fetch(`${base}/api/progress`, { method: 'DELETE', headers: { 'x-trilha': '1' } })).status, 404);
 });
 
+function run(corpo: object) {
+  return fetch(`${base}/api/run`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-trilha': '1' }, body: JSON.stringify(corpo) });
+}
+
+test('/api/run repassa os arquivos de apoio ao desafio', async () => {
+  const r = await run({
+    code: "import { lista } from './tarefas.js';\nexport const total = () => lista.length;",
+    tests: "test('total', () => eq(total(), 2));",
+    files: { 'tarefas.js': 'export const lista = [1, 2];' },
+  });
+  eq(r.status, 200);
+  eq(((await r.json()) as { results: unknown }).results, [{ name: 'total', pass: true }]);
+});
+
+test('/api/run com files que não é um objeto de textos → 422', async () => {
+  for (const files of [['tarefas.js'], { 'tarefas.js': 1 }, 'tarefas.js']) {
+    const r = await run({ code: '', tests: '', files });
+    eq(r.status, 422, JSON.stringify(files));
+  }
+});
+
 test('Origin null é recusado', async () => {
   const r = await fetch(`${base}/api/run`, { method: 'POST', headers: { origin: 'null', 'x-trilha': '1', 'content-type': 'application/json' }, body: '{}' });
   eq(r.status, 403);

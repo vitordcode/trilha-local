@@ -155,6 +155,22 @@ test('exemplo com tela: a página carrega sem fatal e sem erro no console', asyn
   ok(/ReferenceError/.test(r.problems[0]!.msg) && /8 s/.test(r.problems[1]!.msg), JSON.stringify(r.problems));
 });
 
+test('desafio com arquivos de apoio: a solução e o código inicial rodam com eles', async () => {
+  const pedidos: Parameters<VerifyCtx['runChallenge']>[0][] = [];
+  const ctx = ctxFalso({
+    async runChallenge(i) {
+      pedidos.push(i);
+      const pass = i.code === 'solucao';
+      return { results: [{ name: 't', pass, ...(pass ? {} : { error: 'não' }) }], logs: [] };
+    },
+  });
+  const files = { 'tarefas.js': 'export const lista = [];' };
+  const desafio: Exercise = { id: 'm01-d', type: 'desafio', prompt: 'p', starter: 'inicial', tests: 't', solution: 'solucao', files, nivel: 1, refs: [] };
+  const r = await verificarExecucao(soCom(desafio), ctx, 'm01');
+  eq(r.problems, []);
+  eq(pedidos, [{ code: 'solucao', tests: 't', files }, { code: 'inicial', tests: 't', files }]);
+});
+
 // npm run verificar -- mXX: a estrutura também é conferida, só que filtrada para o módulo
 test('só um módulo: a estrutura confere o módulo pedido e deixa os outros de fora', () => {
   const c = semEtapa('m03');

@@ -6,6 +6,11 @@ export interface DesafioEx extends ExBase {
   starter: string;
   tests: string;
   solution: string;
+  /**
+   * Arquivos de apoio, só de leitura: gravados ao lado do código do aluno (seu-codigo.js), que importa com
+   * `import { x } from './tarefas.js'`. Os testes também importam. Nome relativo, sem `..`.
+   */
+  files?: Record<string, string>;
 }
 
 export const def: FormatDef<'desafio'> = {

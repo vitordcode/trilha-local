@@ -65,6 +65,18 @@ test('o PUT do pagehide (keepalive), /api/run e /api/exec ficam sem limite', asy
   eq(chamadas[0]!.init.keepalive, true);
 });
 
+test('runTests manda os arquivos de apoio junto do código e dos testes', async () => {
+  const chamadas = servidor();
+  await runTests('código', 'testes', { 'tarefas.js': 'export const lista = [];' });
+  await runTests('código', 'testes');
+  eq(chamadas.map((c) => [c.path, c.init.method, c.init.headers]), [
+    ['/api/run', 'POST', { 'content-type': 'application/json', 'x-trilha': '1' }],
+    ['/api/run', 'POST', { 'content-type': 'application/json', 'x-trilha': '1' }],
+  ]);
+  eq(JSON.parse(String(chamadas[0]!.init.body)), { code: 'código', tests: 'testes', files: { 'tarefas.js': 'export const lista = [];' } });
+  eq(JSON.parse(String(chamadas[1]!.init.body)), { code: 'código', tests: 'testes' });
+});
+
 test('servidor que não responde: a leitura do progresso falha quando o tempo acaba', async () => {
   const r = relogio();
   servidor(async (_path, init) => travado(init));

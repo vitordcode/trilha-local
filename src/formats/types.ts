@@ -26,7 +26,7 @@ export function execLang(code: string, lang?: string): 'cjs' | 'mjs' {
 }
 
 export interface VerifyCtx {
-  runChallenge(i: { code: string; tests: string }): Promise<ChallengeResult>;
+  runChallenge(i: { code: string; tests: string; files?: Record<string, string> }): Promise<ChallengeResult>;
   runScript(i: { code: string; lang: 'mjs' | 'cjs'; args?: string[]; env?: Record<string, string>; files?: Record<string, string> }): Promise<ScriptResult>;
   /** null quando o código compila; senão, a mensagem do erro. JS pelo `node --check`; CSS pelo lightningcss. */
   checkSyntax(code: string, lang: 'mjs' | 'cjs' | 'css'): Promise<string | null>;
