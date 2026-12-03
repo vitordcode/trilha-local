@@ -128,7 +128,7 @@ Object.keys(casa);      // [ 'nome' ]
 JSON.stringify(casa);   // {"nome":"Casa"}
 ´´´
 
-- O ´#´ faz parte do nome, e o campo é declarado no corpo da classe antes de ser usado.
+- O ´#´ faz parte do nome, e o campo é declarado no corpo da classe. Declarado sem valor, como o ´#nome;´ logo abaixo, ele começa ´undefined´.
 - Fora da classe, ´casa.#tarefas´ nem roda: o arquivo para antes da primeira linha, com ´SyntaxError: Private field '#tarefas' must be declared in an enclosing class´.
 - O campo não aparece no ´Object.keys´, no ´JSON.stringify´ nem no ´in´. Já um ´_tarefas´, com sublinhado, é só um combinado entre pessoas: aparece em todo lugar, e qualquer código troca.
 - Quem usa o ´Projeto´ mexe pelos métodos. Se a lista virar um ´Map´ amanhã, nada fora da classe muda.
@@ -164,7 +164,7 @@ casa.nome;          // 'Casa'
 casa.nome = '';     // TypeError: o projeto precisa de um nome
 ´´´
 
-Um ´get´ sem ´set´ é só de leitura: ´casa.total = 5´ lança ´TypeError: Cannot set property total of #<Projeto> which has only a getter´. E o ´get´ fica na classe, e não no objeto: o ´JSON.stringify´ não o mostra.
+Um ´get´ sem ´set´ é só de leitura: num módulo (como os arquivos com ´import´ e ´export´) ou dentro de uma classe, ´casa.total = 5´ lança ´TypeError: Cannot set property total of #<Projeto> which has only a getter´. Num script comum, fora desses lugares, a atribuição é ignorada em silêncio. E o ´get´ fica na classe, e não no objeto: o ´JSON.stringify´ não o mostra.
 
 ### ´static´: criar a partir do JSON
 
@@ -402,13 +402,13 @@ console.log(viagem.progresso);`,
 | a mesma tarefa, depois de ´concluir()´ | ´concluida´ ´true´ e ´atrasada´ ´false´ |
 | ´new Tarefa('Ler', new Date('2999-01-01')).atrasada´ | ´false´ |
 | ´new Tarefa('Ler').atrasada´ | ´false´: sem prazo, a tarefa nunca atrasa |
-| ´Object.keys(tarefa)´, depois de ´concluir()´ | só os campos públicos, sem nada da conclusão |
+| ´Object.keys(tarefa)´ e ´JSON.stringify(tarefa)´, antes e depois de ´concluir()´ | iguais: a conclusão não aparece de fora |
 | ´Tarefa.de({ titulo: 'Ler', prazo: '2026-12-10' })´ | uma ´Tarefa´ com o ´prazo´ igual a ´new Date('2026-12-10')´ |
 | ´Tarefa.de({ titulo: '   ' })´ | lança um erro |
 
-Os prazos dos testes ficam longe de hoje (2001 e 2999), então a hora atual pode vir do próprio sistema, com ´new Date()´. A próxima lição mostra como testar com um relógio que o teste controla.`,
+Os testes usam prazos longe de hoje (2001 e 2999) e prazos a um minuto da hora atual, antes e depois: a hora de agora vem do próprio sistema, com ´new Date()´, lida a cada vez. A próxima lição mostra como testar com um relógio que o teste controla.`,
           dicas: [
-            'Comece pelo `constructor`: ele guarda o título e o prazo, com `null` como valor padrão do parâmetro. O campo privado é declarado no corpo da classe, antes do `constructor`, e só o `concluir()` o preenche.',
+            'Comece pelo `constructor`: ele guarda o título e o prazo, com `null` como valor padrão do parâmetro. O campo privado é declarado no corpo da classe, antes do `constructor`, já com o valor inicial, `#concluidaEm = null` (declarado sem valor, ele começaria `undefined`), e só o `concluir()` o preenche.',
             '`concluida` e `atrasada` são `get`: lidos sem parênteses e calculados a cada leitura, a partir do campo privado e do prazo. Guardado num campo, o valor não acompanharia o `concluir()` nem a passagem do tempo. Um `Date` se compara com `<` direto, mas confira antes se há prazo: `null < new Date()` dá `true`.',
             'O `static de(json)` confere o título primeiro (`typeof` e `trim()`) e lança um `Error` quando ele não serve. Depois cria a tarefa com `new`, convertendo o prazo só quando ele vem, e usa o próprio `concluir()` na tarefa que já chega concluída, antes de devolvê-la.',
           ],
@@ -450,9 +450,10 @@ Os prazos dos testes ficam longe de hoje (2001 e 2999), então a hora atual pode
     return tarefa;
   }
 }`,
-          tests: c`// Os prazos dos testes ficam longe de hoje: a hora atual pode vir do sistema (new Date()).
+          tests: c`// Os prazos dos testes ficam longe de hoje, ou a um minuto da hora atual: a hora de agora vem do sistema (new Date()).
 const $PASSADO = '2001-01-01';
 const $FUTURO = '2999-01-01';
+const $UM_MINUTO = 60_000;
 
 const $mostrar = (v) => {
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? 'uma data inválida (Invalid Date)' : 'new Date(\'' + v.toISOString() + '\')';
@@ -484,29 +485,59 @@ const $rodar = (oQue, fn) => {
 
 const $classe = () => ok(typeof Tarefa === 'function', 'declare a classe Tarefa: class Tarefa { … }');
 
-// Cria a tarefa pelo constructor, com ou sem o prazo.
+// Vira true quando uma tarefa nova vem sem conclusão: daí em diante, uma tarefa nova concluída é sinal de que
+// a conclusão de outra passou para ela.
+let $jaVeioAberta = false;
+
+// Cria a tarefa pelo constructor, com ou sem o prazo, e confere que ela não vem concluída.
 const $nova = (titulo, prazo) => {
   $classe();
   const chamada = 'new Tarefa(' + $mostrar(titulo) + (prazo === undefined ? '' : ', ' + $mostrar(prazo)) + ')';
   const t = $rodar(chamada, () => (prazo === undefined ? new Tarefa(titulo) : new Tarefa(titulo, prazo)));
-  // Uma tarefa nova nunca vem concluída; se vier, a conclusão ficou fora da classe, dividida entre as tarefas.
-  let concluida = false;
+  if (typeof Object.getOwnPropertyDescriptor(Tarefa.prototype, 'concluida')?.get !== 'function') return t;
+  let concluida;
   try {
-    if (typeof Object.getOwnPropertyDescriptor(Tarefa.prototype, 'concluida')?.get === 'function') concluida = t.concluida;
-  } catch {}
-  if (concluida === true) throw new Error(chamada + ' já veio concluída: a conclusão ficou fora da classe, e todas as tarefas dividem a mesma. Guarde a data num campo privado de cada tarefa, #concluidaEm, declarado no corpo da classe');
-  return t;
+    concluida = t.concluida;
+  } catch {
+    return t;
+  }
+  if (concluida !== true) {
+    $jaVeioAberta = true;
+    return t;
+  }
+  if ($jaVeioAberta) throw new Error(chamada + ' já veio concluída, e as primeiras tarefas dos testes vinham sem conclusão: o concluir() de outra tarefa passou para esta. A conclusão ficou fora da tarefa (numa variável fora da classe ou num static), e todas dividem a mesma. Guarde a data num campo privado de cada tarefa, #concluidaEm = null, declarado no corpo da classe');
+  throw new Error(chamada + ' já veio concluída, antes de qualquer concluir(): o get concluida deu true numa tarefa nova. Um campo privado declarado sem valor começa undefined (e undefined !== null dá true): dê o valor inicial na declaração, #concluidaEm = null');
 };
 
 // Confere que nome é um get da classe (get nome() { … }), e não um método nem um campo guardado na tarefa.
 const $conferirGet = (nome, tarefa) => {
   const d = Object.getOwnPropertyDescriptor(Tarefa.prototype, nome);
   if (d && typeof d.value === 'function') throw new Error(nome + ' é um método, e aqui ele é um get: escreva get ' + nome + '() { … }, que se lê sem parênteses (tarefa.' + nome + ', e não tarefa.' + nome + '())');
+  if (!d?.get && typeof tarefa?.[nome] === 'function' && Object.hasOwn(tarefa, nome)) throw new Error(nome + ' é uma função guardada num campo (' + nome + ' = () => …), e aqui ele é um get: escreva get ' + nome + '() { … } no corpo da classe, que se lê sem parênteses');
   if (!d?.get && Object.hasOwn(tarefa, nome)) throw new Error(nome + ' é um campo guardado na tarefa, e aqui ele é um get: um valor guardado não acompanha o concluir() nem a passagem do tempo. Escreva get ' + nome + '() { … }, calculado a cada leitura');
   ok(typeof d?.get === 'function', 'declare o get ' + nome + ' na classe: get ' + nome + '() { return … }');
 };
 
-const $ler = (tarefa, nome) => $rodar('ler tarefa.' + nome, () => tarefa[nome]);
+// Lê um dos get (concluida ou atrasada): confere que é um get e que devolve true ou false.
+const $ler = (tarefa, nome) => {
+  $conferirGet(nome, tarefa);
+  const v = $rodar('ler tarefa.' + nome, () => tarefa[nome]);
+  ok(typeof v === 'boolean', nome + ' precisa ser true ou false, e veio ' + $mostrar(v) + (v === undefined ? ' (faltou o return no get ' + nome + '?)' : ': devolva o resultado de uma comparação (como this.#concluidaEm !== null), e não um valor guardado'));
+  return v;
+};
+
+// Tudo o que se vê de fora da tarefa: cada campo próprio (também os não enumeráveis e os Symbol), com o valor e o JSON dele.
+const $json = (v) => {
+  try {
+    return JSON.stringify(v);
+  } catch {
+    return String(v);
+  }
+};
+const $porFora = (t) => new Map(Reflect.ownKeys(t).map((k) => {
+  const v = Object.getOwnPropertyDescriptor(t, k).value;
+  return [k, { v, json: $json(v) }];
+}));
 
 const $concluir = (tarefa) => {
   ok(typeof tarefa.concluir === 'function', 'declare o método concluir() na classe');
@@ -545,14 +576,21 @@ test('concluir() marca a tarefa, e concluida é um get', () => {
   eq($ler(t, 'concluida'), true, 'depois de concluir(), concluida é true: o get confere o campo privado que o concluir() preencheu');
 });
 
+// Pelo comportamento, qualquer que seja o nome: o concluir() não pode mudar nada que se veja de fora da tarefa.
 test('a data da conclusão fica num campo privado (#)', () => {
   const t = $nova('Pagar a conta de luz', new Date($FUTURO));
+  const antes = $porFora(t);
+  const jsonAntes = $json(t);
   $concluir(t);
-  const publicos = Object.keys(t).filter((k) => /conclu/i.test(k));
-  ok(publicos.length === 0, 'a conclusão está num campo público (' + publicos.join(', ') + '): ele aparece no Object.keys e no JSON, e qualquer código de fora o troca. Guarde a data num campo privado, #concluidaEm, declarado no corpo da classe (um _ no começo do nome é só um combinado, e não esconde nada)');
-  ok(!/conclu/i.test(JSON.stringify(t)), 'o JSON.stringify da tarefa mostra a conclusão (' + JSON.stringify(t) + '): guarde a data num campo privado, #concluidaEm');
-  ok(!('concluidaEm' in t), '"concluidaEm" in tarefa deu true: a data da conclusão aparece de fora. Ela fica num campo privado, #concluidaEm, lido só dentro da classe');
-  ok(t.concluidaEm === undefined, 'tarefa.concluidaEm devolveu ' + $mostrar(t.concluidaEm) + ': de fora da classe, a data não aparece. Use o campo privado #concluidaEm');
+  const depois = $porFora(t);
+  const mudaram = [...new Set([...antes.keys(), ...depois.keys()])].filter((k) => {
+    const a = antes.get(k);
+    const d = depois.get(k);
+    return !a || !d || !Object.is(a.v, d.v) || a.json !== d.json;
+  }).map(String);
+  ok(mudaram.length === 0, 'o concluir() mudou ' + (mudaram.length === 1 ? 'o campo público ' : 'os campos públicos ') + mudaram.join(', ') + ' da tarefa: um campo público aparece no Object.keys e no JSON, e qualquer código de fora o troca. Guarde a data da conclusão num campo privado, #concluidaEm, declarado no corpo da classe (um _ no começo do nome é só um combinado, e não esconde nada)');
+  const jsonDepois = $json(t);
+  ok(jsonAntes === jsonDepois, 'o JSON.stringify da tarefa mudou com o concluir() (antes ' + jsonAntes + ', depois ' + jsonDepois + '): a conclusão aparece de fora. Guarde a data num campo privado, #concluidaEm, lido só dentro da classe');
 });
 
 test('atrasada é um get: tem prazo, o prazo passou e a tarefa não foi concluída', () => {
@@ -561,6 +599,10 @@ test('atrasada é um get: tem prazo, o prazo passou e a tarefa não foi concluí
   eq($ler(vencida, 'atrasada'), true, 'com o prazo em 2001, a tarefa está atrasada: compare o prazo com a hora de agora');
   const noPrazo = $nova('Renovar o passaporte', new Date($FUTURO));
   eq($ler(noPrazo, 'atrasada'), false, 'com o prazo em 2999, a tarefa não está atrasada: compare o prazo com a hora de agora (new Date()), e não com uma data fixa');
+  const venceuAgora = $nova('Responder o e-mail', new Date(Date.now() - $UM_MINUTO));
+  eq($ler(venceuAgora, 'atrasada'), true, 'com o prazo 1 minuto atrás, a tarefa está atrasada: compare o prazo com a hora de agora, lida a cada leitura (new Date() ou Date.now()), e não com uma data fixa');
+  const venceLogo = $nova('Ligar para o banco', new Date(Date.now() + $UM_MINUTO));
+  eq($ler(venceLogo, 'atrasada'), false, 'com o prazo daqui a 1 minuto, a tarefa ainda não está atrasada: compare o prazo com a hora de agora, lida a cada leitura (new Date() ou Date.now()), e não com uma data fixa');
   const semPrazo = $nova('Comprar pão');
   eq($ler(semPrazo, 'atrasada'), false, 'sem prazo, a tarefa nunca está atrasada: confira se há prazo antes de comparar (null < new Date() dá true, porque o null vira 0 na comparação)');
   $concluir(vencida);
@@ -672,7 +714,7 @@ aviso.enviar();   // 'para bia: URGENTE até 11h: servidor fora do ar'
 
 ### Quando a herança atrapalha: o relógio
 
-A ´Tarefa´ da lição 1 lê a hora do sistema no ´get atrasada´, e os testes dela usavam prazos em 2001 e 2999, longe de hoje. Mas como testar "o lembrete venceu há um minuto", ou "o cronômetro contou 25 minutos"? O relógio do computador não para, e o teste não manda nele.
+A ´Tarefa´ da lição 1 lê a hora do sistema no ´get atrasada´, e os testes dela só usavam prazos longe de hoje, ou a um minuto da hora atual. Mas como testar "o lembrete vence às 10h e, às 10h01, já venceu", ou "o cronômetro contou 25 minutos"? O relógio do computador não para, e o teste não manda nele.
 
 Uma saída com herança é uma subclasse só para o teste, que troca o jeito de pegar a hora:
 
@@ -699,7 +741,7 @@ class LembreteDeTeste extends Lembrete {
 }
 ´´´
 
-Funciona, mas cada classe que lê a hora precisa de uma irmã de teste, e um ´LembreteRecorrente extends Lembrete´ amanhã precisaria de outra. A hora fica parada, a não ser que você escreva mais uma subclasse. E a subclasse depende de como a classe de cima foi escrita por dentro: se o ´get vencido´ trocar o ´this.agora()´ por um ´new Date()´, o teste continua passando sem conferir nada.
+Funciona, mas cada classe que lê a hora precisa de uma irmã de teste, e um ´LembreteRecorrente extends Lembrete´ amanhã precisaria de outra. A hora fica parada, a não ser que você escreva mais uma subclasse. E a subclasse depende de como a classe de cima foi escrita por dentro: se o ´get vencido´ trocar o ´this.agora()´ por um ´new Date()´, a troca da subclasse deixa de valer, e o teste volta a depender da data real do computador. A composição, logo abaixo, tem o mesmo risco quando a classe lê a hora por conta própria: ela só fica testável se **toda** leitura da hora passar pelo relógio recebido.
 
 ### Compor: receber o que a classe usa
 
@@ -949,7 +991,7 @@ Toda leitura da hora passa pelo relógio recebido.`,
 
 Os testes também conferem que dois cronômetros não dividem o tempo e que ´new Cronometro()´, sem relógio, funciona.`,
           dicas: [
-            'O cronômetro guarda três coisas em campos privados: o relógio (como o `#relogio` do `Lembrete` da teoria), a hora em que o trecho atual começou (ou `null`, quando está parado) e quantos milissegundos os trechos já pausados somam.',
+            'O cronômetro guarda três coisas em campos privados: o relógio (como o `#relogio` do `Lembrete` da teoria, preenchido no `constructor`), a hora em que o trecho atual começou (`#inicio = null`: parado) e quantos milissegundos os trechos já pausados somam (`#acumulado = 0`). Dê o valor inicial na declaração: um campo privado declarado sem valor começa `undefined`, e `undefined + 5` dá `NaN`.',
             'Subtrair dois `Date` dá a diferença em milissegundos: `this.#relogio.agora() - this.#inicio`. Um minuto tem 60 000 ms. Some milissegundos e só divida e arredonde no `get minutos`: arredondar cada trecho perde os segundos.',
             '`rodando` é `this.#inicio !== null`. O `iniciar()` só guarda a hora quando está parado; o `pausar()` só soma quando está rodando, e volta o início para `null`. No `get minutos`, o trecho que está rodando entra na conta com a hora de agora, sem pausar nada.',
           ],
@@ -993,18 +1035,37 @@ class Cronometro {
     return Math.floor(total / 60_000);
   }
 }`,
-          tests: c`// O relógio dos testes: parado em 2001, longe de hoje, e só anda quando o teste manda (avancar).
+          tests: c`// O Date de verdade, e um espião dele que conta as leituras da hora do sistema (Date.now(), new Date() sem
+// argumentos e Date()). O espião só fica no lugar do Date durante as chamadas ao seu código (no $rodar).
+const $Date = Date;
+let $leiturasDoSistema = 0;
+const $DateEspiao = new Proxy($Date, {
+  construct(alvo, args, novoAlvo) {
+    if (args.length === 0) $leiturasDoSistema++;
+    return Reflect.construct(alvo, args, novoAlvo === $DateEspiao ? alvo : novoAlvo);
+  },
+  apply(alvo, self, args) {
+    $leiturasDoSistema++;
+    return Reflect.apply(alvo, self, args);
+  },
+  get(alvo, nome) {
+    if (nome === 'now') return () => { $leiturasDoSistema++; return $Date.now(); };
+    return Reflect.get(alvo, nome, alvo);
+  },
+});
+
+// O relógio dos testes: parado em 2001, longe de hoje, e só anda quando o teste manda (avancar).
 // Ele conta as leituras, para saber se o cronômetro pergunta a hora a ele.
 class $RelogioFalso {
   #atual;
   leituras = 0;
 
   constructor(inicio) {
-    this.#atual = new Date(inicio).getTime();
+    this.#atual = new $Date(inicio).getTime();
   }
 
   agora() {
-    const hora = new Date(this.#atual);
+    const hora = new $Date(this.#atual);
     this.leituras++;
     return hora;
   }
@@ -1031,12 +1092,15 @@ const $porque = (e) => {
   return ': o código usou um valor que não é o esperado, como undefined';
 };
 
-// Roda uma chamada do seu código (descrita em oQue) e explica em português um erro que escapar dela.
+// Roda uma chamada do seu código (descrita em oQue), com o Date espiado, e explica em português um erro que escapar dela.
 const $rodar = (oQue, fn) => {
+  globalThis.Date = $DateEspiao;
   try {
     return fn();
   } catch (e) {
     throw new Error(oQue + ' lançou um erro (' + $msg(e) + ')' + $porque(e));
+  } finally {
+    globalThis.Date = $Date;
   }
 };
 
@@ -1045,30 +1109,43 @@ const $classe = () => ok(typeof Cronometro === 'function', 'declare a classe Cro
 // Um cronômetro novo, com um relógio falso parado em 3 de fevereiro de 2001, às 9h.
 const $novo = (relogio = new $RelogioFalso('2001-02-03T09:00:00Z')) => {
   $classe();
+  $leiturasDoSistema = 0;
   const c = $rodar('new Cronometro(relogio)', () => new Cronometro(relogio));
   $conferirZerado(c);
   return { c, relogio };
 };
 
-// Um cronômetro novo começa parado e zerado; se não, o estado ficou fora da classe, dividido entre os cronômetros.
+// Vira true quando um cronômetro novo vem parado e zerado: daí em diante, um cronômetro novo rodando, ou com
+// minutos, é sinal de que o estado de outro passou para ele.
+let $jaVeioZerado = false;
+
+// Um cronômetro novo começa parado e zerado. Se não: NaN é campo sem valor inicial; o resto, campo sem valor
+// inicial ou estado dividido entre os cronômetros, conforme os primeiros cronômetros dos testes.
 const $conferirZerado = (c) => {
   const temGet = (nome) => typeof Object.getOwnPropertyDescriptor(Cronometro.prototype, nome)?.get === 'function';
   let rodando = false;
   let minutos = 0;
   try {
-    if (temGet('rodando')) rodando = c.rodando;
-    if (temGet('minutos')) minutos = c.minutos;
+    if (temGet('rodando')) rodando = $rodar('ler cronometro.rodando', () => c.rodando);
+    if (temGet('minutos')) minutos = $rodar('ler cronometro.minutos', () => c.minutos);
   } catch {
     return;
   }
-  if (rodando !== true && (typeof minutos !== 'number' || minutos === 0)) return;
-  throw new Error('um cronômetro novo já veio ' + (rodando === true ? 'rodando' : 'com ' + minutos + ' minutos') + ': o estado ficou fora da classe, e todos os cronômetros dividem o mesmo. Guarde o início e o total em campos privados de cada cronômetro (#inicio, #acumulado), declarados no corpo da classe');
+  if (Number.isNaN(minutos)) throw new Error('um cronômetro novo marca NaN minutos: a conta usou um valor undefined. Um campo privado declarado sem valor começa undefined, e undefined + número dá NaN: dê o valor inicial na declaração (#inicio = null, #acumulado = 0)');
+  if (rodando !== true && (typeof minutos !== 'number' || minutos === 0)) {
+    $jaVeioZerado = true;
+    return;
+  }
+  const como = rodando === true ? 'rodando' : 'com ' + minutos + ' minutos';
+  if ($jaVeioZerado) throw new Error('um cronômetro novo já veio ' + como + ', e os primeiros cronômetros dos testes vinham parados e zerados: o estado de um cronômetro passou para outro. O início e o total ficaram fora do cronômetro (em variáveis fora da classe ou num static), e todos dividem os mesmos. Guarde-os em campos privados de cada cronômetro, #inicio = null e #acumulado = 0, declarados no corpo da classe');
+  throw new Error('um cronômetro novo já veio ' + como + ', antes de qualquer iniciar(): um campo privado declarado sem valor começa undefined (e undefined !== null dá true). Dê o valor inicial na declaração: #inicio = null e #acumulado = 0');
 };
 
 // Confere que nome é um get da classe (get nome() { … }), e não um método nem um campo guardado no cronômetro.
 const $conferirGet = (nome, c) => {
   const d = Object.getOwnPropertyDescriptor(Cronometro.prototype, nome);
   if (d && typeof d.value === 'function') throw new Error(nome + ' é um método, e aqui ele é um get: escreva get ' + nome + '() { … }, que se lê sem parênteses (cronometro.' + nome + ')');
+  if (!d?.get && typeof c?.[nome] === 'function' && Object.hasOwn(c, nome)) throw new Error(nome + ' é uma função guardada num campo (' + nome + ' = () => …), e aqui ele é um get: escreva get ' + nome + '() { … } no corpo da classe, que se lê sem parênteses');
   if (!d?.get && Object.hasOwn(c, nome)) throw new Error(nome + ' é um campo guardado no cronômetro, que qualquer código de fora troca e que não acompanha o relógio: escreva get ' + nome + '() { … }, calculado a cada leitura a partir dos campos privados');
   ok(typeof d?.get === 'function', 'declare o get ' + nome + ' na classe: get ' + nome + '() { return … }');
 };
@@ -1087,23 +1164,29 @@ const $rodando = (c, esperado, quando) => {
   eq($rodar('ler cronometro.rodando', () => c.rodando), esperado, quando + 'rodando precisa ser ' + esperado);
 };
 
-// Lê cronometro.minutos e confere o valor; quando não bate, diz o motivo provável.
+// Com o cronômetro rodando, o get minutos que não pergunta a hora ao relógio deixa o trecho atual de fora.
+const $NAO_LEU = ': com o cronômetro rodando, o get minutos não perguntou a hora ao relógio. O trecho que está rodando entra na conta com a hora de agora (this.#relogio.agora() menos o início), lida a cada leitura, e não guardada antes';
+
+// Lê cronometro.minutos e confere o valor; quando não bate, diz o motivo pelo que o cronômetro fez:
+// - não leu o relógio recebido: só usou o do sistema;
+// - leu o relógio recebido e também o do sistema: misturou os dois;
+// - milhões de minutos sem ler o do sistema: subtraiu um início vazio (null ou 0) da hora do relógio;
+// - NaN: um campo sem valor inicial.
+// A dica pode ser uma função de (minutos, se o get leu o relógio), para escolher a causa pelo valor.
 const $minutos = (c, relogio, esperado, quando, dica = '') => {
   $conferirGet('minutos', c);
+  const leiturasAntes = relogio.leituras;
   const m = $rodar('ler cronometro.minutos', () => c.minutos);
+  const leu = relogio.leituras > leiturasAntes;
   if (m === esperado) return;
   ok(typeof m === 'number', quando + 'minutos precisa ser um número, e veio ' + $mostrar(m) + (m === undefined ? ' (faltou o return no get minutos?)' : ''));
-  if (relogio.leituras === 0) throw new Error(quando + 'minutos deu ' + m + ', e o esperado é ' + esperado + ': o cronômetro nunca chamou relogio.agora(). Leia a hora do relógio recebido no constructor (this.#relogio.agora()), e não de Date.now() nem de new Date(): o relógio dos testes está parado em 2001 e só anda quando o teste manda');
-  if (Math.abs(m) > 1e6) {
-    // Dois jeitos de dar milhões de minutos: a hora menos um início null (sobra a hora do relógio desde 1970)
-    // ou a mistura dos dois relógios (sobra a distância de 2001 até hoje). Fica o mais perto do valor.
-    const horaFalsa = relogio.agora().getTime();
-    relogio.leituras--;
-    const semInicio = Math.abs(Math.abs(m) - horaFalsa / 60_000) < Math.abs(Math.abs(m) - (Date.now() - horaFalsa) / 60_000);
-    if (semInicio) throw new Error(quando + 'minutos deu ' + m + ', e o esperado é ' + esperado + (dica || ': o cronômetro somou um trecho que não tinha começado') + ' (sem início, a conta faz a hora menos null, e o null vira 0: sobra a hora inteira do relógio, em minutos desde 1970)');
-    throw new Error(quando + 'minutos deu ' + m + ', e o esperado é ' + esperado + ': o cronômetro misturou o relógio recebido, parado em 2001, com o do sistema (Date.now() ou new Date()). Toda leitura da hora passa pelo relógio recebido');
-  }
-  throw new Error(quando + 'minutos precisa dar ' + esperado + ', e deu ' + m + dica);
+  const deu = quando + 'minutos deu ' + m + ', e o esperado é ' + esperado;
+  if (Number.isNaN(m)) throw new Error(deu + ': a conta usou um valor undefined. Um campo privado declarado sem valor começa undefined, e undefined + número dá NaN: dê o valor inicial na declaração (#inicio = null, #acumulado = 0)');
+  if (relogio.leituras === 0) throw new Error(deu + ': o cronômetro nunca chamou relogio.agora(). Leia a hora do relógio recebido no constructor (this.#relogio.agora()), e não de Date.now() nem de new Date(): o relógio dos testes está parado em 2001 e só anda quando o teste manda');
+  if ($leiturasDoSistema > 0) throw new Error(deu + ': o cronômetro leu a hora do sistema (Date.now() ou new Date()) junto com a do relógio recebido, parado em 2001. Toda leitura da hora passa pelo relógio recebido: this.#relogio.agora()');
+  const texto = typeof dica === 'function' ? dica(m, leu) : dica;
+  if (Math.abs(m) > 1e6) throw new Error(deu + (texto || ': o cronômetro somou um trecho que não tinha começado') + ' (a conta fez a hora menos um início vazio, null ou 0, e sobrou a hora inteira do relógio, em minutos desde 1970)');
+  throw new Error(quando + 'minutos precisa dar ' + esperado + ', e deu ' + m + texto);
 };
 
 test('começa parado, com zero minutos', () => {
@@ -1117,7 +1200,7 @@ test('conta os minutos do relógio recebido enquanto roda', () => {
   $iniciar(c);
   $rodando(c, true, 'depois de iniciar(), ');
   relogio.avancar(25);
-  $minutos(c, relogio, 25, 'depois de iniciar() e de o relógio andar 25 minutos, ', ': conte do início do trecho até a hora de agora, mesmo sem pausar');
+  $minutos(c, relogio, 25, 'depois de iniciar() e de o relógio andar 25 minutos, ', (m, leu) => (leu ? ': conte do início do trecho até a hora de agora, mesmo sem pausar' : $NAO_LEU));
 });
 
 test('pausar() para de contar e guarda o que já foi contado', () => {
@@ -1141,7 +1224,11 @@ test('iniciar() rodando e pausar() parado não mudam nada', () => {
   relogio.avancar(3);
   $iniciar(c);
   relogio.avancar(2);
-  $minutos(c, relogio, 5, 'com iniciar(), 3 minutos, iniciar() de novo e mais 2 minutos, ', ': o segundo iniciar() recomeçou o trecho. Só guarde a hora do início quando o cronômetro estiver parado');
+  $minutos(c, relogio, 5, 'com iniciar(), 3 minutos, iniciar() de novo e mais 2 minutos, ', (m, leu) => {
+    if (!leu) return $NAO_LEU;
+    if (m === 2) return ': o segundo iniciar() recomeçou o trecho. Só guarde a hora do início quando o cronômetro estiver parado';
+    return '';
+  });
   $pausar(c);
   $pausar(c);
   $minutos(c, relogio, 5, 'com dois pausar() seguidos depois de 5 minutos, ', ': o segundo pausar() somou de novo. Parado, o pausar() não muda nada');
@@ -1240,7 +1327,7 @@ tags.delete('casa');  // true
 
 Para tirar as repetidas de uma lista: ´[...new Set(lista)]´, na ordem em que cada valor apareceu pela primeira vez.
 
-O ´Set´ compara como o ´===´: dois objetos com os mesmos campos são **dois** valores.
+O ´Set´ compara objetos como o ´===´: dois objetos com os mesmos campos são **dois** valores.
 
 ´´´js
 const a = { id: 1 };
@@ -1287,29 +1374,29 @@ Use um objeto para um registro de formato fixo, como a própria tarefa (´{ id, 
           refs: [R.map('Usando o objeto Map'), R.conjunto('Removendo elementos duplicados de um Array'), R.forOf('Iterando sobre um Map'), R.arrayFrom()],
           prompt: c`Um ´Map´ das tarefas pelo id, montado a partir da lista, e um ´Set´ com todas as tags, sem repetir. Repare na ordem dos ids no ´for...of´. Clique em **Executar no Node** para conferir.`,
           code: c`const tarefas = [
-  { id: 7, titulo: 'Pagar a conta de luz', tags: ['casa', 'contas'] },
-  { id: 3, titulo: 'Revisar o PR do login', tags: ['trabalho'] },
-  { id: 9, titulo: 'Comprar pão', tags: ['casa', 'mercado', 'casa'] },
+  { id: 12, titulo: 'Regar as plantas', tags: ['jardim', 'sábado'] },
+  { id: 5, titulo: 'Enviar o relatório', tags: ['escritório'] },
+  { id: 8, titulo: 'Comprar ração', tags: ['pet', 'feira', 'pet'] },
 ];
 
 const porId = new Map(tarefas.map((t) => [t.id, t]));
-console.log(porId.get(9).titulo, porId.has(4), porId.size);
+console.log(porId.get(8).titulo, porId.has(4), porId.size);
 
 const todas = new Set(tarefas.flatMap((t) => t.tags));
-console.log(todas.size, todas.has('mercado'), [...todas]);
+console.log(todas.size, todas.has('feira'), [...todas]);
 
 for (const [id, tarefa] of porId) {
   console.log(id, tarefa.tags.length);
 }
 
-console.log(Array.from(porId.keys()), porId.get(7) === tarefas[0]);`,
-          output: `Comprar pão false 3
-4 true [ 'casa', 'contas', 'trabalho', 'mercado' ]
-7 2
-3 1
-9 3
-[ 7, 3, 9 ] true`,
-          explain: c`O ´new Map(…)´ recebe os pares ´[id, tarefa]´ e acha a tarefa 9 sem percorrer a lista. O ´Set´ recebe as seis tags e guarda quatro, na ordem em que cada uma apareceu primeiro. O ´for...of´ do ´Map´ entrega ´[chave, valor]´, que a desestruturação separa, na ordem em que as tarefas entraram (7, 3, 9), e não em ordem de id. E o ´Map´ guarda as próprias tarefas da lista, e não cópias: o ´===´ dá ´true´. A tarefa 9 continua com a tag ´casa´ duas vezes, porque o ´Set´ é outro objeto, e não mexe na lista.` },
+console.log(Array.from(porId.keys()), porId.get(12) === tarefas[0]);`,
+          output: `Comprar ração false 3
+5 true [ 'jardim', 'sábado', 'escritório', 'pet', 'feira' ]
+12 2
+5 1
+8 3
+[ 12, 5, 8 ] true`,
+          explain: c`O ´new Map(…)´ recebe os pares ´[id, tarefa]´ e acha a tarefa 8 sem percorrer a lista. O ´Set´ recebe as seis tags e guarda cinco, na ordem em que cada uma apareceu primeiro. O ´for...of´ do ´Map´ entrega ´[chave, valor]´, que a desestruturação separa, na ordem em que as tarefas entraram (12, 5, 8), e não em ordem de id. E o ´Map´ guarda as próprias tarefas da lista, e não cópias: o ´===´ dá ´true´. A tarefa 8 continua com a tag ´pet´ duas vezes, porque o ´Set´ é outro objeto, e não mexe na lista.` },
 
         { id: 'js-04-l3-q1', type: 'quiz', nivel: 1,
           refs: [R.map('Objetos vs. Maps'), R.colecoes('Object e Map comparados')],
@@ -1408,7 +1495,7 @@ console.log(minutos[luz]);`,
 
 - ´adicionar(dados)´ recebe ´{ id, titulo, tags }´, com as ´tags´ numa lista de textos que pode ter repetidas. Guarda uma tarefa nova, ´{ id, titulo, tags, concluida: false }´, com as ´tags´ num ´Set´, sem repetir, e devolve essa tarefa. Um ´id´ que já existe lança um erro, e o repositório continua como estava. O objeto recebido não muda;
 - ´buscar(id)´ devolve a tarefa guardada com esse id, ou ´undefined´, sem percorrer a lista: guarde as tarefas num ´Map´ pelo id;
-- ´porTag(tag)´ devolve um array novo com as tarefas que têm a tag, cada uma uma vez, na ordem em que foram adicionadas; nenhuma, ´[]´;
+- ´porTag(tag)´ devolve um array novo com as tarefas que têm a tag, cada uma só uma vez, na ordem em que foram adicionadas; nenhuma, ´[]´;
 - ´concluir(id)´ marca ´concluida: true´ na tarefa guardada e devolve ´true´; com um id que não existe, devolve ´false´.
 
 ´buscar´ e ´porTag´ devolvem as próprias tarefas guardadas, e não cópias.`,
@@ -1427,15 +1514,15 @@ console.log(minutos[luz]);`,
 |---|---|
 | ´buscar(3)´ | a tarefa 3, com ´tags´ igual a ´new Set(['casa', 'mercado'])´ |
 | ´buscar(4)´ | ´undefined´ |
-| ´porTag('casa')´ | as tarefas 1 e 3, nessa ordem, cada uma uma vez |
+| ´porTag('casa')´ | as tarefas 1 e 3, nessa ordem, cada uma só uma vez |
 | ´porTag('lazer')´ | ´[]´ |
 | ´concluir(2)´, e depois ´buscar(2).concluida´ | ´true´ e ´true´ |
 | ´concluir(99)´ | ´false´ |
 | ´adicionar({ id: 1, … })´ de novo | lança um erro |
 
-Para conferir que ´buscar´ não percorre a lista, um teste guarda 60 tarefas, espia o ´get´ e o ´has´ dos ´Map´ durante ´buscar(37)´ e confere que nenhuma lista, ´Map´ ou ´Set´ com as 60 foi percorrida.`,
+Para conferir que ´buscar´ não percorre a lista, um teste guarda 60 tarefas, espia o ´get´ e o ´has´ dos ´Map´ durante ´buscar(37)´ e confere que nenhuma lista, ´Map´ ou ´Set´ com as 60 foi percorrida. Um ´console.log´ dentro do ´buscar´ não conta, mas montar um array com as 60 para mostrar, como ´[...this.#tarefas.keys()]´, conta.`,
           dicas: [
-            'O repositório guarda as tarefas num `Map` do id para a tarefa, num campo criado no corpo da classe (`#tarefas = new Map()`). Com ele, o `buscar` é uma linha só, o `get` desse `Map`.',
+            'O repositório guarda as tarefas num `Map` do id para a tarefa, num campo criado no corpo da classe já com o valor inicial, `#tarefas = new Map()` (declarado sem valor, o campo começaria `undefined`). Com ele, o `buscar` é uma linha só, o `get` desse `Map`.',
             'No `adicionar`, confira com `has` se o id já existe, antes de guardar qualquer coisa. A tarefa nova é um objeto montado por você, e não o recebido, e o `new Set(dados.tags)` já tira as tags repetidas.',
             'Para o `porTag`, há dois caminhos: percorrer as tarefas do `Map` (`values()`, com `for...of` ou `forEach`) e ficar com as que têm `tarefa.tags.has(tag)`; ou manter um segundo `Map`, da tag para um `Set` de ids, preenchido no `adicionar`, e trocar cada id pela tarefa com o `get`, com uma arrow (`(id) => this.#tarefas.get(id)`). Para o `concluir`, pegue a tarefa no `Map` e troque o `concluida` dela.',
           ],
@@ -1504,6 +1591,8 @@ const $porque = (e) => {
   if (/cannot be invoked without 'new'/.test(m)) return ': faltou o new. Uma classe só cria objetos com new';
   if (/reading '#/.test(m)) return ': o this ficou undefined. Um método passado como callback (map(this.buscar), Array.from(ids, this.buscar)) roda sem o repositório: use uma arrow, (id) => this.buscar(id)';
   if (/Cannot (read|set) properties of undefined/.test(m)) return ': o código usou um valor undefined. Confira se a tarefa existe antes de usá-la (o get de um Map devolve undefined para um id que não existe) e se o this não sumiu num callback (map(this.buscar) perde o this; use uma arrow)';
+  if (/\.(includes|indexOf) is not a function/.test(m)) return ': as tags da tarefa são um Set, e o Set não tem includes nem indexOf: use has, como tarefa.tags.has(tag)';
+  if (/\.push is not a function/.test(m)) return ': o código chamou push em algo que não é um array. Num Set, quem acrescenta é o add; num Map, o set';
   if (/\.(has|add) is not a function/.test(m)) return ': o código chamou has ou add em algo que não é um Set. As tags da tarefa guardada ficam num new Set(dados.tags)';
   if (/\.(get|set) is not a function/.test(m)) return ': o código chamou get ou set em algo que não é um Map. Crie o índice com new Map()';
   if (/is not iterable/.test(m)) return ': o for...of (ou o ...) recebeu algo que não é uma lista, um Map ou um Set';
@@ -1540,9 +1629,9 @@ const $adicionar = (repo, dados) => {
   try {
     t = repo.adicionar(recebido);
   } catch (e) {
-    // Um erro lançado pelo próprio código para um id que este repositório ainda não tem: o Map é de todos.
+    // Um erro lançado pelo próprio código para um id que este repositório ainda não tem: talvez o Map seja de todos.
     if (!(e instanceof TypeError) && !(e instanceof ReferenceError) && !$idsAdicionados.get(repo).has(dados.id)) {
-      throw new Error(chamada + ' lançou um erro (' + $msg(e) + '), e o id ' + dados.id + ' ainda não estava neste repositório: se o Map das tarefas foi criado fora da classe, todos os repositórios dividem o mesmo. Crie o Map num campo de cada repositório, #tarefas = new Map(), declarado no corpo da classe');
+      throw new Error(chamada + ' lançou um erro (' + $msg(e) + '), e este repositório ainda não tinha o id ' + dados.id + '. Se o erro é o do id repetido, o Map das tarefas pode ter sido criado fora da classe, e aí todos os repositórios dividem o mesmo: crie-o num campo de cada repositório, #tarefas = new Map(), no corpo da classe');
     }
     throw new Error(chamada + ' lançou um erro (' + $msg(e) + ')' + $porque(e));
   }
@@ -1571,22 +1660,40 @@ const $porTag = (repo, tag) => {
 const $ids = (lista) => lista.map((t) => t?.id);
 
 // Espia só durante fn(): as chaves pedidas ao get e ao has de qualquer Map, e os métodos que percorrem uma lista, um
-// Map ou um Set com 60 itens ou mais (as tarefas do teste; um console.log no seu código percorre listas menores).
+// Map ou um Set com 60 itens ou mais (as tarefas do teste). O que os métodos do console fazem por dentro não conta
+// (o console.log de um Map percorre o Map para mostrá-lo); já montar uma lista com as 60, como
+// [...this.#tarefas.keys()], conta, mesmo como argumento de um console.log, porque roda antes dele.
 // As trocas são desfeitas no fim, mesmo se fn() lançar.
 const $espiar = (fn) => {
   const chaves = [];
   const percorreu = [];
   const trocas = [];
   let ativo = false;
+  let noConsole = 0;
   const trocar = (alvo, nome, registrar) => {
     const original = alvo[nome];
     if (typeof original !== 'function') return;
     trocas.push([alvo, nome, original]);
     alvo[nome] = function (...args) {
-      if (ativo) registrar(this, args);
+      if (ativo && noConsole === 0) registrar(this, args);
       return Reflect.apply(original, this, args);
     };
   };
+  const nomesDoConsole = ['log', 'info', 'warn', 'error', 'debug', 'dir', 'table', 'trace'];
+  for (let i = 0; i < nomesDoConsole.length; i++) {
+    const nome = nomesDoConsole[i];
+    const original = console[nome];
+    if (typeof original !== 'function') continue;
+    trocas.push([console, nome, original]);
+    console[nome] = function (...args) {
+      noConsole++;
+      try {
+        return Reflect.apply(original, this, args);
+      } finally {
+        noConsole--;
+      }
+    };
+  }
   trocar(Map.prototype, 'get', (_, args) => chaves.push(args[0]));
   trocar(Map.prototype, 'has', (_, args) => chaves.push(args[0]));
   const grande = (x) => (Array.isArray(x) ? x.length : x instanceof Map || x instanceof Set ? x.size : 0) >= 60;
@@ -1630,7 +1737,7 @@ test('as tags da tarefa ficam num Set, sem repetir', () => {
 test('buscar acha a tarefa pelo Map, sem percorrer a lista', () => {
   const repo = $novo();
   const guardadas = [];
-  for (let id = 1; id <= 60; id++) guardadas.push($adicionar(repo, { id, titulo: 'Tarefa ' + id, tags: [] }));
+  for (let id = 1; id <= 60; id++) guardadas.push($adicionar(repo, { id, titulo: 'Tarefa ' + id, tags: ['lote'] }));
   let espiado;
   try {
     espiado = $espiar(() => repo.buscar(37));
@@ -1639,11 +1746,11 @@ test('buscar acha a tarefa pelo Map, sem percorrer a lista', () => {
   }
   const { resultado, chaves, percorreu } = espiado;
   ok(resultado === guardadas[36], 'buscar(37) precisa devolver a tarefa 37 guardada, e devolveu ' + $mostrar(resultado));
-  ok(percorreu.length === 0, 'buscar(37) percorreu as 60 tarefas (' + [...new Set(percorreu)].join(', ') + '): com 10 mil tarefas, cada busca olharia até 10 mil. Guarde as tarefas num Map do id para a tarefa e busque com o get dele, que acha direto');
+  ok(percorreu.length === 0, 'buscar(37) percorreu as 60 tarefas (' + [...new Set(percorreu)].join(', ') + '): com 10 mil tarefas, cada busca olharia até 10 mil. Guarde as tarefas num Map do id para a tarefa e busque com o get dele, que acha direto, sem percorrer nem montar listas com as tarefas');
   ok(chaves.some((k) => k === 37 || String(k) === '37'), 'buscar(37) não usou o get (nem o has) de um Map com o id: guarde as tarefas num Map do id para a tarefa (new Map()) e busque com this.#tarefas.get(id), sem percorrer nada');
 });
 
-test('porTag devolve as tarefas com a tag, na ordem em que entraram, cada uma uma vez', () => {
+test('porTag devolve as tarefas com a tag, na ordem em que entraram, cada uma só uma vez', () => {
   const { repo, ts } = $comTres();
   const casa = $porTag(repo, 'casa');
   const vezes = casa.filter((t) => t?.id === 3).length;
@@ -1671,7 +1778,13 @@ test('concluir marca a tarefa guardada, e porTag mostra a mesma tarefa', () => {
   const trabalho = $porTag(repo, 'trabalho');
   ok(trabalho[0] === dois, 'porTag("trabalho") devolveu uma cópia da tarefa 2, e não a guardada: guarde no índice os ids (ou as mesmas tarefas) e devolva as tarefas do Map');
   eq($buscar(repo, 1).concluida, false, 'concluir(2) mudou a tarefa 1 também');
-  eq($rodar('concluir(99)', () => repo.concluir(99)), false, 'concluir com um id que não existe devolve false, sem lançar');
+  let r99;
+  try {
+    r99 = repo.concluir(99);
+  } catch (e) {
+    throw new Error('concluir(99) lançou um erro (' + $msg(e) + '): com um id que não existe, o enunciado pede que o concluir devolva false, sem lançar. Confira se a tarefa existe (o get do Map devolve undefined para um id que não existe) e, se não existir, devolva false');
+  }
+  eq(r99, false, 'concluir com um id que não existe devolve false, sem lançar');
 });
 
 test('um id repetido lança um erro, e o repositório continua como estava', () => {
