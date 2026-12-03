@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { deepStrictEqual as eq, ok } from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { access, mkdir, rm, utimes } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -756,7 +756,7 @@ test('checkTypes: null no código certo e os erros mapeados no errado', async ()
 });
 
 test('explicarErroTs: explicação para os erros mais comuns, e nada para os outros', () => {
-  for (const codigo of [2322, 2345, 2339, 2741, 2367, 2531, 18047, 18048, 7006, 2578, 1294, 2307, 2304, 2554, 2344, 2835, 1484, 1064, 2552, 2551, 2355, 2366, 2693, 2488, 18046, 2571, 7053, 2536, 2749, 2305, 1361]) {
+  for (const codigo of [2322, 2345, 2339, 2741, 2367, 2531, 18047, 18048, 7006, 2578, 1294, 2307, 2304, 2554, 2344, 2835, 1484, 1064, 2552, 2551, 2355, 2366, 2693, 2488, 18046, 2571, 7053, 2536, 2749, 2305, 1361, 2677]) {
     ok(explicarErroTs(codigo), `sem explicação para TS${codigo}`);
   }
   eq(explicarErroTs(1005), undefined);
@@ -785,6 +785,13 @@ test('explicarErroTs: explicação para os erros mais comuns, e nada para os out
   ok(/ReturnType<typeof f>/.test(explicarErroTs(2749) ?? ''), explicarErroTs(2749));
   // o TS1294 vale para enum, namespace e parameter property: a dica de cada um fica no resumo do Node
   ok(/enum, namespace e parameter properties/.test(explicarErroTs(1294) ?? '') && !/Troque/.test(explicarErroTs(1294) ?? ''), explicarErroTs(1294));
+  // o predicado (valor is T) com um T que não cabe no parâmetro: o caminho é receber unknown
+  ok(/\bis\b/.test(explicarErroTs(2677) ?? '') && /unknown/.test(explicarErroTs(2677) ?? ''), explicarErroTs(2677));
+});
+
+test('predicado com um tipo que não cabe no parâmetro: TS2677 explicado, com a mensagem do tsc', async () => {
+  const code = 'interface Tarefa { id: number }\n\nfunction ehTarefa(valor: string): valor is Tarefa {\n  return valor.length > 0;\n}\nconsole.log(ehTarefa(\'a\'));';
+  eq(await checkTypes({ code }), `main.ts:3:44 — ${explicarErroTs(2677)} (TS2677: A type predicate's type must be assignable to its parameter's type. Type 'Tarefa' is not assignable to type 'string'.)`);
 });
 
 test('import de arquivo TS sem extensão: TS2835 explicado, também no import type (que o Node apaga)', async () => {
@@ -808,28 +815,91 @@ async function comTsc<T>(caminho: string, fn: () => Promise<T>): Promise<T> {
 }
 const SEM_TSC = 'O TypeScript (tsc) não está instalado: rode npm install na pasta da trilha.';
 
-test('sem o tsc: tscDisponivel é false, e o desafio TS e o checkTypes dizem para instalar', async () => {
+// As falhas do tsc (que falta, que quebra, que passa do tempo) não são do aluno: o resultado vem com infra: true, e a
+// página mostra o fatal sem contar um erro (src/formats/desafio/desfecho.ts).
+test('sem o tsc: tscDisponivel é false, e o desafio TS (com infra) e o checkTypes dizem para instalar', async () => {
   ok(tscDisponivel());
   await comTsc(path.join(tmpdir(), 'nao-existe-' + randomUUID(), 'tsc'), async () => {
     eq(tscDisponivel(), false);
-    eq(await rodarTs('export const x = 1;', "test('x', () => eq(x, 1));"), { fatal: SEM_TSC, logs: [] });
+    eq(await rodarTs('export const x = 1;', "test('x', () => eq(x, 1));"), { fatal: SEM_TSC, infra: true, logs: [] });
     eq(await checkTypes({ code: 'const x = 1;' }), SEM_TSC);
   });
 });
 
-test('tsc que quebra sem listar erros: fatal em português com o motivo', async () => {
+// O lançador do TypeScript 7 (node_modules/typescript/bin/tsc) só chama o executável do pacote nativo
+// @typescript/typescript-<plataforma>-<arquitetura>. Sem ele (npm install --omit=optional, um node_modules copiado de
+// outro computador), cada execução quebraria com "Unable to resolve @typescript/…", em inglês: conta como tsc ausente,
+// e a página mostra o aviso de instalar e reiniciar. Aqui, um lançador falso numa pasta temporária, apagada no fim.
+test('tscDisponivel: o lançador do typescript sem o executável nativo da plataforma conta como tsc ausente', async () => {
+  const raiz = await mkdtemp(path.join(tmpdir(), 'trilha-tsc-'));
+  try {
+    const typescript = path.join(raiz, 'node_modules', 'typescript');
+    await mkdir(path.join(typescript, 'bin'), { recursive: true });
+    await writeFile(path.join(typescript, 'package.json'), '{"name":"typescript","version":"7.0.2","type":"module"}');
+    await writeFile(path.join(typescript, 'bin', 'tsc'), '#!/usr/bin/env node\nimport "../lib/tsc.js";\n');
+    const pacoteNativo = async (nome: string) => {
+      const pasta = path.join(raiz, 'node_modules', '@typescript', nome);
+      await mkdir(path.join(pasta, 'lib'), { recursive: true });
+      await writeFile(path.join(pasta, 'package.json'), JSON.stringify({ name: '@typescript/' + nome, exports: { './package.json': './package.json' } }));
+      return pasta;
+    };
+    await comTsc(path.join(typescript, 'bin', 'tsc'), async () => {
+      // nenhum pacote nativo
+      eq(tscDisponivel(), false);
+      eq(await rodarTs('export const x = 1;', "test('x', () => eq(x, 1));"), { fatal: SEM_TSC, infra: true, logs: [] });
+      eq(await checkTypes({ code: 'const x = 1;' }), SEM_TSC);
+      // o de outra plataforma não serve
+      const outra = process.platform === 'sunos' ? 'typescript-aix-ppc64' : 'typescript-sunos-x64';
+      await writeFile(path.join(await pacoteNativo(outra), 'lib', 'tsc'), '');
+      eq(tscDisponivel(), false);
+      // o desta plataforma sem o executável (lib/tsc) também não
+      const nativo = await pacoteNativo(`typescript-${process.platform}-${process.arch}`);
+      eq(tscDisponivel(), false);
+      await writeFile(path.join(nativo, 'lib', process.platform === 'win32' ? 'tsc.exe' : 'tsc'), '');
+      eq(tscDisponivel(), true);
+    });
+  } finally {
+    await rm(raiz, { recursive: true, force: true });
+  }
+  // o tsc do projeto tem o pacote nativo instalado
+  ok(tscDisponivel());
+});
+
+test('tsc que quebra sem listar erros: fatal em português com o motivo, com infra', async () => {
   await comTsc(path.join(import.meta.dirname, 'fixtures', 'tsc-quebrado.ts'), async () => {
     const fatal = 'Não consegui conferir os tipos com o tsc: Error: o tsc quebrou';
-    eq(await rodarTs('export const x = 1;', "test('x', () => eq(x, 1));"), { fatal, logs: [] });
+    eq(await rodarTs('export const x = 1;', "test('x', () => eq(x, 1));"), { fatal, infra: true, logs: [] });
+    // com um erro de sintaxe do aluno, a falha do tsc vem antes: ele não chegou a conferir nada
+    eq(await rodarTs('export const a = (;', "test('t', () => ok(true));"), { fatal, infra: true, logs: [] });
     eq(await checkTypes({ code: 'const x = 1;' }), fatal);
   });
 });
 
-test('tsc que passa de 10 s: fatal em português, sem travar', async () => {
+test('tsc que passa de 10 s: fatal em português, com infra, sem travar', async () => {
   await comTsc(path.join(import.meta.dirname, 'fixtures', 'tsc-lento.ts'), async () => {
     const t0 = performance.now();
     const r = await rodarTs('export const x = 1;', "test('x', () => eq(x, 1));");
-    eq(r, { fatal: 'Tempo esgotado (10 s) na conferência de tipos: o tsc não terminou. Tente de novo.', logs: [] });
+    eq(r, { fatal: 'Tempo esgotado (10 s) na conferência de tipos: o tsc não terminou. Tente de novo.', infra: true, logs: [] });
     ok(performance.now() - t0 < 13_000);
   });
+});
+
+test('o erro do aluno não leva infra: tipo, sintaxe, fatal do Node, erro quando roda e tempo esgotado', async () => {
+  const casos: [string, string, string][] = [
+    ['erro de tipo', "export const n: number = 'um';", "test('n', () => eq(n, 'um'));"],
+    ['erro de sintaxe', 'export const a = (;', "test('t', () => ok(true));"],
+    ['nome declarado duas vezes (fatal do Node)', 'let a = 1;\nlet a = 2;\nexport const b = a;', "test('t', () => {});"],
+    ['erro quando o código roda', "throw new Error('quebrei');", "test('t', () => ok(true));"],
+    ['laço infinito (tempo esgotado do código do aluno)', 'while (true) {}', "test('t', () => ok(true));"],
+  ];
+  for (const [nome, code, tests] of casos) {
+    const r = await rodarTs(code, tests);
+    ok(r.fatal !== undefined || r.results?.some((t) => !t.pass), nome + ': ' + JSON.stringify(r));
+    ok(!('infra' in r), nome + ': ' + JSON.stringify(r));
+  }
+  // no desafio JS, nada de tsc: nem o erro de sintaxe nem o que roda levam infra
+  for (const code of ['const a = (;', "throw new Error('quebrei');"]) {
+    const r = await runChallenge({ code, tests: "test('t', () => ok(true));" });
+    ok(r.fatal !== undefined && !('infra' in r), JSON.stringify(r));
+  }
 });

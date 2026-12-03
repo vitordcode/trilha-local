@@ -13,7 +13,8 @@
 //   Comentario e uma Base dão Base), e só quando nenhum cobre o outro fica com o primeiro e acusa o segundo
 //   (par(1, 'dois')); new Map() sem tipos é Map<any, any>; Array.isArray de um unknown estreita para any[], que cabe
 //   num Comentario[];
-//   resposta.json() é Promise<unknown>; map(lerTarefa).filter((t) => t !== null) sai Tarefa[] (TS 5.5);
+//   resposta.json() é Promise<unknown> com os tipos do Node (undici-types 7.24.6) e Promise<any> com a lib dom
+//   (lib.dom.d.ts do 7.0.2); map(lerTarefa).filter((t) => t !== null) sai Tarefa[] (TS 5.5);
 // - tipos utilitários: Partial mantém o readonly e aceita { id: 2 } e {}; Omit<…, 'senah'> compila e não tira nada;
 //   Omit<Tarefa, 'id'>, um Pick com os outros três campos e o tipo escrito à mão são o mesmo tipo para o Equal (por
 //   isso os desafios leem o código); um objeto montado antes, com id a mais, passa por Partial<Omit<…, 'id'>>;
@@ -24,7 +25,7 @@
 // undefined e boolean como chave; as saídas dos exemplos e das saídas.
 // O projeto foi conferido numa pasta de rascunho com o tsconfig do projeto anterior: os requisitos e os extras
 // compilam sem erro no tsc e rodam no Node.
-import { c, defineModule } from '../../helpers.ts';
+import { c, defineModule, FONTE_DO_ALUNO } from '../../helpers.ts';
 import { tsdoc } from '../../refs.ts';
 
 const R = {
@@ -93,10 +94,6 @@ export function lerTarefa(json: unknown): Tarefa | null {
   return tarefa;
 }
 `;
-
-// O código do aluno, sem os comentários, para os testes que conferem um construto que o comportamento não prova.
-const FONTE = c`const $fonte = (): string =>
-  $fs.readFileSync(new URL('./seu-codigo.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');`;
 
 export default defineModule({
   id: 'ts-02', num: 2, tecnologia: 'ts',
@@ -209,7 +206,7 @@ Para quem chama, o que conta é o tipo. Uma função sem ´async´ que devolve �
 
 ### Uma lista que chega de fora
 
-O ´resposta.json()´ devolve ´Promise<unknown>´: o ´tsc´ não sabe o que a API mandou. O ´Array.isArray´ confere que é uma lista, mas estreita o ´unknown´ para ´any[]´, e os itens voltam a ser ´any´:
+No ´@types/node´, os tipos do Node que a trilha usa, o ´resposta.json()´ devolve ´Promise<unknown>´: o ´tsc´ não sabe o que a API mandou. Num projeto com os tipos do navegador (a lib ´dom´ no ´tsconfig´, como nos projetos React), ele devolve ´Promise<any>´, e com ´any´ o ´tsc´ deixa usar o dado sem conferir nada: mais um motivo para anotar ´const dados: unknown´ logo na leitura, nos dois casos. O ´Array.isArray´ confere que é uma lista, mas estreita o ´unknown´ para ´any[]´, e os itens voltam a ser ´any´:
 
 ´´´ts
 const dados: unknown = await resposta.json();
@@ -279,11 +276,11 @@ console.log(await carregarResumos(comentarios, 5));`,
           options: [
             '`number`: o `return` devolve o tamanho da lista ou zero, os dois números',
             '`Promise<number>`: uma função `async` devolve uma Promise do que o `return` devolve',
-            '`Promise<unknown>`: o tipo vem do `resposta.json()`, que o `tsc` não conhece',
+            '`Promise<unknown>`: o `dados` é `unknown`, e o tipo dele vai para o retorno',
             '`Promise<any>`: depois do `Array.isArray`, os dados são `any[]`, e o `any` vai para o retorno',
           ],
           answer: 1,
-          explain: c`Toda função ´async´ devolve uma Promise, e o tipo de dentro é o do ´return´: os dois lados do ´?:´ são números (´dados.length´ é ´number´, mesmo com ´dados´ sendo ´any[]´), então o retorno é ´Promise<number>´. O ´unknown´ do ´json()´ não chega ao retorno, porque a função devolve o tamanho, e não os dados. Para anotar, escreva ´: Promise<number>´; um ´: number´ é erro: ´The return type of an async function or method must be the global Promise<T> type. Did you mean to write 'Promise<number>'?´` },
+          explain: c`Toda função ´async´ devolve uma Promise, e o tipo de dentro é o do ´return´: os dois lados do ´?:´ são números (´dados.length´ é ´number´, mesmo com ´dados´ sendo ´any[]´), então o retorno é ´Promise<number>´. O ´unknown´ de ´dados´ não chega ao retorno, porque a função devolve o tamanho, e não os dados. Para anotar, escreva ´: Promise<number>´; um ´: number´ é erro: ´The return type of an async function or method must be the global Promise<T> type. Did you mean to write 'Promise<number>'?´` },
 
         { id: 'ts-02-l1-g1', type: 'lacuna', nivel: 2, lang: 'ts',
           refs: [R.funcoes('Function Type Expressions'), R.funcoes('Optional Parameters'), R.tipos('Functions Which Return Promises')],
@@ -361,7 +358,7 @@ console.log(lerComentarios('{"id": 1, "autor": "Ana", "texto": "Feito"}'));`,
 - ´filtrar(lista, criterio)´: recebe uma lista de tarefas e um ´Criterio´, e devolve uma lista **nova** com as tarefas para as quais o ´criterio´ devolve ´true´, na mesma ordem. A lista recebida não muda;
 - ´buscarTodas()´: busca ´GET /tarefas´ e devolve uma ´Promise<Tarefa[]>´.
 
-Ninguém garante o formato do que a API manda: ´resposta.json()´ chega como ´unknown´. Cada item passa pela ´lerTarefa´ da aba ´tarefas.ts´, e os que ela recusa (´null´) ficam de fora; a lista devolvida tem as tarefas que a ´lerTarefa´ montou. Se a API responder com um status de erro, rejeite com ´Error('o servidor respondeu <status>')´; se o corpo não for uma lista, com ´Error('a resposta não é uma lista')´.
+Ninguém garante o formato do que a API manda: com os tipos do Node, ´resposta.json()´ chega como ´unknown´. Cada item passa pela ´lerTarefa´ da aba ´tarefas.ts´, e os que ela recusa (´null´) ficam de fora; a lista devolvida tem as tarefas que a ´lerTarefa´ montou. Se a API responder com um status de erro, rejeite com ´Error('o servidor respondeu <status>')´; se o corpo não for uma lista, com ´Error('a resposta não é uma lista')´.
 
 Importe da aba ´tarefas.ts´: a ´Tarefa´ com ´import type´, e a ´lerTarefa´ com ´import´.`,
           contexto: c`| Chamada | O que se espera |
@@ -1039,7 +1036,7 @@ const $mostrar = (v: unknown): string => {
 };
 const $mensagem = (e: unknown): string => String((e as { message?: unknown } | null)?.message ?? e);
 
-${FONTE}
+${FONTE_DO_ALUNO}
 
 // O Object.groupBy devolve um objeto, e o tsc já recusa a chave T[K]: a mensagem diz por quê, no lugar da genérica.
 const $usaObjectGroupBy = (): boolean => /\bObject\s*\.\s*groupBy\b/.test($fonte());
@@ -1570,7 +1567,7 @@ test('cada chamada monta um quadro novo', () => {
   eq({ aberta: $ids(b.aberta), fazendo: $ids(b.fazendo), feita: $ids(b.feita) }, { aberta: [], fazendo: [], feita: [2] }, 'porStatus([tarefa 2]), depois de porStatus(tarefas): a segunda chamada não pode trazer tarefas da primeira');
 });
 
-${FONTE}
+${FONTE_DO_ALUNO}
 
 test('o tipo do quadro sai da Tarefa', () => {
   const fonte = $fonte();
@@ -1748,7 +1745,7 @@ test('o id não muda, nem quando chega nas mudanças', () => {
   $conferir(r, 'atualizar(t, deFora)', deFora, { ...$T, titulo: 'Ler o capítulo 3' });
 });
 
-${FONTE}
+${FONTE_DO_ALUNO}
 
 test('a NovaTarefa sai da Tarefa com Omit, e a AtualizacaoDeTarefa com Partial', () => {
   const fonte = $fonte();

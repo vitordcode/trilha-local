@@ -24,7 +24,7 @@
 // satisfies e o formato do tsc --pretty.
 // O projeto foi conferido numa pasta de rascunho com o tsconfig da lição 2: os requisitos compilam no tsc e rodam no
 // Node.
-import { c, defineModule } from '../../helpers.ts';
+import { c, defineModule, FONTE_DO_ALUNO } from '../../helpers.ts';
 import { js, node, tsdoc } from '../../refs.ts';
 import type { Ref } from '../../schema.ts';
 
@@ -221,10 +221,6 @@ export function lerTarefa(json: unknown): Tarefa | null {
   return tarefa;
 }
 `;
-
-// O código do aluno, sem os comentários, para os testes que conferem um construto que o comportamento não prova.
-const FONTE = c`const $fonte = (): string =>
-  $fs.readFileSync(new URL('./seu-codigo.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');`;
 
 // Os testes dos desafios da lição 3 rodam numa pasta temporária nova, que vira a pasta atual: os caminhos das
 // mensagens ficam curtos (tarefas.json), e a pasta some no fim, mesmo quando o teste falha.
@@ -495,7 +491,7 @@ const $soOTscConfere = () => {
 const $mostrar = (v: unknown): string => (v === undefined ? 'undefined' : JSON.stringify(v) ?? String(v));
 const $mensagem = (e: unknown): string => String((e as { message?: unknown } | null)?.message ?? e);
 
-${FONTE}
+${FONTE_DO_ALUNO}
 
 // Chama linhaDoLog, explica um erro que escapar dela e compara com o esperado.
 const $confere = (qual: string, f: () => unknown, esperado: string | null, nota = ''): void => {

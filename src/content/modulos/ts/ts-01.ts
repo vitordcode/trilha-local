@@ -13,7 +13,7 @@
 // Conferido no Node 24.22: o Node roda um .ts com erro de tipo (até quebrar quando roda); enum para com
 // ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX; import { Tarefa } de um tipo para com "does not provide an export named 'Tarefa'";
 // as const e readonly não travam nada quando o código roda.
-import { c, defineModule } from '../../helpers.ts';
+import { c, defineModule, FONTE_DO_ALUNO } from '../../helpers.ts';
 import { tsdoc } from '../../refs.ts';
 
 const R = {
@@ -797,9 +797,8 @@ test('um status fora da lista lança um Error com o status', () => {
   eq($mensagem(r.erro), 'status desconhecido: arquivada', quando + 'a mensagem do erro');
 });
 
-// O seu código, sem os comentários: a variável never não muda o que a função faz quando roda, só aparece no código.
-const $fonte = (): string =>
-  $fs.readFileSync(new URL('./seu-codigo.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+// A variável never não muda o que a função faz quando roda: ela só aparece no código, e o teste de baixo lê o código.
+${FONTE_DO_ALUNO}
 
 test('o default guarda o status numa variável never', () => {
   ok(/:\s*never\b/.test($fonte()), 'falta a variável never no default: guarde o status nela, como em const nunca: never = s, antes do throw. Sem ela, o código roda igual, mas um status novo no Status que fique sem case não vira erro do tsc');
@@ -1328,10 +1327,9 @@ test('ehStatus aceita só os três textos', () => {
   for (const texto of ['Feita', 'arquivada', '', 'aberta ']) eq($rodar("ehStatus('" + texto + "')", () => ehStatus(texto)), false, "ehStatus('" + texto + "')");
 });
 
-// O seu código, sem os comentários: um Status escrito à mão e um ROTULOS sem conferência dão os mesmos tipos
-// que a solução, então a diferença só aparece no código.
-const $fonte = (): string =>
-  $fs.readFileSync(new URL('./seu-codigo.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+// Um Status escrito à mão e um ROTULOS sem conferência dão os mesmos tipos que a solução: a diferença só aparece no
+// código, e os testes de baixo leem o código.
+${FONTE_DO_ALUNO}
 
 test('o tipo Status sai da lista STATUS', () => {
   ok(/type\s+Status\s*=\s*\(?\s*typeof\s+STATUS\s*\)?\s*\[\s*number\s*\]/.test($fonte()), 'tire o Status da lista, com type Status = (typeof STATUS)[number], em vez de repetir os três textos: assim, um status novo entra num lugar só, na lista');

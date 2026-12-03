@@ -3,6 +3,11 @@ export interface TestResult { name: string; pass: boolean; error?: string }
 export interface ChallengeResult {
   /** Presente quando o processo não chegou a rodar os testes. */
   fatal?: string;
+  /**
+   * Presente quando o `fatal` é uma falha da trilha, e não do código do aluno: o tsc que não está instalado, que
+   * quebrou sem listar erros ou que passou de 10 s. A página mostra o fatal e não conta um erro.
+   */
+  infra?: true;
   stderr?: string;
   logs: string[];
   results?: TestResult[];
@@ -36,7 +41,7 @@ export interface ScriptResult {
  *   num erro de sintaxe, ou a do Node num erro do JavaScript (nome declarado duas vezes). Um erro TS1xxx que o Node
  *   roda fica em "Tipos (tsc)".
  * - Um fatal do Node (enum, import de um tipo sem import type…) leva os erros do tsc no começo do `stderr`.
- * - Sem o tsc instalado, ou passando de 10 s, um `fatal` em português.
+ * - Sem o tsc instalado, com o tsc que quebra ou passando de 10 s, um `fatal` em português, com `infra: true`.
  */
 export function runChallenge(i: { code: string; tests: string; files?: Record<string, string>; lang?: 'js' | 'ts' }): Promise<ChallengeResult>;
 /**
@@ -58,7 +63,7 @@ export function runScript(i: {
 export function checkTypes(i: { code: string; files?: Record<string, string> }): Promise<string | null>;
 /** A explicação em português de um erro do tsc pelo código (2322 → …), ou undefined para os que não têm. */
 export function explicarErroTs(codigo: number): string | undefined;
-/** O tsc do projeto está instalado (node_modules/typescript)? */
+/** O tsc do projeto está instalado (node_modules/typescript, com o executável nativo @typescript/typescript-<plataforma>-<arquitetura>)? */
 export function tscDisponivel(): boolean;
 export const RUNS_DIR: string;
 /**
