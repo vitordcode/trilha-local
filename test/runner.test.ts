@@ -710,10 +710,14 @@ test('checkTypes: null no código certo e os erros mapeados no errado', async ()
   // os testes de tipo valem em exemplo e saída; sleep e simularFetch globais são só dos desafios
   eq(await checkTypes({ code: 'type _ = Expect<Equal<1, 1>>;' }), null);
   eq(await checkTypes({ code: 'await sleep(1);' }), `main.ts:1:7 — ${explicarErroTs(2304)} (TS2304: Cannot find name 'sleep'.)`);
+  // o dirname sem import: o tsc sugere o __dirname do CommonJS, e a explicação troca a sugestão pelo import
+  const semImport = (await checkTypes({ code: "console.log(dirname('a/b.json'));" })) ?? '';
+  ok(/Did you mean '__dirname'/.test(semImport) && /node:path/.test(semImport) && /import\.meta\.dirname/.test(semImport), semImport);
+  ok(!semImport.includes(explicarErroTs(2552) ?? '-'), semImport);
 });
 
 test('explicarErroTs: explicação para os erros mais comuns, e nada para os outros', () => {
-  for (const codigo of [2322, 2345, 2339, 2741, 2367, 2531, 18047, 18048, 7006, 2578, 1294, 2307, 2304, 2554, 2344, 2835, 1484, 1064, 2552, 2551, 2355, 2366, 2693, 2488, 18046, 2571, 7053, 2536, 2749, 2305]) {
+  for (const codigo of [2322, 2345, 2339, 2741, 2367, 2531, 18047, 18048, 7006, 2578, 1294, 2307, 2304, 2554, 2344, 2835, 1484, 1064, 2552, 2551, 2355, 2366, 2693, 2488, 18046, 2571, 7053, 2536, 2749, 2305, 1361]) {
     ok(explicarErroTs(codigo), `sem explicação para TS${codigo}`);
   }
   eq(explicarErroTs(1005), undefined);

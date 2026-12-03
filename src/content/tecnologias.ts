@@ -1,7 +1,7 @@
 import type { Tecnologia } from './schema.ts';
 
 export const TECNOLOGIAS: Tecnologia[] = [
-  { slug: 'node', nome: 'Node.js', cor: '#2C7A3D', fontes: ['nodejs.org', 'developer.mozilla.org', 'expressjs.com', 'zod.dev'] },
+  { slug: 'node', nome: 'Node.js', cor: '#2C7A3D', fontes: ['nodejs.org', 'developer.mozilla.org', 'expressjs.com', 'zod.dev', 'www.typescriptlang.org'] },
   { slug: 'js', nome: 'JavaScript', cor: '#A86E12', fontes: ['developer.mozilla.org'] },
   { slug: 'ts', nome: 'TypeScript', cor: '#3A5BA0', fontes: ['www.typescriptlang.org', 'zod.dev'] },
   { slug: 'css', nome: 'HTML e CSS', cor: '#7A3E8C', fontes: ['developer.mozilla.org', 'web.dev'] },

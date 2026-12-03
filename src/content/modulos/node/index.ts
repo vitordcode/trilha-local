@@ -8,6 +8,7 @@ import m04 from './m04.ts';
 import m05 from './m05.ts';
 import m06 from './m06.ts';
 import m07 from './m07.ts';
+import m15 from './m15.ts';
 import { NODE_REAL } from './node-real.ts';
 import { EX, LICOES } from './apoio.ts';
 import { PLANEJADOS_NODE } from './planejados.ts';
@@ -46,4 +47,5 @@ function asWritten(m: LegacyModule): WrittenModule {
   return m as WrittenModule;
 }
 
-export const MODULOS_NODE: Module[] = [...ESCRITOS.map(asWritten), ...PLANEJADOS_NODE];
+// Os módulos novos (defineModule) entram depois dos escritos na v1 e antes dos planejados.
+export const MODULOS_NODE: Module[] = [...ESCRITOS.map(asWritten), m15, ...PLANEJADOS_NODE];
