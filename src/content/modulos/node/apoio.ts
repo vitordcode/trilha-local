@@ -61,7 +61,7 @@ A função **devolve** o texto com ´return´; não precisa usar ´console.log´
     refs: [R.toFixed('Retorno'), R.replace(), R.template()] },
   'm00-l3-x1': { refs: [R.process('process.platform')] },
   'm00-l3-e1': { refs: [R.process('process.version')] },
-  'm00-l3-e2': { dicas: ['*cwd* = *current working directory*: diretório de trabalho atual.'], refs: [R.process('process.cwd()')] },
+  'm00-l3-e2': { dicas: ['`cwd` = current working directory: diretório de trabalho atual.'], refs: [R.process('process.cwd()')] },
   'm00-l3-e3': { dicas: ['`typeof` devolve um texto com o nome do tipo: \'object\', \'string\', \'number\', \'function\'...', 'Sem parênteses, `process.cwd` é a função em si; não está sendo chamada.'], refs: [R.typeof(), R.startsWith()] },
   'm00-l3-e4': { contexto: c`Rodando no Windows, deve aparecer ´Você está no Windows´. Em outros sistemas, nada aparece.`, dicas: ['A propriedade que diz o sistema operacional está na tabela da teoria.', 'Na doc do Node, a entrada `process.platform` lista os valores possíveis. O do Windows não é `\'windows\'`.'], refs: [R.process('process.platform')] },
   'm00-l4-x1': { refs: [R.process('process.argv')] },
@@ -197,7 +197,7 @@ await withTimeout(esperar(80, 'x'), 10);   // rejeita: err.name === 'TimeoutErro
   'm02-l3-e2': { nivel: 3, dicas: ['O callback do `readFile` roda na fase poll. Qual fase vem logo depois?'], refs: [R.loop('setImmediate() vs setTimeout()')] },
   'm02-l3-e3': { nivel: 1, refs: [R.loop()] },
   'm02-l3-e4': { nivel: 2, refs: [R.tick(), R.loop('process.nextTick()')] },
-  'm02-l3-e5': { nivel: 2, contexto: c`Um array de 1 milhão de itens é processado em lotes de 1000. Entre um lote e outro, o servidor consegue atender outras requisições.`, dicas: ['O método de array que pega um pedaço, de `i` até `i + tamanho`.', 'Qual função agenda para a fase *check*, depois do I/O?'], refs: [R.slice(), R.timers('setImmediate')] },
+  'm02-l3-e5': { nivel: 2, contexto: c`Um array de 1 milhão de itens é processado em lotes de 1000. Entre um lote e outro, o servidor consegue atender outras requisições.`, dicas: ['O método de array que pega um pedaço, de `i` até `i + tamanho`.', 'Qual função agenda para a fase check, depois do I/O?'], refs: [R.slice(), R.timers('setImmediate')] },
   'm02-l3-e6': { nivel: 3,
     contexto: c`´´´js
 const limit = pLimit(2);

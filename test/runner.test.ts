@@ -713,7 +713,7 @@ test('checkTypes: null no código certo e os erros mapeados no errado', async ()
 });
 
 test('explicarErroTs: explicação para os erros mais comuns, e nada para os outros', () => {
-  for (const codigo of [2322, 2345, 2339, 2741, 2367, 2531, 18047, 18048, 7006, 2578, 1294, 2307, 2304, 2554, 2344, 2835, 1484, 1064, 2552, 2551, 2355, 2366, 2693, 2488, 18046, 7053]) {
+  for (const codigo of [2322, 2345, 2339, 2741, 2367, 2531, 18047, 18048, 7006, 2578, 1294, 2307, 2304, 2554, 2344, 2835, 1484, 1064, 2552, 2551, 2355, 2366, 2693, 2488, 18046, 2571, 7053, 2536, 2749, 2305]) {
     ok(explicarErroTs(codigo), `sem explicação para TS${codigo}`);
   }
   eq(explicarErroTs(1005), undefined);
@@ -724,8 +724,9 @@ test('explicarErroTs: explicação para os erros mais comuns, e nada para os out
   ok(/só um tipo/.test(explicarErroTs(2693) ?? ''), explicarErroTs(2693));
   ok(/return/.test(explicarErroTs(2355) ?? '') && /default/.test(explicarErroTs(2366) ?? ''), explicarErroTs(2366));
   ok(/iterável/.test(explicarErroTs(2488) ?? ''), explicarErroTs(2488));
-  // o teste de tipo que falha: o tipo escrito não é o que o teste espera
-  ok(/não é o que o teste espera/.test(explicarErroTs(2344) ?? ''), explicarErroTs(2344));
+  // o TS2344 aparece em dois lugares: no teste de tipo que falha (o tipo escrito não é o que o teste espera) e num
+  // tipo passado a um genérico que não cumpre a restrição (o Pick com um nome que não é campo)
+  ok(/não é o que o teste espera/.test(explicarErroTs(2344) ?? '') && /Pick/.test(explicarErroTs(2344) ?? ''), explicarErroTs(2344));
   // o tsc sugere './x.js', mas aqui o import de um arquivo TypeScript leva .ts
   ok(/\.ts/.test(explicarErroTs(2835) ?? '') && /\.\/tarefas\.ts/.test(explicarErroTs(2835) ?? ''), explicarErroTs(2835));
   ok(/import type/.test(explicarErroTs(1484) ?? ''), explicarErroTs(1484));
@@ -733,6 +734,12 @@ test('explicarErroTs: explicação para os erros mais comuns, e nada para os out
   // o dado de fora usado sem conferir, e a chave string onde o tipo pede keyof
   ok(/unknown/.test(explicarErroTs(18046) ?? '') && /Array\.isArray/.test(explicarErroTs(18046) ?? ''), explicarErroTs(18046));
   ok(/keyof T/.test(explicarErroTs(7053) ?? ''), explicarErroTs(7053));
+  // o unknown sem nome (TS2571) explica igual ao com nome (TS18046), e o K extends string em T[K] pede keyof T
+  eq(explicarErroTs(2571), explicarErroTs(18046));
+  ok(/K extends keyof T/.test(explicarErroTs(2536) ?? ''), explicarErroTs(2536));
+  ok(/não exporta/.test(explicarErroTs(2305) ?? ''), explicarErroTs(2305));
+  // a função usada como tipo, sem o typeof
+  ok(/ReturnType<typeof f>/.test(explicarErroTs(2749) ?? ''), explicarErroTs(2749));
   // o TS1294 vale para enum, namespace e parameter property: a dica de cada um fica no resumo do Node
   ok(/enum, namespace e parameter properties/.test(explicarErroTs(1294) ?? '') && !/Troque/.test(explicarErroTs(1294) ?? ''), explicarErroTs(1294));
 });

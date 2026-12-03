@@ -8,8 +8,11 @@
 //   em T e do 'texto' em { id: number }, TS2345 do keyof, TS7053, TS2345 do Map.set, TS2741 do Required e do Record,
 //   TS2353 do id em Partial<Omit<…>>, TS2344 do Pick, TS2345 do never, TS2749, TS2339 da Promise, TS2769);
 // - inferência: primeiro(['aberta', 'feita']) dá string | undefined, primeiro([1, 'a']) dá string | number |
-//   undefined, primeiro([]) dá undefined; com o mesmo T em dois parâmetros, o primeiro argumento decide; new Map() sem
-//   tipos é Map<any, any>; Array.isArray de um unknown estreita para any[], que cabe num Comentario[];
+//   undefined, primeiro([]) dá undefined; com o mesmo T em dois parâmetros, o tsc fica com o tipo de um argumento que
+//   cubra o outro, em qualquer posição (par(2, nota), com nota: number | undefined, dá number | undefined; um
+//   Comentario e uma Base dão Base), e só quando nenhum cobre o outro fica com o primeiro e acusa o segundo
+//   (par(1, 'dois')); new Map() sem tipos é Map<any, any>; Array.isArray de um unknown estreita para any[], que cabe
+//   num Comentario[];
 //   resposta.json() é Promise<unknown>; map(lerTarefa).filter((t) => t !== null) sai Tarefa[] (TS 5.5);
 // - tipos utilitários: Partial mantém o readonly e aceita { id: 2 } e {}; Omit<…, 'senah'> compila e não tira nada;
 //   Omit<Tarefa, 'id'>, um Pick com os outros três campos e o tipo escrito à mão são o mesmo tipo para o Equal (por
@@ -47,6 +50,16 @@ export interface Tarefa {
   readonly id: number;
   titulo: string;
   status: Status;
+  prazo?: string;
+}
+`;
+
+// Lição 3, o quadro: só a Tarefa, com os status escritos dentro dela, sem um tipo com nome (como numa biblioteca).
+const TAREFA_TS = c`// tarefas.ts: o tipo da tarefa, como veio da biblioteca do app
+export interface Tarefa {
+  readonly id: number;
+  titulo: string;
+  status: 'aberta' | 'fazendo' | 'feita';
   prazo?: string;
 }
 `;
@@ -632,7 +645,7 @@ primeiro([1, 'a']);            // string | number | undefined
 
 - Num array escrito na chamada, os textos viram ´string´, como em ´const lista = ['aberta', 'feita']´: o ´T´ é ´string´, e não ´'aberta' | 'feita'´.
 - Para escolher o ´T´, passe-o entre ´<>´: ´primeiro<'aberta' | 'feita'>(['aberta', 'feita'])´. Vale também para a lista vazia: em ´primeiro([])´, não há de onde deduzir, e o resultado é só ´undefined´; ´primeiro<Comentario>([])´ diz qual é o tipo.
-- Com o mesmo ´T´ em dois parâmetros, o TypeScript não junta os argumentos numa union: o ´T´ fica com o tipo do primeiro, e o segundo precisa caber nele. Com ´function par<T>(a: T, b: T)´, a chamada ´par(1, 'dois')´ é erro: ´Argument of type 'string' is not assignable to parameter of type 'number'.´
+- Com o mesmo ´T´ em dois parâmetros, como em ´function par<T>(a: T, b: T)´, o TypeScript procura, entre os tipos dos argumentos, um que cubra os outros: com ´nota: number | undefined´, ´par(2, nota)´ deduz ´T = number | undefined´. Quando nenhum cobre o outro, ele não junta os dois numa union: fica com o primeiro e acusa o segundo. ´par(1, 'dois')´ é erro: ´Argument of type 'string' is not assignable to parameter of type 'number'.´
 
 ### Restrição: ´T extends { id: number }´
 
@@ -748,8 +761,8 @@ console.log(coluna(unicos, 'id').map((id) => id * 10));`,
 
 type Chave = keyof Contato;`,
           options: [
-            '`string`: as chaves de um objeto são sempre textos',
-            '`string | undefined`: o `telefone` é opcional e pode faltar',
+            '`string`: num objeto, toda chave é texto, até a do `telefone`',
+            '`string | undefined`: o `telefone` é opcional e pode faltar num contato',
             "`'nome' | 'email' | 'telefone'`: a union dos nomes dos campos",
             "`'nome' | 'email'`: o `telefone` é opcional e fica de fora",
           ],
@@ -814,13 +827,13 @@ function par<T>(a: T, b: T): [T, T] {
 const x = primeiro(['aberta', 'feita']);
 const y = par(1, 'dois');`,
           options: [
-            "`x` é `string | undefined`, e `par(1, 'dois')` é erro: o `T` fica `number`, e o texto não cabe nele",
-            "`x` é `'aberta' | 'feita' | undefined`, e `y` é `[number | string, number | string]`",
+            "`x` é `string | undefined`, e `par(1, 'dois')` é erro: o `T` é `number`, e `'dois'` não cabe",
+            "`x` é `'aberta' | 'feita' | undefined`, e `y` é `[number | string, number | string]`: a union",
             '`x` é `string[] | undefined`, e `y` é `[number, string]`: cada argumento tem o seu tipo',
             '`x` é `unknown`, e `par` aceita qualquer coisa: sem `<…>` na chamada, o `T` fica sem tipo',
           ],
           answer: 0,
-          explain: c`Num array escrito na chamada, os textos viram ´string´, como numa ´const lista = ['aberta', 'feita']´: o ´T´ é ´string´. Em ´par´, os dois argumentos disputam o mesmo ´T´, e o TypeScript não os junta numa union: o ´T´ fica ´number´, do primeiro, e o ´'dois'´ dá ´Argument of type 'string' is not assignable to parameter of type 'number'.´ Quando a union é o que você quer, passe o ´T´: ´par<number | string>(1, 'dois')´.` },
+          explain: c`Num array escrito na chamada, os textos viram ´string´, como numa ´const lista = ['aberta', 'feita']´: o ´T´ é ´string´. Em ´par´, os dois argumentos disputam o mesmo ´T´, e o TypeScript fica com o tipo de um deles que cubra o outro, como em ´par(2, nota)´, com ´nota: number | undefined´. ´number´ e ´string´ não se cobrem, e ele não inventa uma union: fica com o primeiro, ´number´, e o ´'dois'´ dá ´Argument of type 'string' is not assignable to parameter of type 'number'.´ Quando a union é o que você quer, passe o ´T´: ´par<number | string>(1, 'dois')´.` },
 
         { id: 'ts-02-l2-d1', type: 'desafio', nivel: 2, lang: 'ts',
           refs: [R.generics('Generic Constraints'), R.funcoes('Constraints'), R.funcoes('Generic Functions')],
@@ -994,7 +1007,9 @@ Os testes de tipo conferem o retorno de cada chamada: ´Map<Status, Tarefa[]>´,
   }
   return grupos;
 }`,
-          tests: c`type $Status = 'aberta' | 'fazendo' | 'feita';
+          tests: c`import * as $fs from 'node:fs';
+
+type $Status = 'aberta' | 'fazendo' | 'feita';
 interface $Tarefa { readonly id: number; titulo: string; status: $Status; prazo?: string }
 interface $Usuario { readonly id: number; nome: string; ativo: boolean }
 
@@ -1023,6 +1038,12 @@ const $mostrar = (v: unknown): string => {
   return v === undefined ? 'undefined' : JSON.stringify(v) ?? String(v);
 };
 const $mensagem = (e: unknown): string => String((e as { message?: unknown } | null)?.message ?? e);
+
+${FONTE}
+
+// O Object.groupBy devolve um objeto, e o tsc já recusa a chave T[K]: a mensagem diz por quê, no lugar da genérica.
+const $usaObjectGroupBy = (): boolean => /\bObject\s*\.\s*groupBy\b/.test($fonte());
+const $OBJECT_GROUPBY = 'o Object.groupBy só aceita chaves texto, número ou símbolo e devolve um objeto, em que toda chave vira texto; aqui a chave tem o tipo do campo (pode ser boolean ou undefined): use o Map.groupBy, ou monte um new Map<T[K], T[]>()';
 
 const $TAREFAS: $Tarefa[] = [
   { id: 1, titulo: 'Pagar a conta de luz', status: 'aberta', prazo: '2026-12-10' },
@@ -1057,8 +1078,9 @@ const $agrupar = <T extends object>(original: T[], chave: keyof T & string, qual
   }
   eq(lista, original, chamada + ' mudou a lista recebida: agrupe sem tirar nem mudar itens');
   if (!(r instanceof Map)) {
+    if ($usaObjectGroupBy()) throw new Error(chamada + ' precisa devolver um Map, e devolveu ' + $mostrar(r) + ': ' + $OBJECT_GROUPBY);
     const objeto = r !== null && typeof r === 'object' && !Array.isArray(r);
-    throw new Error(chamada + ' precisa devolver um Map, e devolveu ' + $mostrar(r) + (r === undefined ? ' (faltou o return?)' : objeto ? ': num objeto comum, toda chave vira texto (é o que o Object.groupBy devolve). Use um new Map<T[K], T[]>() ou o Map.groupBy' : ''));
+    throw new Error(chamada + ' precisa devolver um Map, e devolveu ' + $mostrar(r) + (r === undefined ? ' (faltou o return?)' : objeto ? ': num objeto comum, toda chave vira texto. Use um new Map<T[K], T[]>() ou o Map.groupBy' : ''));
   }
   if (r === $anterior) throw new Error(chamada + ' devolveu o mesmo Map da chamada anterior, com os grupos dela: crie o Map dentro da função, a cada chamada');
   $anterior = r;
@@ -1073,7 +1095,7 @@ const $porIds = (m: Map<unknown, unknown>) =>
 const $conferir = (lista: { id: number }[], m: Map<unknown, unknown>, chamada: string, esperado: [unknown, number[]][]) => {
   const chaves = [...m.keys()];
   const texto = esperado.find(([k]) => typeof k !== 'string' && chaves.includes(String(k)));
-  if (texto) throw new Error(chamada + ': a chave ' + String(texto[0]) + ' virou o texto ' + $mostrar(String(texto[0])) + '. Use o próprio valor do campo como chave do Map, sem String nem template literal');
+  if (texto) throw new Error(chamada + ': a chave ' + String(texto[0]) + ' virou o texto ' + $mostrar(String(texto[0])) + ($usaObjectGroupBy() ? ': ' + $OBJECT_GROUPBY : '. Use o próprio valor do campo como chave do Map, sem String nem template literal'));
   eq(chaves, esperado.map(([k]) => k), chamada + ': as chaves do Map, na ordem em que cada valor aparece pela primeira vez');
   eq($porIds(m), esperado, chamada + ': os grupos, pelos ids das tarefas');
   for (const g of m.values()) {
@@ -1187,6 +1209,8 @@ const ROTULOS: Record<Papel, string> = { admin: 'Administração', membro: 'Memb
 ´´´
 
 Faltar uma chave é erro, e é para isso que o ´Record´ serve: ´Property 'convidado' is missing in type '{ admin: string; membro: string; }' but required in type 'Record<Papel, string>'.´ Para grupos que começam vazios, como os usuários de cada papel, vale o que você viu no módulo Tipos, interfaces e narrowing: o ´[]´ pede anotação, ´const porPapel: Record<Papel, Usuario[]> = { admin: [], membro: [], convidado: [] }´. Com ´satisfies´, os ´[]´ ficam ´never[]´, e o ´push´ recusa o usuário: ´Argument of type 'Usuario' is not assignable to parameter of type 'never'.´
+
+Quando a union das chaves não tem nome, porque foi escrita direto num campo, como em ´interface Conta { papel: 'admin' | 'membro' | 'convidado' }´, tire-a do campo com o ´Tipo['campo']´ da lição 2: ´Record<Conta['papel'], string>´. As chaves acompanham o campo, sem copiar os três textos.
 
 ### ´ReturnType´ e ´Awaited´: o tipo que uma função devolve
 
@@ -1398,58 +1422,68 @@ console.log(buscar(2)?.titulo, buscar([1, 3]).length);   // → Quarto de Despej
           explain: c`´typeof carregarEstante´ é o tipo da função; ´ReturnType´ dá a ´Promise<{ dona: string; livros: Livro[]; atualizadaEm: string }>´, e ´Awaited´ tira o objeto de dentro. Sem o ´typeof´, o ´tsc´ responde ´'carregarEstante' refers to a value, but is being used as a type here.´ Na sobrecarga, cada assinatura diz o retorno de um caso: ´buscar(2)´ é ´Livro | undefined´, por isso o ´?.´, e ´buscar([1, 3])´ é ´Livro[]´, com ´length´ direto. O Node apaga as duas assinaturas e roda a implementação.` },
 
         { id: 'ts-02-l3-q2', type: 'quiz', nivel: 2, lang: 'ts',
-          refs: [R.utilitarios('Omit<Type, Keys>'), R.utilitarios('Pick<Type, Keys>')],
-          q: 'As duas linhas de baixo têm um erro de digitação. O que o `tsc` faz com cada uma?',
+          refs: [R.utilitarios('Omit<Type, Keys>'), R.utilitarios('Pick<Type, Keys>'), R.utilitarios('ReturnType<Type>'), R.typeofTipo()],
+          q: 'Cada uma das três linhas de baixo tem um engano. Qual delas passa no `tsc` sem erro?',
           code: c`interface Usuario {
   readonly id: number;
   nome: string;
   senha: string;
 }
 
+function criarUsuario(nome: string): Usuario {
+  return { id: Date.now(), nome, senha: '' };
+}
+
 type SemSenha = Omit<Usuario, 'senah'>;
-type SoNome = Pick<Usuario, 'nmoe'>;`,
+type SoNome = Pick<Usuario, 'nmoe'>;
+type Criado = ReturnType<criarUsuario>;`,
           options: [
-            'Recusa as duas: `senah` e `nmoe` não são campos da `Usuario`',
-            'Recusa só o `Pick`; o `Omit` aceita qualquer nome, e o `SemSenha` fica com a `senha`',
-            'Recusa só o `Omit`, que precisa achar o campo para tirar; o `Pick` ignora o nome',
-            'Aceita as duas, e os dois tipos ficam vazios, sem nenhum campo: `{}`',
+            'A do `ReturnType`: sem `typeof`, ele usa o nome da função como o tipo dela',
+            'A do `Omit`: ele aceita qualquer texto, e o `SemSenha` fica com a `senha` dentro',
+            'A do `Pick`: um nome que não é campo não pega nada, e o `SoNome` fica vazio, `{}`',
+            'Nenhuma: as três param no `tsc`, cada uma com a sua mensagem de erro',
           ],
           answer: 1,
-          explain: c`O ´Pick´ exige que os nomes sejam chaves da ´Usuario´, e o erro aparece: ´Type '"nmoe"' does not satisfy the constraint 'keyof Usuario'.´ O ´Omit´ aceita qualquer texto como nome, e tirar um campo que não existe não tira nada: o ´SemSenha´ é a ´Usuario´ inteira, com a ´senha´. O erro só aparece mais longe, quando alguém conta que a senha não está lá. Confira o nome no ´Omit´ com o editor, que completa os campos.` },
+          explain: c`Só o ´Omit´ passa: ele aceita qualquer texto como nome, e tirar um campo que não existe não tira nada. O ´SemSenha´ é a ´Usuario´ inteira, com a ´senha´, e o engano só aparece mais longe, quando alguém conta que a senha não está lá. O ´Pick´ exige nomes de campo: ´Type '"nmoe"' does not satisfy the constraint 'keyof Usuario'.´ E ´criarUsuario´ é um valor, enquanto o ´ReturnType´ pede um tipo: ´'criarUsuario' refers to a value, but is being used as a type here. Did you mean 'typeof criarUsuario'?´ Com ´ReturnType<typeof criarUsuario>´, o tipo é ´Usuario´.` },
 
         { id: 'ts-02-l3-d1', type: 'desafio', nivel: 2, lang: 'ts',
-          refs: [R.utilitarios('Record<Keys, Type>'), R.objetos('Excess Property Checks'), R.tipos('Type Aliases')],
+          refs: [R.utilitarios('Record<Keys, Type>'), R.indexado(), R.objetos('Excess Property Checks'), R.tipos('Type Aliases')],
           prompt: c`O quadro do app mostra uma coluna por status, mesmo quando ela está vazia. Escreva ´porStatus(lista)´: ela recebe as tarefas e devolve um objeto com uma chave para cada status (´aberta´, ´fazendo´ e ´feita´), cada uma com a lista das tarefas daquele status, na ordem em que vieram. Um status sem tarefas fica com ´[]´.
 
-O tipo do retorno é ´Record<Status, Tarefa[]>´, com os tipos da aba ´tarefas.ts´ (importe com ´import type´): nada de escrever as três chaves de novo num tipo. As tarefas são as próprias da lista, e a lista recebida não muda.`,
+Desta vez, a aba ´tarefas.ts´ só exporta a ´Tarefa´, como um tipo que vem de uma biblioteca: os status estão escritos dentro dela, sem um tipo com nome. O retorno é um ´Record´ com os status como chaves e ´Tarefa[]´ como valor, e as chaves saem do campo ´status´ da própria ´Tarefa´ (importe com ´import type´): nada de copiar os três status, nem de escrever as três colunas num tipo. As tarefas são as próprias da lista, e a lista recebida não muda.`,
           contexto: c`| Chamada | O que se espera |
 |---|---|
 | ´porStatus([t1, t2, t3])´, com ´t1´ e ´t3´ abertas e ´t2´ feita | ´{ aberta: [t1, t3], fazendo: [], feita: [t2] }´ |
 | ´porStatus([])´ | ´{ aberta: [], fazendo: [], feita: [] }´ |
 
-Os testes de tipo conferem que o retorno é ´Record<Status, Tarefa[]>´, coluna por coluna. Um tipo escrito à mão com as três chaves dá o mesmo tipo, e por isso um teste procura o ´Record<Status, …>´ no seu código.`,
+Os testes de tipo conferem que o retorno é ´Record<Tarefa['status'], Tarefa[]>´, coluna por coluna. Um tipo escrito à mão, com os três status ou com as três colunas, dá o mesmo tipo, e por isso um teste lê o seu código.`,
           dicas: [
-            'O parâmetro é a lista, `Tarefa[]`, e o retorno, `Record<Status, Tarefa[]>`, com os dois tipos importados da aba `tarefas.ts`.',
-            'Comece com um objeto com as três chaves e uma lista vazia em cada uma, e percorra as tarefas pondo cada uma na lista do status dela: `grupos[t.status]`.',
-            'O objeto que começa com `[]` precisa de anotação: `const grupos: Record<Status, Tarefa[]> = { … }`. Sem ela, ou com `satisfies`, cada `[]` fica `never[]`, e o `push` recusa a tarefa. Crie o objeto dentro da função, a cada chamada.',
+            'O tipo de um campo sai do próprio tipo, com `Tipo[\'campo\']`, como o `T[K]` da lição 2. As chaves do quadro são o tipo do campo `status` da `Tarefa`.',
+            'Comece com um objeto com as três chaves e uma lista vazia em cada uma, e percorra as tarefas pondo cada uma na lista do status dela: `grupos[t.status]`. Um `type` dá nome ao tipo do quadro, para usá-lo no retorno e no objeto.',
+            'O objeto que começa com `[]` precisa de anotação: `const grupos: Record<Tarefa[\'status\'], Tarefa[]> = { … }`. Sem ela, ou com `satisfies`, cada `[]` fica `never[]`, e o `push` recusa a tarefa. Crie o objeto dentro da função, a cada chamada.',
           ],
-          files: { 'tarefas.ts': TIPOS_TS },
-          starter: c`import type { Status, Tarefa } from './tarefas.ts';
+          files: { 'tarefas.ts': TAREFA_TS },
+          starter: c`import type { Tarefa } from './tarefas.ts';
 
 function porStatus(lista) {
   // uma chave por status, cada uma com a lista das tarefas dele
 }`,
-          solution: c`import type { Status, Tarefa } from './tarefas.ts';
+          solution: c`import type { Tarefa } from './tarefas.ts';
 
-function porStatus(lista: Tarefa[]): Record<Status, Tarefa[]> {
-  const grupos: Record<Status, Tarefa[]> = { aberta: [], fazendo: [], feita: [] };
+// as chaves saem do campo status: um status novo na Tarefa vira uma coluna nova aqui
+type Quadro = Record<Tarefa['status'], Tarefa[]>;
+
+function porStatus(lista: Tarefa[]): Quadro {
+  const grupos: Quadro = { aberta: [], fazendo: [], feita: [] };
   for (const t of lista) grupos[t.status].push(t);
   return grupos;
 }`,
           tests: c`import * as $fs from 'node:fs';
-import type { Status as $Status, Tarefa as $Tarefa } from './tarefas.ts';
+import type { Tarefa as $Tarefa } from './tarefas.ts';
 
-// porStatus devolve Record<Status, Tarefa[]>: uma chave para cada status, cada uma com uma lista de tarefas
+type $Status = $Tarefa['status'];
+
+// porStatus devolve Record<Tarefa['status'], Tarefa[]>: uma chave para cada status, cada uma com uma lista de tarefas
 type _retorno = Expect<Equal<ReturnType<typeof porStatus>, Record<$Status, $Tarefa[]>>>;
 
 // o quadro tem uma chave para cada status, e nenhuma a mais
@@ -1538,17 +1572,21 @@ test('cada chamada monta um quadro novo', () => {
 
 ${FONTE}
 
-test('o tipo do quadro sai do Status', () => {
+test('o tipo do quadro sai da Tarefa', () => {
   const fonte = $fonte();
-  ok(!/\b(aberta|fazendo|feita)\s*\??\s*:\s*(readonly\s+)?(Tarefa\s*\[\s*\]|Array\s*<\s*Tarefa\s*>)/.test(fonte), 'o código escreve as colunas à mão num tipo (como aberta: Tarefa[]): use Record<Status, Tarefa[]>, que tira as chaves do Status. Um status novo entra sozinho no quadro');
-  ok(/Record\s*<\s*Status\s*,|\[\s*\w+\s+in\s+Status\s*\]/.test(fonte), 'tipe o quadro com Record<Status, Tarefa[]>, com o Status importado da aba tarefas.ts: é o Record que garante uma coluna para cada status, e um status novo entra sozinho no quadro');
+  ok(!/import\s+(type\s+)?\{[^}]*\bStatus\b[^}]*\}\s*from\s*['"]\.\/tarefas/.test(fonte), "a aba tarefas.ts, desta vez, não exporta um Status: tire o tipo do campo, com Tarefa['status']");
+  // uma coluna tipada à mão num tipo (type, interface ou anotação), e não uma variável como const aberta: Tarefa[] = []
+  ok(!/(?:^|[{;,])\s*(?:readonly\s+)?\b(?:aberta|fazendo|feita)\s*\??\s*:\s*(?:readonly\s+)?(?:Tarefa\s*\[\s*\]|Array\s*<\s*Tarefa\s*>)\s*(?:[;,}]|$)/m.test(fonte), "o código escreve as colunas à mão num tipo (como aberta: Tarefa[]): use Record<Tarefa['status'], Tarefa[]>, que tira as chaves do campo status. Um status novo na Tarefa entra sozinho no quadro");
+  ok(!/['"](?:aberta|fazendo|feita)['"]\s*\|(?!\|)|(?<!\|)\|\s*['"](?:aberta|fazendo|feita)['"]/.test(fonte), "o código copia os status numa union (como 'aberta' | 'fazendo' | 'feita'): tire o tipo do campo, com Tarefa['status']. A cópia fica para trás quando a Tarefa ganha um status");
+  ok(/\bRecord\s*<|\[\s*\w+\s+in\s+/.test(fonte), "tipe o quadro com Record<Tarefa['status'], Tarefa[]>: é o Record que garante uma coluna para cada status, e um status novo na Tarefa entra sozinho no quadro");
 });
 
 test('os grupos começam com listas anotadas', () => {
   const fonte = $fonte();
-  ok(!/\bsatisfies\b/.test(fonte) || /\bas\s+(Tarefa\s*\[\s*\]|Array\s*<\s*Tarefa\s*>)/.test(fonte), 'o satisfies mantém o tipo do valor: os [] continuam never[], e o push recusa a tarefa (é o erro com never no Tipos (tsc)). Anote o objeto: const grupos: Record<Status, Tarefa[]> = { aberta: [], fazendo: [], feita: [] }');
+  ok(!/\bsatisfies\b/.test(fonte) || /\bas\s+(Tarefa\s*\[\s*\]|Array\s*<\s*Tarefa\s*>)/.test(fonte), "o satisfies mantém o tipo do valor: os [] continuam never[], e o push recusa a tarefa (é o erro com never no Tipos (tsc)). Anote o objeto: const grupos: Record<Tarefa['status'], Tarefa[]> = { aberta: [], fazendo: [], feita: [] }");
+  ok(!/\b(?:const|let|var)\s+\w+\s*=\s*\{\s*(?:aberta|fazendo|feita)\s*:\s*\[\s*\]\s*[,}]/.test(fonte), "um array vazio sem anotação vira never[], e o push recusa a tarefa (é o erro com never no Tipos (tsc)). Anote o objeto: const grupos: Record<Tarefa['status'], Tarefa[]> = { aberta: [], fazendo: [], feita: [] }");
 });`,
-          explain: c`A anotação ´Record<Status, Tarefa[]>´ faz duas coisas no objeto que começa vazio: obriga as três chaves e dá aos ´[]´ o tipo ´Tarefa[]´, em que o ´push´ aceita a tarefa. ´grupos[t.status]´ compila porque o ´status´ é um ´Status´, uma das chaves. Um ´type Quadro = Record<Status, Tarefa[]>´ usado no retorno e na anotação dá no mesmo, e um ´forEach´ no lugar do ´for...of´ também. O ´Map´ do ´agruparPor´, da lição 2, só tem as chaves que aparecem; o ´Record´ garante as três colunas, mesmo vazias.` },
+          explain: c`´Tarefa['status']´ é o tipo do campo, a union ´'aberta' | 'fazendo' | 'feita'´, tirada da própria ´Tarefa´: um status novo nela vira uma coluna a mais no ´Quadro´, e o ´tsc´ aponta o objeto que ficou sem ela. A anotação com o ´Record´ faz duas coisas no objeto que começa vazio: obriga as três chaves e dá aos ´[]´ o tipo ´Tarefa[]´, em que o ´push´ aceita a tarefa. ´grupos[t.status]´ compila porque o ´status´ é uma das chaves. Escrever ´Record<Tarefa['status'], Tarefa[]>´ no retorno e na anotação, sem o ´Quadro´, dá no mesmo, e um ´type Status = Tarefa['status']´ também; o que não serve é copiar os três status, que ficam para trás quando a ´Tarefa´ muda. O ´Map´ do ´agruparPor´, da lição 2, só tem as chaves que aparecem; o ´Record´ garante as três colunas, mesmo vazias.` },
 
         { id: 'ts-02-l3-d2', type: 'desafio', nivel: 3, lang: 'ts',
           refs: [R.utilitarios('Omit<Type, Keys>'), R.utilitarios('Partial<Type>'), R.objetos('Excess Property Checks'), R.objetos('readonly Properties')],

@@ -66,7 +66,7 @@ console.log('Fim do programa');`,
           explain: c`Node é um **ambiente de execução** (runtime) de JavaScript. Ele usa o mesmo motor do Chrome, o V8, mas fora do navegador.` },
         { id: 'm00-l1-e2', type: 'quiz', nivel: 1, q: 'Você salvou o arquivo `calculo.js` na pasta em que o terminal está aberto. Qual comando executa esse arquivo?',
           options: ['´node calculo.js´', '´run calculo.js´', '´npm calculo.js´', '´open calculo.js´'], answer: 0,
-          explain: c`O formato é sempre ´node´ + nome do arquivo. O ´npm´ é o gerenciador de pacotes; ele roda *scripts* do ´package.json´, como ´npm run dev´.` },
+          explain: c`O formato é sempre ´node´ + nome do arquivo. O ´npm´ é o gerenciador de pacotes; ele roda scripts do ´package.json´, como ´npm run dev´.` },
         { id: 'm00-l1-e3', type: 'saida', nivel: 1, prompt: 'O que aparece no terminal, linha por linha?',
           code: c`console.log('A');
 console.log(10 * 2);
@@ -83,7 +83,7 @@ console.{{0}}('Bem-vindo à trilha!');
           explain: c`´console.log´ imprime; ´node arquivo.js´ executa.` },
         { id: 'm00-l1-e5', type: 'quiz', nivel: 1, q: 'O que acontece se você digitar apenas `node` no terminal, sem nome de arquivo?',
           options: ['Dá erro: falta o arquivo', 'Abre o REPL, um modo interativo para testar código linha por linha', 'Instala o Node de novo', 'Fecha o terminal'], answer: 1,
-          explain: c`REPL significa *Read, Eval, Print, Loop*: ler, avaliar, imprimir e repetir. Ótimo para testar um trecho rápido.` },
+          explain: c`REPL significa Read, Eval, Print, Loop: ler, avaliar, imprimir e repetir. Ótimo para testar um trecho rápido.` },
       ],
     },
     {
@@ -94,7 +94,7 @@ O ´console´ é a forma mais simples de ver o que seu programa está fazendo.
 | Comando | Para quê |
 |---|---|
 | ´console.log(a, b, c)´ | imprime os valores separados por espaço |
-| ´console.error(msg)´ | imprime uma mensagem de **erro** (vai para outro canal, o *stderr*) |
+| ´console.error(msg)´ | imprime uma mensagem de **erro** (vai para outro canal, o ´stderr´) |
 | ´console.table(lista)´ | mostra um array ou objeto em formato de tabela |
 
 ### Juntando texto e valores
@@ -190,7 +190,7 @@ console.log('Pasta atual:', process.cwd());`,
           explain: c`´process.version´ é uma propriedade de texto, como ´'v22.11.0'´.` },
         { id: 'm00-l3-e2', type: 'quiz', nivel: 1, q: 'Você abriu o terminal em `C:\\projetos\\loja` e rodou `node scripts/importar.js`. O que `process.cwd()` devolve?',
           options: ['´C:\projetos\loja´', '´C:\projetos\loja\scripts´', '´C:\´', 'O caminho de instalação do Node'], answer: 0,
-          explain: c`*cwd* significa *current working directory*: a pasta **de onde o comando foi rodado**, não a pasta do arquivo.` },
+          explain: c`´cwd´ significa current working directory: a pasta **de onde o comando foi rodado**, não a pasta do arquivo.` },
         { id: 'm00-l3-e3', type: 'saida', nivel: 1, prompt: 'O que aparece? Pense no **tipo** de cada valor.',
           code: c`console.log(typeof process);
 console.log(typeof process.version);
@@ -359,14 +359,14 @@ process.argv
 
 - **Added in**: em qual versão do Node isso surgiu. Útil para saber se funciona na sua versão.
 - **Type**: o tipo do valor. ´<string[]>´ quer dizer **array de strings**. É aqui que estava a resposta para "por que o argumento ´'30'´ vem como texto".
-- Em **funções**, em vez de *Type* aparecem os **parâmetros** e a linha **Returns**, que diz o que a função devolve. Exemplo: em ´process.cwd()´ aparece *Returns: <string>*.
+- Em **funções**, em vez de "Type" aparecem os **parâmetros** e a linha **Returns**, que diz o que a função devolve. Exemplo: em ´process.cwd()´ aparece ´Returns: <string>´.
 - **Stability**: algumas partes têm um selo. **2 - Stable** pode usar tranquilo; **1 - Experimental** pode mudar entre versões.
 
 ### Como ler uma página do MDN
 
-No MDN, cada página tem as seções **Sintaxe**, **Parâmetros**, o **retorno** e **Exemplos**. Nas traduções em português o nome da seção de retorno varia: "Valor de retorno" em algumas páginas, "Retorno" em outras. Para ´slice´, por exemplo, a seção *Valor de retorno* diz que ele devolve **um novo array**, sem alterar o original.
+No MDN, cada página tem as seções **Sintaxe**, **Parâmetros**, o **retorno** e **Exemplos**. Nas traduções em português o nome da seção de retorno varia: "Valor de retorno" em algumas páginas, "Retorno" em outras. Para ´slice´, por exemplo, a seção "Valor de retorno" diz que ele devolve **um novo array**, sem alterar o original.
 
-> Hábito para criar a partir de agora: antes de pedir dica, abra o link de "Onde consultar", procure o termo com Ctrl+F e leia o *Type* (na doc do Node) ou o retorno (no MDN).
+> Hábito para criar a partir de agora: antes de pedir dica, abra o link de "Onde consultar", procure o termo com Ctrl+F e leia o "Type" (na doc do Node) ou o retorno (no MDN).
 `,
       exercises: [
         { id: 'm00-l5-e1', type: 'quiz', nivel: 1, q: 'Na documentação do Node, a entrada de `process.argv` mostra `Type: <string[]>`. O que isso significa?',
@@ -377,10 +377,10 @@ No MDN, cada página tem as seções **Sintaxe**, **Parâmetros**, o **retorno**
           explain: c`Arrays, textos, números e Promises são da linguagem: MDN. O que só existe no Node fica na doc do Node.` },
         { id: 'm00-l5-e3', type: 'quiz', nivel: 1, q: 'Ao ler a entrada de uma **função** na doc do Node, qual linha diz o que ela devolve?',
           options: ['Returns', 'Added in', 'Stability', 'Type'], answer: 0,
-          explain: c`*Returns* mostra o tipo do retorno, como em ´process.cwd()´: *Returns: <string>*. *Type* aparece nas **propriedades**.` },
+          explain: c`"Returns" mostra o tipo do retorno, como em ´process.cwd()´: ´Returns: <string>´. "Type" aparece nas **propriedades**.` },
         { id: 'm00-l5-e4', type: 'quiz', nivel: 2, q: 'Uma função do Node aparece com o selo `Stability: 1 - Experimental`. O que isso indica?',
           options: ['Pode mudar ou ser removida em versões futuras: cuidado ao usar em produção', 'É a forma mais recomendada de fazer aquilo', 'Só funciona no Windows', 'Foi descontinuada e já não funciona'], answer: 0,
-          explain: c`*Stable* (2) é seguro. *Experimental* (1) funciona, mas pode mudar. *Deprecated* (0) é o que vai sair.` },
+          explain: c`"Stable" (2) é seguro. "Experimental" (1) funciona, mas pode mudar. "Deprecated" (0) é o que vai sair.` },
         { id: 'm00-l5-e5', type: 'quiz', nivel: 2, q: 'Segundo o MDN, o que `slice` faz com o array original?',
           options: ['Nada: devolve um novo array e mantém o original igual', 'Remove os itens do array original', 'Ordena o array original', 'Transforma o array em texto'], answer: 0,
           explain: c`Quem altera o original é o ´splice´ (com **p**). Abra as duas páginas no MDN e compare as seções de retorno: é um ótimo treino de leitura.` },

@@ -234,7 +234,7 @@ console.log(it.next().done);`,
           explain: c`Chamar ´numeros()´ não executa nada: só cria o iterador. Cada ´next()´ roda até o próximo ´yield´. É isso que permite processar uma fonte infinita sem carregar tudo.` },
         { id: 'm04-l3-e3', type: 'quiz', q: 'Num `for await` sobre um stream, o corpo do loop demora 100 ms por chunk. O que acontece com a leitura do arquivo?',
           options: ['Continua no ritmo máximo e enche a memória', 'Pausa sozinha: o próximo chunk só é pedido quando o loop termina a iteração atual', 'Lança um erro de backpressure', 'Pula os chunks que chegarem durante o processamento'], answer: 1,
-          explain: c`O async iterator puxa um chunk por vez (*pull*). O backpressure vem de graça. É um dos motivos para preferir ´for await´ a ´stream.on('data')´, que empurra dados sem esperar (*push*).` },
+          explain: c`O async iterator puxa um chunk por vez (pull). O backpressure vem de graça. É um dos motivos para preferir ´for await´ a ´stream.on('data')´, que empurra dados sem esperar (push).` },
         { id: 'm04-l3-e4', type: 'desafio',
           prompt: c`Implemente dois utilitários de async iterator, muito usados em ETL e importação de dados:
 

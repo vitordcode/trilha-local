@@ -121,7 +121,7 @@ async function readJson(req, limit = 1_000_000) {
 }
 ´´´
 
-Um padrão que você vai usar até o fim da trilha: **erros com status**. Em vez de responder no meio da lógica, lance um erro que carrega o status HTTP e deixe um único lugar (o handler externo, ou o *error handler* do framework) transformar isso em resposta.
+Um padrão que você vai usar até o fim da trilha: **erros com status**. Em vez de responder no meio da lógica, lance um erro que carrega o status HTTP e deixe um único lugar (o handler externo, ou o error handler do framework) transformar isso em resposta.
 
 > Sem limite de tamanho, qualquer um derruba seu servidor mandando um corpo de 4 GB. Express (´express.json({ limit })´) e Fastify (´bodyLimit´) têm limite padrão de 100 KB e 1 MB.
 `,

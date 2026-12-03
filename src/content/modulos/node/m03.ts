@@ -99,7 +99,7 @@ test('barra final', () => eq(joinPosix('a', 'b/'), 'a/b/'));`,
   if (trailing && result !== '/' && result !== '.') result += '/';
   return result;
 }`,
-          explain: c`É exatamente a lógica de ´normalize´ dentro do ´path´ do Node: uma pilha de segmentos. Saber isso ajuda a entender ataques de *path traversal* (´../../etc/passwd´), que você vai bloquear no módulo de segurança.` },
+          explain: c`É exatamente a lógica de ´normalize´ dentro do ´path´ do Node: uma pilha de segmentos. Saber isso ajuda a entender ataques de path traversal (´../../etc/passwd´), que você vai bloquear no módulo de segurança.` },
       ],
     },
     {
@@ -227,7 +227,7 @@ test('erro diferente de ENOENT sobe', async () => {
 
   return { read, write, update };
 }`,
-          explain: c`A "fila" é uma Promise encadeada: cada ´update´ só começa depois da anterior. É um mutex de uma linha. Sem ela, duas atualizações leem o mesmo valor antigo e uma escrita some (*lost update*). Você vai reencontrar esse problema em banco de dados, resolvido com transações.` },
+          explain: c`A "fila" é uma Promise encadeada: cada ´update´ só começa depois da anterior. É um mutex de uma linha. Sem ela, duas atualizações leem o mesmo valor antigo e uma escrita some (lost update). Você vai reencontrar esse problema em banco de dados, resolvido com transações.` },
       ],
     },
     {

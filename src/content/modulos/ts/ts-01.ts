@@ -112,7 +112,7 @@ As mensagens do ´tsc´ vêm em inglês, e é assim que você vai vê-las no edi
 
 ### O que o ´tsc´ confere, e o que não confere
 
-Os tipos existem para o ´tsc´ e para o editor. Quando o código roda, eles somem: o Node 24 roda um arquivo ´.ts´ apagando os tipos (*type stripping*) e **não confere nada**. Um arquivo com erro de tipo roda do mesmo jeito, e pode quebrar, ou não, quando a linha do erro rodar. Quem avisa é o ´tsc´, que o editor roda o tempo todo e que você roda no terminal antes de rodar o programa.
+Os tipos existem para o ´tsc´ e para o editor. Quando o código roda, eles somem: o Node 24 roda um arquivo ´.ts´ apagando os tipos (type stripping) e **não confere nada**. Um arquivo com erro de tipo roda do mesmo jeito, e pode quebrar, ou não, quando a linha do erro rodar. Quem avisa é o ´tsc´, que o editor roda o tempo todo e que você roda no terminal antes de rodar o programa.
 
 Duas consequências:
 
@@ -496,7 +496,7 @@ A union também junta tipos diferentes: ´string | number´, ´Tarefa | null´. 
 
 ### Narrowing: o ´if´ estreita o tipo
 
-Numa union, o ´tsc´ só deixa usar o que vale para todos os tipos dela. Para usar o resto, confira qual é com um ´if´: dentro dele, o TypeScript sabe o tipo exato. Isso se chama *narrowing* (estreitar).
+Numa union, o ´tsc´ só deixa usar o que vale para todos os tipos dela. Para usar o resto, confira qual é com um ´if´: dentro dele, o TypeScript sabe o tipo exato. Isso se chama narrowing (estreitar).
 
 ´´´ts
 function minutos(valor: string | number): number {
@@ -977,7 +977,7 @@ A ´lerTarefa´ da lição 2 devolve ´Tarefa | null´. O ´null´ diz que falho
 type Resultado<T> = { ok: true; valor: T } | { ok: false; erro: string };
 ´´´
 
-- Os dois lados têm o campo ´ok´, com um valor exato diferente em cada um (´true´ e ´false´). Esse campo é o *discriminante*: conferindo ´ok´, o ´tsc´ sabe qual dos lados você tem.
+- Os dois lados têm o campo ´ok´, com um valor exato diferente em cada um (´true´ e ´false´). Esse campo é o discriminante: conferindo ´ok´, o ´tsc´ sabe qual dos lados você tem.
 - O ´<T>´ é um espaço para o tipo do valor: ´Resultado<Tarefa>´ tem ´valor: Tarefa´, e ´Resultado<number>´, ´valor: number´. Os generics são assunto do módulo Funções, generics e tipos utilitários; aqui, basta usar.
 
 ´´´ts

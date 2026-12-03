@@ -260,7 +260,7 @@ test('respeita retryable=false', async () => {
     }
   }
 }`,
-          explain: c`Note o ´return await fn()´: sem o ´await´, a rejeição escaparia do ´try/catch´. Em produção, some um *jitter* aleatório ao atraso (´wait * (0.5 + Math.random())´) para que mil clientes não tentem de novo no mesmo milissegundo.` },
+          explain: c`Note o ´return await fn()´: sem o ´await´, a rejeição escaparia do ´try/catch´. Em produção, some um jitter aleatório ao atraso (´wait * (0.5 + Math.random())´) para que mil clientes não tentem de novo no mesmo milissegundo.` },
       ],
     },
     {
@@ -288,7 +288,7 @@ console.log('sync');
 // sync, nextTick, promise, e depois timeout/immediate
 ´´´
 
-> Dentro de um callback de I/O, ´setImmediate´ **sempre** roda antes de ´setTimeout(fn, 0)´, porque a fase *check* vem logo depois da *poll*. No script principal, essa ordem depende de quanto tempo o processo levou para iniciar.
+> Dentro de um callback de I/O, ´setImmediate´ **sempre** roda antes de ´setTimeout(fn, 0)´, porque a fase check vem logo depois da poll. No script principal, essa ordem depende de quanto tempo o processo levou para iniciar.
 `,
       exercises: [
         { id: 'm02-l3-x1', type: 'exemplo', nivel: 1, lang: 'cjs',
@@ -326,7 +326,7 @@ fs.readFile(__filename, () => {
           code: c`function loop() { process.nextTick(loop); }
 loop();`,
           options: ['Os dois são igualmente perigosos', 'A fila de ´nextTick´ é esvaziada inteira antes de o loop seguir; a recursão impede o I/O de rodar para sempre', '´nextTick´ estoura a pilha de chamadas', '´setImmediate´ é síncrono'], answer: 1,
-          explain: c`Isso se chama *I/O starvation*. ´setImmediate´ agenda para a fase *check* da **próxima** volta, então o loop continua girando e atende I/O entre as chamadas.` },
+          explain: c`Isso se chama I/O starvation. ´setImmediate´ agenda para a fase check da **próxima** volta, então o loop continua girando e atende I/O entre as chamadas.` },
         { id: 'm02-l3-e5', type: 'lacuna', prompt: 'Quebre um trabalho grande em pedaços para não bloquear o servidor.',
           code: c`async function processarEmLotes(itens, fn, tamanho = 1000) {
   for (let i = 0; i < itens.length; i += tamanho) {

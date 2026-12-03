@@ -222,7 +222,7 @@ test('query validada vai para validQuery', () => {
     {
       id: 'm07-l3', opcional: true, title: 'Express por dentro', minutes: 40,
       theory: c`
-O núcleo do Express é uma pilha de *layers*. Cada layer tem um caminho, um método (ou nenhum, para ´use´) e uma função. Para cada requisição, o Express percorre a pilha: se a layer bate, chama a função passando um ´next´ que continua a busca a partir da layer seguinte.
+O núcleo do Express é uma pilha de layers. Cada layer tem um caminho, um método (ou nenhum, para ´use´) e uma função. Para cada requisição, o Express percorre a pilha: se a layer bate, chama a função passando um ´next´ que continua a busca a partir da layer seguinte.
 
 Detalhes de comportamento que você vai reproduzir:
 
