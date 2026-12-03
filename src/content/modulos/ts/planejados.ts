@@ -1,21 +1,8 @@
 // Módulos "em breve" de TypeScript. Para liberar um deles, peça ao Claude para escrever um
-// módulo TS nesta pasta com defineModule, no mesmo formato dos módulos já convertidos (m00 a m07).
+// módulo TS nesta pasta com defineModule, no mesmo formato do ts-01.ts.
 import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
-  {
-    id: 'ts-01', num: 1, title: 'Tipos, interfaces e narrowing',
-    summary: 'Descrever o formato dos seus dados e deixar o editor apontar o erro antes de rodar.',
-    topics: [
-      'Tipos básicos, arrays e ´interface´ versus ´type´ para uma ´Tarefa´',
-      'Unions (´"aberta" | "feita"´) e propriedades opcionais',
-      'Narrowing com ´typeof´, ´in´ e checagem de ´null´',
-      'Unions discriminadas para resultados de sucesso e de erro',
-      'Inferência: quando anotar e quando deixar o TS deduzir',
-      '´as const´ e ´satisfies´ em objetos de configuração',
-    ],
-    project: { title: 'Tipos do app de tarefas', brief: 'Escreva os tipos do app (´Tarefa´, ´Status´, ´Resultado<T>´ como union discriminada) e converta o código do resumo de tarefas para TS sem ´any´.' },
-  },
   {
     id: 'ts-02', num: 2, title: 'Funções, generics e tipos utilitários',
     summary: 'Tipar funções reutilizáveis e transformar tipos que você já tem em vez de reescrevê-los.',

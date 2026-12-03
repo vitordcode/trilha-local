@@ -3,7 +3,7 @@ import { TECNOLOGIAS } from './tecnologias.ts';
 import { JORNADA } from './jornada.ts';
 import { MODULOS_NODE } from './modulos/node/index.ts';
 import { MODULOS_JS } from './modulos/js/index.ts';
-import { PLANEJADOS_TS } from './modulos/ts/planejados.ts';
+import { MODULOS_TS } from './modulos/ts/index.ts';
 import { MODULOS_CSS } from './modulos/css/index.ts';
 import { PLANEJADOS_REACT } from './modulos/react/planejados.ts';
 import { PLANEJADOS_TAILWIND } from './modulos/tailwind/planejados.ts';
@@ -24,7 +24,7 @@ export const CONTEUDO: Conteudo = {
   etapas: JORNADA,
   modulos: [
     ...MODULOS_NODE,
-    ...MODULOS_JS, ...PLANEJADOS_TS, ...MODULOS_CSS, ...PLANEJADOS_REACT,
+    ...MODULOS_JS, ...MODULOS_TS, ...MODULOS_CSS, ...PLANEJADOS_REACT,
     ...PLANEJADOS_TAILWIND, ...PLANEJADOS_TESTES, ...PLANEJADOS_NEXT,
   ],
 };

@@ -37,7 +37,7 @@ test('continuar pula opcional e planejado', () => { eq(passo(feito(['a-l1-e1']))
 test('continuar chega na E3 passando pela E2 em breve', () => eq(passo(projetoFeito(feito(['a-l1-e1', 'a-l1-e2']), 'a-p')), 'b-l1'));
 test('continuar fica na lição pendente da E1', () => eq(passo(feito(['a-l1-e1'])), 'a-l1'));
 
-// ── Com o conteúdo de verdade (IDX): as Etapas 3, 4 e 5 só têm módulos "em breve" e ficam entre a 2 e a 6 ──
+// ── Com o conteúdo de verdade (IDX): a Etapa 3 já tem módulos escritos; as 4 e 5 só têm módulos "em breve" e ficam entre a 3 e a 6 ──
 const etReal = (n: number) => IDX.conteudo.etapas.find((e) => e.num === n)!;
 const escritosObrigatorios = (n: number): WrittenModule[] =>
   etReal(n).modulos.map((id) => IDX.modules.get(id)!).filter((m): m is WrittenModule => !m.planned && !m.opcional);
@@ -49,13 +49,19 @@ const minimo = (n: number, faltando = 0): string[] => {
   return exerciciosObrigatorios(n).slice(0, Math.ceil(total * UNLOCK_PCT) - faltando);
 };
 
-test('conteúdo real: as Etapas 3, 4 e 5 só têm módulos em breve e a 6 tem módulos escritos', () => {
-  for (const n of [3, 4, 5]) eq(etapaStats(defaultState(), IDX, etReal(n)).emBreve, true, `etapa ${n}`);
-  for (const n of [1, 2, 6]) ok(escritosObrigatorios(n).length > 0, `etapa ${n}`);
+test('conteúdo real: as Etapas 4 e 5 só têm módulos em breve, e as 1, 2, 3 e 6 têm módulos escritos', () => {
+  for (const n of [4, 5]) eq(etapaStats(defaultState(), IDX, etReal(n)).emBreve, true, `etapa ${n}`);
+  for (const n of [1, 2, 3, 6]) ok(escritosObrigatorios(n).length > 0, `etapa ${n}`);
 });
-test('conteúdo real: Etapas 1 e 2 com 60% abrem a Etapa 6, passando pelas 3 a 5 em breve', () => {
+test('conteúdo real: Etapas 1 e 2 com 60% abrem a Etapa 3, e a 3 em 0% mantém as 4 a 6 fechadas', () => {
   const s = feito([...minimo(1), ...minimo(2)]);
   for (const n of [1, 2]) ok(etapaStats(s, IDX, etReal(n)).pct >= UNLOCK_PCT, `etapa ${n}`);
+  eq(isEtapaUnlocked(s, IDX, 3), true);
+  for (const n of [4, 5, 6]) eq(isEtapaUnlocked(s, IDX, n), false, `etapa ${n}`);
+});
+test('conteúdo real: Etapas 1 a 3 com 60% abrem a Etapa 6, passando pelas 4 e 5 em breve', () => {
+  const s = feito([...minimo(1), ...minimo(2), ...minimo(3)]);
+  for (const n of [1, 2, 3]) ok(etapaStats(s, IDX, etReal(n)).pct >= UNLOCK_PCT, `etapa ${n}`);
   for (const n of [2, 3, 4, 5, 6]) eq(isEtapaUnlocked(s, IDX, n), true, `etapa ${n}`);
   eq(isModuleOpen(s, IDX, 'm04'), true);
   eq(isEtapaUnlocked(s, IDX, 7), false); // a 6 ainda está em 0%
@@ -66,9 +72,22 @@ test('conteúdo real: Etapa 2 um exercício abaixo de 60% mantém as Etapas 3 a 
   for (const n of [3, 4, 5, 6]) eq(isEtapaUnlocked(s, IDX, n), false, `etapa ${n}`);
   eq(isModuleOpen(s, IDX, 'm04'), false);
 });
-test('conteúdo real: com as Etapas 1 e 2 completas, "Continuar" pula as 3 a 5 e vai para a 6', () => {
+test('conteúdo real: Etapa 3 um exercício abaixo de 60% mantém as Etapas 4 a 6 fechadas', () => {
+  const s = feito([...minimo(1), ...minimo(2), ...minimo(3, 1)]);
+  ok(etapaStats(s, IDX, etReal(3)).pct < UNLOCK_PCT);
+  for (const n of [4, 5, 6]) eq(isEtapaUnlocked(s, IDX, n), false, `etapa ${n}`);
+  eq(isModuleOpen(s, IDX, 'm04'), false);
+});
+test('conteúdo real: com as Etapas 1 e 2 completas, "Continuar" vai para a Etapa 3', () => {
   let s = feito([...exerciciosObrigatorios(1), ...exerciciosObrigatorios(2)]);
   for (const m of [...escritosObrigatorios(1), ...escritosObrigatorios(2)]) if (m.project) s = projetoFeito(s, m.project.id);
+  const p = nextStep(s, IDX);
+  eq(p && p.module.id, escritosObrigatorios(3)[0]!.id);
+  eq(IDX.etapaOf.get(p!.module.id)!.num, 3);
+});
+test('conteúdo real: com as Etapas 1 a 3 completas, "Continuar" pula as 4 e 5 e vai para a 6', () => {
+  let s = feito([...exerciciosObrigatorios(1), ...exerciciosObrigatorios(2), ...exerciciosObrigatorios(3)]);
+  for (const m of [...escritosObrigatorios(1), ...escritosObrigatorios(2), ...escritosObrigatorios(3)]) if (m.project) s = projetoFeito(s, m.project.id);
   const p = nextStep(s, IDX);
   eq(p && p.module.id, escritosObrigatorios(6)[0]!.id);
   eq(IDX.etapaOf.get(p!.module.id)!.num, 6);
