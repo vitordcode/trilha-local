@@ -4,19 +4,6 @@ import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
-    id: 'js-03', num: 3, title: 'Erros e módulos ESM',
-    summary: 'Separar o código em arquivos e falhar de forma que dê para entender.',
-    topics: [
-      '´import´ e ´export´ (nomeado e default) para dividir um projeto em módulos',
-      '´try/catch/finally´ e relançar erros com contexto (´cause´)',
-      'Classes de erro próprias, como ´ValidationError´ para dados inválidos',
-      'Erros em código assíncrono: ´await´ dentro de ´try´ e Promises rejeitadas',
-      '´import()´ dinâmico para carregar código só quando preciso',
-      'Organizar uma pasta ´src/´ com um arquivo de entrada',
-    ],
-    project: { title: 'Biblioteca de tarefas em módulos', brief: 'Quebre o código do resumo de tarefas em módulos (´tarefas.js´, ´filtros.js´, ´api.js´), com erros próprios para dados inválidos e uma entrada que trata tudo num só lugar.' },
-  },
-  {
     id: 'js-04', num: 4, title: 'Classes, Map e Set',
     summary: 'Modelar dados com classes e usar as coleções certas para cada problema.',
     topics: [
