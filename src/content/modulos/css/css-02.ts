@@ -406,7 +406,7 @@ body {
 }
 .caixa.antiga { box-sizing: content-box; }` },
           ],
-          explain: c`O ´align-items: center´ põe o contador e o botão na altura do meio do ´h2´; sem ele, os dois esticariam até a altura do título, com o texto no topo. O ´margin-left: auto´ no botão fica com o espaço livre e o leva para a ponta direita, enquanto o título e o contador continuam juntos, separados pelo ´gap´. Nas caixas, ´border-box´ faz o padding e a borda caberem dentro dos 300 px; a caixa com ´content-box´ soma 32 px de padding e 2 de borda por fora e passa da régua. Todas as cores e o espaço vêm das variáveis do ´:root´: mude ´--roxo´ ali e a régua e a linha do cabeçalho mudam juntas.` },
+          explain: c`O ´align-items: center´ põe o contador e o botão na altura do meio do ´h2´; sem ele, os dois esticariam até a altura do título, com o texto no topo. O ´margin-left: auto´ no botão fica com o espaço livre e o leva para a ponta direita, enquanto o título e o contador continuam juntos, separados pelo ´gap´. Nas caixas, ´border-box´ faz o padding e a borda caberem dentro dos 300 px; a caixa com ´content-box´ soma 32 px de padding e 2 de borda por fora e passa da régua. O roxo, a borda, o cinza do contador e o espaço vêm das variáveis do ´:root´: mude ´--roxo´ ali e a régua e a linha do cabeçalho mudam juntas.` },
 
         { id: 'css-02-l1-q1', type: 'quiz', nivel: 1,
           refs: [R.alignItems(), R.flexAlinhar()],
@@ -1382,30 +1382,30 @@ test('o cartão do formulário fica com a altura do conteúdo', () => {
   project: {
     id: 'css-02-p',
     title: 'Layout do app de tarefas',
-    brief: c`Estilize a página do app de tarefas que você montou no css-01: barra de topo em flex, lista de tarefas com cards em grid que reorganizam as colunas conforme o espaço, e o formulário alinhado ao lado da lista.
+    brief: c`Estilize a página do app de tarefas que você montou no css-01: a barra de topo em flex, um painel de listas em cards, num grid que reorganiza as colunas conforme o espaço, as tarefas em filas flex e o formulário ao lado da lista de hoje.
 
-Trabalhe no mesmo ´index.html´, com um ´<link rel="stylesheet" href="estilo.css">´ no ´head´. Mude o HTML só onde o layout pedir uma classe ou um elemento a mais em volta de um grupo. Abra a página no navegador e estreite a janela aos poucos: nada pode vazar para o lado até uns 600 px.`,
+Trabalhe no mesmo ´index.html´, com um ´<link rel="stylesheet" href="estilo.css">´ no ´head´. Acrescente ao HTML só o que o layout pede: uma ´section´ "Listas" no começo do ´main´, com um card por lista (Hoje, Casa, Trabalho, Estudos…), um botão "Excluir" em cada tarefa, se a sua página ainda não tiver, e uma classe ou um elemento em volta de um grupo quando precisar. Abra a página no navegador e estreite a janela aos poucos: nada pode vazar para o lado até uns 600 px.`,
     starter: c`estilo.css
 ├─ :root com as variáveis (cores, espaços, raio) e o reset do box-sizing
-├─ header: fila flex (nome à esquerda, nav e "Nova tarefa" à direita)
-├─ main: grid de duas colunas (2fr 1fr)
-│  ├─ section "Listas": painel em grid com repeat(auto-fit, minmax(220px, 1fr)), "Hoje" com span 2
-│  ├─ section "Hoje": cada li é uma fila flex (caixa, título com reticências, botões)
-│  └─ section "Nova tarefa": o formulário, com align-self: start
+├─ header: fila flex (o logo e o h1 à esquerda, o nav à direita)
+├─ main: grid de duas colunas, a da lista com o dobro da largura
+│  ├─ section "Listas" (nova): ocupa as duas colunas; dentro, os cards em grid
+│  ├─ section "Hoje": cada li é uma fila flex (caixa, rótulo com reticências, botão)
+│  └─ section "Nova tarefa": o formulário, na altura do próprio conteúdo
 └─ footer`,
     requirements: [
       'Variáveis no `:root` para as cores e os espaços, usadas com `var()` em todo o CSS, e `box-sizing: border-box` em todos os elementos',
-      'Barra de topo com `display: flex`: o nome do app à esquerda, os links e o "Nova tarefa" à direita, tudo centralizado na vertical e com `gap` entre os itens',
-      'Cada tarefa numa fila flex: caixa de marcar, título que fica com a sobra (`flex: 1` e `min-width: 0`) e termina em reticências quando é longo, e os botões na direita, sem quebrar',
-      'Painel de listas em grid com `repeat(auto-fit, minmax(220px, 1fr))`, com o card "Hoje" ocupando duas colunas',
-      'A lista e o formulário lado a lado num grid de duas colunas (`2fr 1fr`), com o formulário na altura do próprio conteúdo',
+      'Barra de topo com `display: flex`: o logo e o nome do app à esquerda, o `nav` à direita, tudo centralizado na vertical, e os links do `nav` numa fila com `gap`',
+      'Cada tarefa numa fila flex: a caixa de marcar, o rótulo, que fica com a sobra (`flex: 1` e `min-width: 0`) e termina em reticências quando é longo, e o botão "Excluir" na direita, sem quebrar',
+      'Painel de listas em grid com `repeat(auto-fit, minmax(220px, 1fr))`, ocupando as duas colunas da página, com o card "Hoje" ocupando duas colunas do painel',
+      'A lista de hoje e o formulário lado a lado, num grid de duas colunas na proporção 2 para 1, com o formulário na altura do próprio conteúdo. Ponha uma tarefa de título bem longo: se a coluna da lista esticar e a página vazar, releia "O mínimo do `1fr`" na lição 3',
       'Nenhuma largura fixa em px nos itens de layout: com a janela em uns 600 px, nada vaza para o lado',
     ],
     stretch: [
       'Etiquetas em cada tarefa (casa, trabalho, urgente) numa fila com `flex-wrap`',
       'Um tema escuro que só redefine as variáveis, numa classe `.escuro` no `body`',
       'Abra o painel Layout do DevTools (Elements → Layout) e ligue as sobreposições de grid e de flex para ver as colunas, as linhas e os espaços',
-      'Troque o `1fr` das colunas da página por `minmax(0, 1fr)` e ponha um título de tarefa enorme, sem espaços, para ver a diferença',
+      'Ponha numa tarefa um título enorme, sem nenhum espaço, e confira que a página continua sem vazar, com as reticências no lugar',
     ],
   },
 });
