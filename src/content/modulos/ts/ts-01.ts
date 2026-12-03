@@ -62,7 +62,7 @@ const LER_TAREFA = c`function lerTarefa(json: unknown): Tarefa | null {
   return tarefa;
 }`;
 
-// Lição 3, primeiro desafio: os tipos e a lerTarefa num arquivo só deles.
+// Lição 3, segundo desafio (buscarTarefa): os tipos e a lerTarefa num arquivo só deles.
 const TAREFAS_TS = c`// tarefas.ts: os tipos do app e a lerTarefa da lição 2
 export type Status = 'aberta' | 'fazendo' | 'feita';
 
@@ -112,7 +112,7 @@ As mensagens do ´tsc´ vêm em inglês, e é assim que você vai vê-las no edi
 
 ### O que o ´tsc´ confere, e o que não confere
 
-Os tipos existem para o ´tsc´ e para o editor. Quando o código roda, eles somem: o Node 24 roda um arquivo ´.ts´ apagando os tipos (*type stripping*) e **não confere nada**. Um arquivo com erro de tipo roda do mesmo jeito, até quebrar na linha do erro. Quem avisa é o ´tsc´, que o editor roda o tempo todo e que você roda no terminal antes de rodar o programa.
+Os tipos existem para o ´tsc´ e para o editor. Quando o código roda, eles somem: o Node 24 roda um arquivo ´.ts´ apagando os tipos (*type stripping*) e **não confere nada**. Um arquivo com erro de tipo roda do mesmo jeito, e pode quebrar, ou não, quando a linha do erro rodar. Quem avisa é o ´tsc´, que o editor roda o tempo todo e que você roda no terminal antes de rodar o programa.
 
 Duas consequências:
 
@@ -298,31 +298,29 @@ string`,
 
         { id: 'ts-01-l1-g1', type: 'lacuna', nivel: 2, lang: 'ts',
           refs: [R.objetos('readonly Properties'), R.objetos('Optional Properties'), R.tipos('Arrays'), R.tipos('Return Type Annotations')],
-          prompt: 'Complete o tipo `Tarefa` e a anotação do retorno de `criarTarefa`.',
-          contexto: c`O ´id´ não pode mudar depois de criado, ´titulo´ é um texto, ´tags´ é uma lista de textos e ´prazo´ é um texto que pode faltar. ´criarTarefa´ anota o retorno, para o ´tsc´ conferir o objeto montado contra a ´Tarefa´. A saída é a do comentário.`,
+          prompt: 'Cada tarefa do app recebe comentários. Complete o tipo `Comentario` e a anotação do retorno de `comentar`.',
+          contexto: c`O ´id´ não pode mudar depois de criado, ´autor´ é um texto, ´mencoes´ é a lista dos nomes citados no comentário e ´editadoEm´ é um texto que só existe depois de uma edição. ´comentar´ anota o retorno, para o ´tsc´ conferir o objeto montado contra o ´Comentario´. A saída é a do comentário no fim do código.`,
           dicas: [
             'As lacunas seguem a ordem da teoria: a trava do `id`, o tipo de um texto, o de uma lista de textos, a marca de campo opcional e a anotação do retorno.',
             'Um campo que só pode ser lido leva uma palavra antes do nome. Uma lista de textos é o tipo do texto seguido de colchetes.',
             'O opcional é um ponto de interrogação colado no nome, antes dos dois-pontos. O retorno vem depois dos parênteses dos parâmetros: dois-pontos e o nome do tipo.',
           ],
-          code: c`interface Tarefa {
+          code: c`interface Comentario {
   {{0}} id: number;
-  titulo: {{1}};
-  feita: boolean;
-  tags: {{2}};
-  prazo{{3}} string;
+  autor: {{1}};
+  texto: string;
+  mencoes: {{2}};
+  editadoEm{{3}} string;
 }
 
-let proximoId = 1;
-
-function criarTarefa(titulo: string){{4}} {
-  return { id: proximoId++, titulo, feita: false, tags: [] };
+function comentar(id: number, autor: string, texto: string){{4}} {
+  return { id, autor, texto, mencoes: [] };
 }
 
-const tarefa = criarTarefa('Comprar pão');
-console.log(tarefa.titulo, tarefa.prazo);   // → Comprar pão undefined`,
-          answers: [['readonly'], ['string'], ['string[]', 'Array<string>'], ['?:'], [': Tarefa']],
-          explain: c`O ´readonly´ faz o ´tsc´ recusar ´tarefa.id = 2´, e o ´?´ deixa o ´prazo´ faltar: lido, ele é ´string | undefined´. Com ´: Tarefa´ no retorno, o objeto montado em ´criarTarefa´ é conferido contra o tipo. Sem a anotação, o retorno seria deduzido do objeto, com ´tags: never[]´ e sem o ´readonly´.` },
+const comentario = comentar(1, 'Ana', 'Comprei o pão');
+console.log(comentario.autor + ':', comentario.texto, comentario.editadoEm);   // → Ana: Comprei o pão undefined`,
+          answers: [['readonly'], ['string'], ['string[]', 'Array<string>'], ['?:'], [': Comentario']],
+          explain: c`O ´readonly´ faz o ´tsc´ recusar ´comentario.id = 2´, e o ´?´ deixa o ´editadoEm´ faltar: lido, ele é ´string | undefined´, e por isso sai ´undefined´. Com ´: Comentario´ no retorno, o objeto montado em ´comentar´ é conferido contra o tipo. Sem a anotação, o retorno seria deduzido do objeto, com ´mencoes: never[]´ e sem o ´readonly´.` },
 
         { id: 'ts-01-l1-q2', type: 'quiz', nivel: 2, lang: 'ts',
           refs: [R.inferencia(), R.tipos('Return Type Annotations')],
@@ -350,7 +348,7 @@ function criarTarefa(id: number, titulo: string) {
           refs: [R.tipos('Interfaces'), R.objetos('readonly Properties'), R.objetos('Optional Properties'), R.tipos('Return Type Annotations')],
           prompt: c`O app guarda tarefas assim: ´{ id: 1, titulo: 'Comprar pão', feita: false, tags: [] }´, às vezes com um ´prazo´ (´'2026-12-10'´). Tipe o código:
 
-- declare o tipo ´Tarefa´, com ´interface´ ou ´type´: ´id´ é um número que não muda depois de criado (´readonly´), ´titulo´ é um texto, ´feita´ é verdadeiro ou falso, ´tags´ é uma lista de textos e ´prazo´ é um texto opcional;
+- complete o tipo ´Tarefa´ (a ´interface´ do código inicial; com ´type´ também serve): ´id´ é um número que não muda depois de criado (´readonly´), ´titulo´ é um texto, ´feita´ é verdadeiro ou falso, ´tags´ é uma lista de textos e ´prazo´ é um texto opcional;
 - escreva ´criarTarefa(titulo)´: ela recebe o título, um texto, e devolve uma ´Tarefa´ nova, com ´feita: false´, sem tags e sem prazo, e com o próximo ´id´ (o primeiro é 1, depois 2, e assim por diante).`,
           contexto: c`| Chamada | O que se espera |
 |---|---|
@@ -365,7 +363,9 @@ Os testes conferem os tipos com ´Expect<Equal<…>>´ e ´@ts-expect-error´, c
             'O parâmetro `titulo` precisa de um tipo, e o retorno de `criarTarefa` também: sem a anotação, o retorno é deduzido do objeto e sai sem o `readonly` e sem o `prazo`, e o teste de tipo do retorno falha.',
             'O contador fica fora da função, como o `proximoId` do código inicial: a função monta o objeto com `id: proximoId++`, o título recebido, `feita: false` e `tags: []`, e o devolve. Com `: Tarefa` no retorno, o `tsc` confere esse objeto.',
           ],
-          starter: c`// Descreva aqui o tipo Tarefa (interface ou type).
+          starter: c`interface Tarefa {
+  // um campo por linha: o nome, dois-pontos e o tipo
+}
 
 let proximoId = 1;
 
@@ -385,7 +385,22 @@ let proximoId = 1;
 function criarTarefa(titulo: string): Tarefa {
   return { id: proximoId++, titulo, feita: false, tags: [] };
 }`,
-          tests: c`// Tarefa tem id (número, readonly), titulo (texto), feita (boolean), tags (lista de textos) e prazo (texto opcional)
+          tests: c`// Tarefa tem o id, um número (number)
+type _campoId = Expect<Equal<Tarefa['id'], number>>;
+
+// Tarefa tem o titulo, um texto (string)
+type _campoTitulo = Expect<Equal<Tarefa['titulo'], string>>;
+
+// Tarefa tem o feita, verdadeiro ou falso (boolean)
+type _campoFeita = Expect<Equal<Tarefa['feita'], boolean>>;
+
+// Tarefa tem as tags, uma lista de textos (string[])
+type _campoTags = Expect<Equal<Tarefa['tags'], string[]>>;
+
+// Tarefa tem o prazo, um texto opcional (prazo?: string)
+type _campoPrazo = Expect<Equal<Tarefa['prazo'], string | undefined>>;
+
+// Tarefa tem só esses cinco campos, com o id readonly e o prazo opcional (?)
 type _formatoDaTarefa = Expect<Equal<Tarefa, { readonly id: number; titulo: string; feita: boolean; tags: string[]; prazo?: string }>>;
 
 // criarTarefa recebe só o título, um texto
@@ -431,6 +446,7 @@ const $criar = (titulo: string): Record<string, unknown> => {
 test('criarTarefa monta a tarefa nova: feita false, sem tags e sem prazo', () => {
   const t = $criar('Comprar pão');
   ok(typeof t.id === 'number', 'o id da tarefa precisa ser um número, e veio ' + $mostrar(t.id));
+  eq(t.id, 1, 'a primeira tarefa tem o id 1: comece o contador em 1 (ou em 0, com o ++ antes do nome) e tire do código qualquer chamada de criarTarefa fora da função, que gastaria um id antes dos testes');
   ok(t.prazo === undefined, 'a tarefa nova vem sem prazo, e veio com o prazo ' + $mostrar(t.prazo));
   const { id, prazo, ...resto } = t;
   eq(resto, { titulo: 'Comprar pão', feita: false, tags: [] }, 'a tarefa nova tem o título recebido, feita false e tags []');
@@ -559,26 +575,26 @@ O ´tsc´ confia na função sem conferir o corpo dela: um ´return true´ ali s
 
 ### Todo caso tratado: ´never´ no ´default´
 
-Num ´switch´ sobre um ´Status´, cada ´case´ tira um valor da union. Depois dos três, não sobra nenhum: no ´default´, o tipo é ´never´, o tipo sem valor nenhum. Guardar o valor numa variável ´never´ transforma isso numa conferência:
+Imagine que cada tarefa também tem uma prioridade, ´type Prioridade = 'baixa' | 'media' | 'alta'´, e que a lista ordena as tarefas pelo peso dela. Num ´switch´ sobre a ´Prioridade´, cada ´case´ tira um valor da union. Depois dos três, não sobra nenhum: no ´default´, o tipo é ´never´, o tipo sem valor nenhum. Guardar o valor numa variável ´never´ transforma isso numa conferência:
 
 ´´´ts
-function rotulo(s: Status): string {
-  switch (s) {
-    case 'aberta':
-      return 'A fazer';
-    case 'fazendo':
-      return 'Em andamento';
-    case 'feita':
-      return 'Concluída';
+function peso(p: Prioridade): number {
+  switch (p) {
+    case 'baixa':
+      return 1;
+    case 'media':
+      return 2;
+    case 'alta':
+      return 3;
     default: {
-      const nunca: never = s;
-      throw new Error('status desconhecido: ' + nunca);
+      const nunca: never = p;
+      throw new Error('prioridade desconhecida: ' + nunca);
     }
   }
 }
 ´´´
 
-Se alguém acrescentar ´'arquivada'´ ao ´Status´ e esquecer este ´switch´, o ´default´ passa a receber ´'arquivada'´, e o ´tsc´ aponta a linha com ´Type '"arquivada"' is not assignable to type 'never'.´ O ´throw´ cobre o que o ´tsc´ não vê: um status inválido que chegou por um dado mal conferido.
+Se alguém acrescentar ´'urgente'´ à ´Prioridade´ e esquecer este ´switch´, o ´default´ passa a receber ´'urgente'´, e o ´tsc´ aponta a linha com ´Type '"urgente"' is not assignable to type 'never'.´ Sem a variável ´never´, um ´default´ que só lança roda igual, mas o ´tsc´ não avisa de nada: o erro só aparece quando uma tarefa urgente chegar. O ´throw´ cobre o que o ´tsc´ não vê: um valor inválido que chegou por um dado mal conferido.
 `,
       exercises: [
         { id: 'ts-01-l2-x1', type: 'exemplo', nivel: 1, lang: 'ts',
@@ -630,13 +646,13 @@ function tituloDe(id: number): string {
   return achada.titulo;
 }`,
           options: [
-            'O `find` devolve `Tarefa | undefined`: com um id que não está na lista, `achada` é `undefined`, e ler `.titulo` lançaria `TypeError`',
-            'Falta anotar a variável: com `const achada: Tarefa = …`, o `tsc` passa a saber que ela é uma tarefa',
-            'O `tsc` não sabe o que `tarefas` guarda e trata `achada` como `any`, que ele não deixa usar',
-            'O `titulo` é um campo opcional da `Tarefa`, e por isso pode faltar em qualquer tarefa',
+            'O `find` devolve `Tarefa | undefined`: se nenhuma tarefa tiver o id, `achada` é `undefined`',
+            'Falta anotar a variável: com `const achada: Tarefa = …`, o `tsc` passa a saber que é uma tarefa',
+            'O `tsc` não sabe o que a lista `tarefas` guarda e trata `achada` como `any`, que ele não deixa usar',
+            'O `titulo` é um campo opcional da `Tarefa`, e por isso pode faltar em qualquer tarefa da lista',
           ],
           answer: 0,
-          explain: c`O ´find´ devolve ´undefined´ quando nenhum item passa, e o tipo diz isso: ´Tarefa | undefined´. Anotar ´achada: Tarefa´ não resolve, só muda o erro (´Type 'Tarefa | undefined' is not assignable to type 'Tarefa'.´). A lista está anotada como ´Tarefa[]´, e o ´titulo´ não é opcional. A correção é tratar o caso que falta: ´if (achada === undefined) return '(não existe)';´ ou ´achada?.titulo ?? '(não existe)'´.` },
+          explain: c`O ´find´ devolve ´undefined´ quando nenhum item passa, e o tipo diz isso: ´Tarefa | undefined´. Ler ´.titulo´ de ´undefined´ lançaria ´TypeError´ quando o código rodasse. Anotar ´achada: Tarefa´ não resolve, só muda o erro (´Type 'Tarefa | undefined' is not assignable to type 'Tarefa'.´). A lista está anotada como ´Tarefa[]´, e o ´titulo´ não é opcional. A correção é tratar o caso que falta: ´if (achada === undefined) return '(não existe)';´ ou ´achada?.titulo ?? '(não existe)'´.` },
 
         { id: 'ts-01-l2-g1', type: 'lacuna', nivel: 2, lang: 'ts',
           refs: [R.tipos('Union Types'), R.narrowing('typeof type guards'), R.narrowing('The in operator narrowing'), R.funcoes('unknown')],
@@ -694,7 +710,7 @@ Use um ´switch´ com um ´case´ por status e um ´default´ que guarda o statu
 | ´rotuloDoStatus('Feita')´ | erro de tipo: ´'Feita'´, com maiúscula, não é um ´Status´ |
 | um ´'arquivada'´ que veio de um JSON | lança ´Error('status desconhecido: arquivada')´ |
 
-O ´Status´ já está no código. Os testes conferem que ele continua com os três textos, que ´rotuloDoStatus´ recebe um ´Status´ e devolve ´string´, e o rótulo de cada um.`,
+O ´Status´ já está no código. Os testes conferem que ele continua com os três textos, que ´rotuloDoStatus´ recebe um ´Status´ e devolve ´string´, e o rótulo de cada um. Como a variável ´never´ não muda o que a função faz quando roda, um teste a procura no seu código.`,
           dicas: [
             'Comece pelos tipos: o parâmetro é um `Status`, e o retorno, `string`. Com o retorno anotado, o `tsc` avisa quando algum caminho da função termina sem `return`.',
             'Um `case` por status, cada um com o seu `return`. Depois do terceiro, não sobra valor possível para `s`: no `default`, o tipo dele é `never`.',
@@ -724,7 +740,9 @@ function rotuloDoStatus(s: Status): string {
     }
   }
 }`,
-          tests: c`// Status continua com os três textos: 'aberta', 'fazendo' e 'feita'
+          tests: c`import * as $fs from 'node:fs';
+
+// Status continua com os três textos: 'aberta', 'fazendo' e 'feita'
 type _textosDoStatus = Expect<Equal<Status, 'aberta' | 'fazendo' | 'feita'>>;
 
 // rotuloDoStatus recebe um Status: anote o parâmetro, (s: Status)
@@ -777,8 +795,16 @@ test('um status fora da lista lança um Error com o status', () => {
   ok('erro' in r, quando + 'rotuloDoStatus devolveu ' + $mostrar(r.valor) + ' em vez de lançar: no default, depois do never, lance um Error com a mensagem status desconhecido: e o status');
   ok(r.erro instanceof Error, quando + 'rotuloDoStatus lançou ' + $mostrar(r.erro) + ', e não um Error: use throw new Error(…)');
   eq($mensagem(r.erro), 'status desconhecido: arquivada', quando + 'a mensagem do erro');
+});
+
+// O seu código, sem os comentários: a variável never não muda o que a função faz quando roda, só aparece no código.
+const $fonte = (): string =>
+  $fs.readFileSync(new URL('./seu-codigo.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+
+test('o default guarda o status numa variável never', () => {
+  ok(/:\s*never\b/.test($fonte()), 'falta a variável never no default: guarde o status nela, como em const nunca: never = s, antes do throw. Sem ela, o código roda igual, mas um status novo no Status que fique sem case não vira erro do tsc');
 });`,
-          explain: c`Cada ´case´ tira um valor da union, e no ´default´ o ´s´ é ´never´: a atribuição ´const nunca: never = s´ só compila porque os três foram tratados. Acrescente ´'arquivada'´ ao ´Status´ e o ´tsc´ aponta essa linha, lembrando do rótulo que falta. Uma sequência de ´if´ com ´return´ e a mesma ´const nunca: never = s´ no fim também passa. Já um ´default´ que devolve um texto qualquer roda, mas esconde o status inválido e não avisa de nada.` },
+          explain: c`Cada ´case´ tira um valor da union, e no ´default´ o ´s´ é ´never´: a atribuição ´const nunca: never = s´ só compila porque os três foram tratados. Acrescente ´'arquivada'´ ao ´Status´ e o ´tsc´ aponta essa linha, lembrando do rótulo que falta. Uma sequência de ´if´ com ´return´ e a mesma ´const nunca: never = s´ no fim também passa, e uma função ´assertNever(x: never)´ chamada no ´default´ dá no mesmo. Um ´default´ que só lança roda igual, mas não avisa de nada quando o ´Status´ cresce: por isso o último teste procura o ´never´ no código. E um ´default´ que devolve um texto qualquer esconde o status inválido.` },
 
         { id: 'ts-01-l2-d2', type: 'desafio', nivel: 3, lang: 'ts',
           refs: [R.funcoes('unknown'), R.narrowing('The in operator narrowing'), R.narrowing('Using type predicates'), R.ts49('Unlisted Property Narrowing with the in Operator')],
@@ -799,7 +825,7 @@ Campos a mais no JSON não atrapalham: a tarefa devolvida fica sem eles. Os tipo
 | o mesmo da primeira linha, com ´prazo: 20261210´ ou ´prazo: null´ | ´null´: quando vem, o prazo é texto |
 | ´null´, ´[]´, ´'Comprar pão'´ | ´null´ |
 
-Os testes passam cada caso por ´JSON.parse´, como chegaria da API, e conferem os tipos: ´lerTarefa´ recebe ´unknown´ e devolve ´Tarefa | null´.`,
+Os testes passam cada caso por ´JSON.parse´, como chegaria da API, e conferem os tipos: ´lerTarefa´ recebe ´unknown´ e devolve ´Tarefa | null´. Conferem também que o JSON recebido continua igual depois da chamada, e que a tarefa devolvida é outro objeto, e não o próprio JSON.`,
           dicas: [
             'O parâmetro é `unknown`, e o retorno, `Tarefa | null`. Comece descartando o que não é objeto: `typeof` e a conferência de `null`, nessa ordem.',
             'Para cada campo, `in` e depois `typeof` (ou `===`, no status), devolvendo `null` no primeiro que falhar. Uma função `ehStatus(valor: unknown): valor is Status` deixa a conferência do status legível.',
@@ -818,7 +844,19 @@ ${LER_TAREFA}`,
           tests: c`// Status continua com os três textos: 'aberta', 'fazendo' e 'feita'
 type _textosDoStatus = Expect<Equal<Status, 'aberta' | 'fazendo' | 'feita'>>;
 
-// Tarefa continua como veio: id readonly, titulo, status do tipo Status e prazo opcional
+// Tarefa continua como veio: o id é um número
+type _campoId = Expect<Equal<Tarefa['id'], number>>;
+
+// Tarefa continua como veio: o titulo é um texto
+type _campoTitulo = Expect<Equal<Tarefa['titulo'], string>>;
+
+// Tarefa continua como veio: o status é um Status, e não uma string qualquer
+type _campoStatus = Expect<Equal<Tarefa['status'], Status>>;
+
+// Tarefa continua como veio: o prazo é um texto opcional (prazo?: string)
+type _campoPrazo = Expect<Equal<Tarefa['prazo'], string | undefined>>;
+
+// Tarefa continua como veio: só esses quatro campos, com o id readonly e o prazo opcional
 type _formatoDaTarefa = Expect<Equal<Tarefa, { readonly id: number; titulo: string; status: Status; prazo?: string }>>;
 
 // lerTarefa recebe unknown, porque ninguém conferiu o JSON ainda (com any, o tsc deixaria de conferir)
@@ -831,12 +869,19 @@ const $mostrar = (v: unknown): string => JSON.stringify(v) ?? String(v);
 const $mensagem = (e: unknown): string => String((e as { message?: unknown } | null)?.message ?? e);
 const $valida = '{"id": 1, "titulo": "Comprar pão", "status": "aberta"}';
 
+// O último JSON passado à lerTarefa: a tarefa devolvida precisa ser outro objeto.
+let $ultimoJson: unknown;
+
 // Passa o texto por JSON.parse, como chegaria da API, e chama lerTarefa, explicando um erro que escapar dela.
+// Confere também que a lerTarefa não mexeu no JSON recebido.
 const $ler = (texto: string): unknown => {
   ok(typeof lerTarefa === 'function', 'declare a função lerTarefa(json)');
   const json: unknown = JSON.parse(texto);
+  const copia: unknown = structuredClone(json);
+  $ultimoJson = json;
+  let r: unknown;
   try {
-    return lerTarefa(json);
+    r = lerTarefa(json);
   } catch (e) {
     const msg = $mensagem(e);
     let porque = '';
@@ -845,6 +890,13 @@ const $ler = (texto: string): unknown => {
     else if (e instanceof ReferenceError) porque = ': o código usa um nome que não existe';
     throw new Error('lerTarefa(' + texto + ') lançou um erro (' + msg + ')' + porque + '. Para dado inválido, devolva null');
   }
+  eq(json, copia, 'lerTarefa mudou o JSON recebido (' + texto + '): confira os campos sem mexer nele, e monte a tarefa num objeto novo');
+  return r;
+};
+
+// A tarefa devolvida não pode ser o próprio JSON (nem com os campos a mais apagados).
+const $objetoNovo = (r: unknown, texto: string) => {
+  ok(r !== $ultimoJson, 'lerTarefa(' + texto + ') devolveu o próprio json: devolva uma tarefa nova, e não o próprio json, montada só com os campos conferidos');
 };
 
 // A tarefa sem os campos undefined: { …, prazo: undefined } conta como sem prazo.
@@ -856,6 +908,7 @@ const $aceita = (texto: string, esperada: object) => {
   const r = $ler(texto);
   ok(r !== null, 'lerTarefa(' + texto + ') devolveu null, e é uma tarefa válida');
   ok(typeof r === 'object' && !Array.isArray(r), 'lerTarefa(' + texto + ') precisa devolver a tarefa, um objeto, e devolveu ' + $mostrar(r) + (r === undefined ? ' (faltou o return?)' : ''));
+  $objetoNovo(r, texto);
   eq($semUndefined(r), esperada, 'lerTarefa(' + texto + ')');
 };
 
@@ -875,6 +928,7 @@ test('campos a mais ficam fora da tarefa devolvida', () => {
   const texto = '{"id": 1, "titulo": "Comprar pão", "status": "aberta", "dono": "Ana", "cor": "azul"}';
   const r = $ler(texto);
   ok(r !== null, 'lerTarefa(' + texto + ') devolveu null: campos a mais no JSON não atrapalham, e a tarefa continua válida');
+  $objetoNovo(r, texto);
   ok(!(r !== null && typeof r === 'object' && 'dono' in r), 'lerTarefa devolveu o campo dono, que não é da Tarefa: monte uma tarefa nova só com os campos conferidos (id, titulo, status e, se vier, prazo)');
   eq($semUndefined(r), { id: 1, titulo: 'Comprar pão', status: 'aberta' }, 'lerTarefa(' + texto + ')');
 });
@@ -987,15 +1041,17 @@ ROTAS.tarefsa;
 // Property 'tarefsa' does not exist on type '{ tarefas: string; usuarios: string; }'. Did you mean 'tarefas'?
 ´´´
 
-Com uma union nas chaves, o ´satisfies´ garante que nenhum status fique sem rótulo, e que nenhuma chave errada entre:
+Com uma union nas chaves, o ´satisfies´ garante que nenhum status fique sem rótulo, e que nenhuma chave errada entre. Com o ´Status´ tirado da lista ´STATUS´, como acima, o ´tsc´ mostra a union por extenso:
 
 ´´´ts
 const ROTULOS = {
   aberta: 'A fazer',
   fazendo: 'Em andamento',
 } satisfies Record<Status, string>;
-// Property 'feita' is missing in type '{ aberta: string; fazendo: string; }' but required in type 'Record<Status, string>'.
+// Property 'feita' is missing in type '{ aberta: string; fazendo: string; }' but required in type 'Record<"aberta" | "fazendo" | "feita", string>'.
 ´´´
+
+O ´satisfies´ não serve para um objeto que começa com listas vazias: ele mantém o tipo do valor, e o ´[]´ continua ´never[]´, em que o ´push´ não aceita nada. Como na lição 1, o que começa vazio pede anotação: ´const grupos: Record<Status, Tarefa[]> = { aberta: [], fazendo: [], feita: [] }´.
 
 ### ´enum´ não roda no Node
 
@@ -1011,7 +1067,23 @@ enum Status {
 
 Diferente de um tipo, o ´enum´ vira um objeto quando o código roda, e não dá para simplesmente apagá-lo. O Node, que só apaga tipos, para antes da primeira linha: ´SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]: TypeScript enum is not supported in strip-only mode´. Num projeto com a opção ´erasableSyntaxOnly´, como os desta trilha, o ´tsc´ já avisa no editor: ´This syntax is not allowed when 'erasableSyntaxOnly' is enabled.´
 
-A troca é a lista ´as const´ com o tipo derivado dela: ´Status.Aberta´ vira o texto ´'aberta'´, que o editor completa e o ´tsc´ confere do mesmo jeito.
+A troca depende de como o código usa o ´enum´:
+
+- **Só os valores** (montar um menu, conferir um texto que veio de fora): a lista ´as const´ da seção anterior, com ´type Status = (typeof STATUS)[number]´. ´Status.Aberta´ vira o texto ´'aberta'´, que o editor completa e o ´tsc´ confere do mesmo jeito.
+- **Com os nomes**, quando o código usa ´Status.Aberta´ em muitos lugares: um objeto ´as const´ com os mesmos nomes, e o tipo tirado dos valores dele.
+
+´´´ts
+const Status = {
+  Aberta: 'aberta',
+  Fazendo: 'fazendo',
+  Feita: 'feita',
+} as const;
+type Status = (typeof Status)[keyof typeof Status];   // 'aberta' | 'fazendo' | 'feita'
+
+const s: Status = Status.Aberta;   // o código que usava o enum continua igual
+´´´
+
+´keyof typeof Status´ são as chaves (´'Aberta' | 'Fazendo' | 'Feita'´), e ´(typeof Status)[…]´ com elas dá os valores. A constante e o tipo podem ter o mesmo nome: um existe quando o código roda, o outro só para o ´tsc´. Nas duas formas, o texto ´'aberta'´ escrito direto também é um ´Status´.
 
 ### Tipos de outro arquivo: ´import type´
 
@@ -1027,36 +1099,36 @@ O Node apaga o ´import type´ inteiro, porque tipo não existe quando o código
       exercises: [
         { id: 'ts-01-l3-x1', type: 'exemplo', nivel: 1, lang: 'ts',
           refs: [R.narrowing('Discriminated unions'), R.indexado(), R.ts49('The satisfies Operator')],
-          prompt: c`A lista de status com ´as const´, o tipo tirado dela, os rótulos conferidos com ´satisfies´ e uma função que devolve ´Resultado´ em vez de lançar. Clique em **Executar no Node** para conferir.`,
-          code: c`const STATUS = ['aberta', 'fazendo', 'feita'] as const;
-type Status = (typeof STATUS)[number];
+          prompt: c`A prioridade das tarefas, a da lição 2, agora numa lista ´as const´, com o tipo tirado dela, os pesos conferidos com ´satisfies´ e uma função que devolve ´Resultado´ em vez de lançar. Clique em **Executar no Node** para conferir.`,
+          code: c`const PRIORIDADES = ['baixa', 'media', 'alta'] as const;
+type Prioridade = (typeof PRIORIDADES)[number];
 
-const ROTULOS = {
-  aberta: 'A fazer',
-  fazendo: 'Em andamento',
-  feita: 'Concluída',
-} satisfies Record<Status, string>;
+const PESOS = {
+  baixa: 1,
+  media: 2,
+  alta: 3,
+} satisfies Record<Prioridade, number>;
 
 type Resultado<T> = { ok: true; valor: T } | { ok: false; erro: string };
 
 // Confere um texto que veio de fora, como o filtro da URL
-function lerStatus(texto: string): Resultado<Status> {
-  const achado = STATUS.find((s) => s === texto);
-  if (achado === undefined) return { ok: false, erro: ´status desconhecido: §{texto}´ };
-  return { ok: true, valor: achado };
+function lerPrioridade(texto: string): Resultado<Prioridade> {
+  const achada = PRIORIDADES.find((p) => p === texto);
+  if (achada === undefined) return { ok: false, erro: ´prioridade desconhecida: §{texto}´ };
+  return { ok: true, valor: achada };
 }
 
-for (const texto of ['fazendo', 'Feita', 'feita']) {
-  const r = lerStatus(texto);
-  if (r.ok) console.log(r.valor, '→', ROTULOS[r.valor]);
+for (const texto of ['media', 'Alta', 'alta']) {
+  const r = lerPrioridade(texto);
+  if (r.ok) console.log(r.valor, '→ peso', PESOS[r.valor]);
   else console.log('erro:', r.erro);
 }
-console.log(STATUS.length, STATUS.join(' | '));`,
-          output: `fazendo → Em andamento
-erro: status desconhecido: Feita
-feita → Concluída
-3 aberta | fazendo | feita`,
-          explain: c`O ´find´ numa lista ´as const´ devolve ´Status | undefined´: depois do ´if´, o ´achado´ é um ´Status´, e cabe no ´valor´. No laço, o ´if (r.ok)´ separa os dois lados do ´Resultado´: só no primeiro existe ´r.valor´, e por isso ´ROTULOS[r.valor]´ passa no ´tsc´. A lista continua um array comum quando o código roda, com ´length´ e ´join´.` },
+console.log(PRIORIDADES.length, PRIORIDADES.join(' | '));`,
+          output: `media → peso 2
+erro: prioridade desconhecida: Alta
+alta → peso 3
+3 baixa | media | alta`,
+          explain: c`O ´find´ numa lista ´as const´ devolve ´Prioridade | undefined´: depois do ´if´, a ´achada´ é uma ´Prioridade´, e cabe no ´valor´. No laço, o ´if (r.ok)´ separa os dois lados do ´Resultado´: só no primeiro existe ´r.valor´, e por isso ´PESOS[r.valor]´ passa no ´tsc´. O ´satisfies´ confere que toda prioridade tem peso, e o tipo do ´PESOS´ continua o do objeto, com as três chaves. A lista continua um array comum quando o código roda, com ´length´ e ´join´.` },
 
         { id: 'ts-01-l3-q1', type: 'quiz', nivel: 1, lang: 'ts',
           refs: [R.ts34('const assertions'), R.indexado(), R.typeofTipo()],
@@ -1122,7 +1194,156 @@ total: 35`,
           hint: c`Só os resultados com ´ok: true´ chegam à soma.`,
           explain: c`´'25'´ e ´' 10 '´ viram números e entram na soma: 35. ´'meia hora'´ dá ´NaN´, ´'-5'´ cai na conferência dos negativos, e o texto vazio para no ´trim´. Depois do ´if (!r.ok)´ com ´continue´, só sobra o lado ´{ ok: true; valor: number }´: é por isso que ´total += r.valor´ passa no ´tsc´ sem outra conferência.` },
 
-        { id: 'ts-01-l3-d1', type: 'desafio', nivel: 3, lang: 'ts',
+        { id: 'ts-01-l3-d1', type: 'desafio', nivel: 2, lang: 'ts',
+          refs: [R.enums('Objects vs Enums'), R.ts58('The --erasableSyntaxOnly Option'), R.indexado(), R.ts49('The satisfies Operator')],
+          prompt: c`Este código veio de um projeto antigo e usa ´enum´. Rode como está: o Node para antes da primeira linha, e o ´tsc´ aponta o ´enum´. Troque o ´enum´ pela lista ´as const´ e o tipo derivado dela, sem mudar o que o código faz. Um objeto ´as const´, a outra forma da teoria, também troca um ´enum´, mas aqui o ´ehStatus´ percorre os status: use a lista.
+
+- ´STATUS´: a lista ´['aberta', 'fazendo', 'feita']´, nessa ordem, com ´as const´;
+- ´Status´: o tipo derivado da lista, ´type Status = (typeof STATUS)[number]´, sem repetir os textos;
+- ´ROTULOS´: o rótulo de cada status, com as chaves nos textos e conferido com ´satisfies Record<Status, string>´;
+- ´avancar(s)´ e ´ehStatus(texto)´: o mesmo comportamento de antes, com os textos no lugar de ´Status.Aberta´ e companhia.`,
+          contexto: c`| Chamada | O que se espera |
+|---|---|
+| ´avancar('aberta')´, ´avancar('fazendo')´, ´avancar('feita')´ | ´'fazendo'´, ´'feita'´, ´'feita'´ |
+| ´ROTULOS.fazendo´ | ´'Em andamento'´ |
+| ´ehStatus('feita')´ | ´true´; dentro de um ´if (ehStatus(texto))´, o ´texto´ é um ´Status´ |
+| ´ehStatus('Feita')´, ´ehStatus('arquivada')´ | ´false´ |
+
+Os testes de tipo conferem que ´Status´ é ´'aberta' | 'fazendo' | 'feita'´, que ´STATUS´ é a lista ´as const´, a assinatura de ´avancar´ e que o ´ehStatus´ estreita o texto. Um ´Status´ escrito à mão e um ´ROTULOS´ sem conferência dariam os mesmos tipos, então dois testes procuram no seu código o ´(typeof STATUS)[number]´ e o ´satisfies´.`,
+          dicas: [
+            'Comece pela lista: `const STATUS = [...] as const`, com os três textos do enum. O tipo sai dela numa linha só, com `typeof` e `[number]`.',
+            'No `ROTULOS`, as chaves viram os próprios textos (`aberta: \'A fazer\'`), e a anotação dá lugar ao `satisfies`, depois do objeto. Em `avancar`, cada `Status.Aberta` vira `\'aberta\'`: sem o enum, `Status` é só um tipo, e não existe quando o código roda.',
+            'No `ehStatus`, o `STATUS.includes(texto)` não compila: a lista só aceita os próprios itens, e `texto` é uma `string` qualquer. Compare item a item com `some`, como na teoria, e mantenha o retorno `texto is Status`.',
+          ],
+          starter: c`enum Status {
+  Aberta = 'aberta',
+  Fazendo = 'fazendo',
+  Feita = 'feita',
+}
+
+const ROTULOS: Record<Status, string> = {
+  [Status.Aberta]: 'A fazer',
+  [Status.Fazendo]: 'Em andamento',
+  [Status.Feita]: 'Concluída',
+};
+
+// O próximo passo de uma tarefa: aberta → fazendo → feita (feita continua feita).
+function avancar(s: Status): Status {
+  if (s === Status.Aberta) return Status.Fazendo;
+  return Status.Feita;
+}
+
+// Confere um texto que veio de fora, como o filtro da URL.
+function ehStatus(texto: string): texto is Status {
+  return Object.values(Status).includes(texto as Status);
+}`,
+          solution: c`const STATUS = ['aberta', 'fazendo', 'feita'] as const;
+type Status = (typeof STATUS)[number];
+
+const ROTULOS = {
+  aberta: 'A fazer',
+  fazendo: 'Em andamento',
+  feita: 'Concluída',
+} satisfies Record<Status, string>;
+
+// O próximo passo de uma tarefa: aberta → fazendo → feita (feita continua feita).
+function avancar(s: Status): Status {
+  if (s === 'aberta') return 'fazendo';
+  return 'feita';
+}
+
+// Confere um texto que veio de fora, como o filtro da URL.
+function ehStatus(texto: string): texto is Status {
+  return STATUS.some((s) => s === texto);
+}`,
+          tests: c`import * as $fs from 'node:fs';
+
+// Status é a union dos três textos, tirada da lista: (typeof STATUS)[number]
+type _textosDoStatus = Expect<Equal<Status, 'aberta' | 'fazendo' | 'feita'>>;
+
+// STATUS é a lista as const, com os três textos nessa ordem (um objeto as const também troca um enum, mas aqui o ehStatus percorre a lista)
+type _listaAsConst = Expect<Equal<typeof STATUS, readonly ['aberta', 'fazendo', 'feita']>>;
+
+// ROTULOS tem uma chave para cada status, e nenhuma a mais
+type _chavesDosRotulos = Expect<Equal<keyof typeof ROTULOS, Status>>;
+
+// avancar recebe um Status e devolve um Status
+type _assinaturaDeAvancar = Expect<Equal<typeof avancar, (s: Status) => Status>>;
+
+// ehStatus recebe um texto
+const $recebeTexto = (t: string): boolean => ehStatus(t);
+
+// ehStatus estreita o texto: o retorno é texto is Status, e não só boolean
+const $estreita = (t: string) => { if (ehStatus(t)) { type _estreitou = Expect<Equal<typeof t, Status>>; } };
+
+// Esta função só passa pelo tsc: ela nunca roda.
+
+const $soOTscConfere = () => {
+  // avancar recusa um texto que não é um Status
+  // @ts-expect-error
+  avancar('arquivada');
+};
+
+const $mostrar = (v: unknown): string => JSON.stringify(v) ?? String(v);
+const $mensagem = (e: unknown): string => String((e as { message?: unknown } | null)?.message ?? e);
+
+// Roda uma chamada do seu código e explica em português um erro que escapar dela.
+const $rodar = <T>(chamada: string, fn: () => T): T => {
+  try {
+    return fn();
+  } catch (e) {
+    const msg = $mensagem(e);
+    let porque = '';
+    if (e instanceof ReferenceError && /\bStatus\b/.test(msg)) porque = ": sem o enum, Status é só um tipo, que some quando o código roda. Troque Status.Aberta e companhia pelos textos, como 'aberta'";
+    else if (e instanceof ReferenceError) porque = ': o código usa um nome que não existe';
+    else if (e instanceof TypeError) porque = ': o código usou um valor que não é o esperado';
+    throw new Error(chamada + ' lançou um erro (' + msg + ')' + porque);
+  }
+};
+
+test('STATUS lista os três status, na ordem', () => {
+  // STATUS é a lista dos status, que troca o enum: declare const STATUS = ['aberta', 'fazendo', 'feita'] as const
+  ok(typeof STATUS !== 'undefined', 'declare a lista STATUS');
+  // STATUS é a lista dos status: um objeto as const também troca um enum, mas aqui o ehStatus percorre a lista
+  ok(Array.isArray(STATUS), 'STATUS precisa ser um array, a lista dos status, e é ' + $mostrar(STATUS) + ': um objeto as const também troca um enum, mas aqui o ehStatus percorre a lista');
+  // STATUS é a lista dos status: um objeto as const também troca um enum, mas aqui o ehStatus percorre a lista
+  eq([...STATUS], ['aberta', 'fazendo', 'feita'], 'STATUS');
+});
+
+test('ROTULOS tem o rótulo de cada status', () => {
+  ok(typeof ROTULOS !== 'undefined', 'declare o objeto ROTULOS');
+  eq(ROTULOS, { aberta: 'A fazer', fazendo: 'Em andamento', feita: 'Concluída' }, 'ROTULOS, com as chaves nos textos dos status');
+});
+
+test('avancar leva cada status ao próximo', () => {
+  ok(typeof avancar === 'function', 'declare a função avancar(s)');
+  // os casos de avancar, escritos com os textos: com o enum, um texto como 'aberta' não é um Status
+  const casos: [Status, Status][] = [['aberta', 'fazendo'], ['fazendo', 'feita'], ['feita', 'feita']];
+  for (const [de, para] of casos) eq($rodar("avancar('" + de + "')", () => avancar(de)), para, "avancar('" + de + "')");
+});
+
+test('ehStatus aceita só os três textos', () => {
+  ok(typeof ehStatus === 'function', 'declare a função ehStatus(texto)');
+  for (const texto of ['aberta', 'fazendo', 'feita']) eq($rodar("ehStatus('" + texto + "')", () => ehStatus(texto)), true, "ehStatus('" + texto + "')");
+  for (const texto of ['Feita', 'arquivada', '', 'aberta ']) eq($rodar("ehStatus('" + texto + "')", () => ehStatus(texto)), false, "ehStatus('" + texto + "')");
+});
+
+// O seu código, sem os comentários: um Status escrito à mão e um ROTULOS sem conferência dão os mesmos tipos
+// que a solução, então a diferença só aparece no código.
+const $fonte = (): string =>
+  $fs.readFileSync(new URL('./seu-codigo.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+
+test('o tipo Status sai da lista STATUS', () => {
+  ok(/type\s+Status\s*=\s*\(?\s*typeof\s+STATUS\s*\)?\s*\[\s*number\s*\]/.test($fonte()), 'tire o Status da lista, com type Status = (typeof STATUS)[number], em vez de repetir os três textos: assim, um status novo entra num lugar só, na lista');
+});
+
+test('o ROTULOS é conferido contra o Status', () => {
+  const fonte = $fonte();
+  ok(/satisfies\s+Record\s*<\s*Status\s*,/.test(fonte) || /ROTULOS\s*:\s*Record\s*<\s*Status\s*,/.test(fonte), 'confira o ROTULOS contra o Status, com } satisfies Record<Status, string> depois do objeto (ou a anotação : Record<Status, string>): sem isso, um status novo pode ficar sem rótulo, e o tsc não avisa');
+});`,
+          explain: c`A lista ´as const´ faz as duas coisas que o ´enum´ fazia: existe quando o código roda (o ´ehStatus´ percorre ela) e dá o tipo (´(typeof STATUS)[number]´), com os mesmos três textos. O ´satisfies´ confere que cada status tem rótulo, sem trocar o tipo do objeto; uma anotação ´: Record<Status, string>´ também passa aqui. ´typeof STATUS[number]´, sem os parênteses, é o mesmo tipo, e o ´ehStatus´ pode receber ´unknown´ no lugar de ´string´. E ´Status.Aberta´ vira ´'aberta'´: o editor completa o texto, e o ´tsc´ recusa um texto fora da lista, como recusava um membro errado do ´enum´. Quando o código usa os nomes em muitos lugares, o objeto ´as const´ com ´(typeof Status)[keyof typeof Status]´, da teoria, troca o ´enum´ sem mexer nesses usos.` },
+
+        { id: 'ts-01-l3-d2', type: 'desafio', nivel: 3, lang: 'ts',
           refs: [R.narrowing('Discriminated unions'), R.generics('Generic Types'), R.modulos('TypeScript Specific ES Module Syntax'), R.funcoes('unknown')],
           prompt: c`A tela de detalhes busca uma tarefa por id na API: ´GET /tarefas/<id>´. Escreva ´buscarTarefa(id)´, uma função ´async´ que **nunca lança**: ela devolve um ´Resultado<Tarefa>´, e cada falha vira um ´{ ok: false, erro }´ com a frase da tabela.
 
@@ -1238,6 +1459,9 @@ const $conferir = (r: { valor?: unknown; erro?: unknown }, quando: string, esper
   } else {
     if (v.ok === true) throw new Error(quando + 'buscarTarefa devolveu ok: true (' + $mostrar(v.valor) + "), e esse caso é uma falha: devolva { ok: false, erro: '" + esperado.erro + "' }");
     if (v.erro === 'o servidor respondeu 404' && esperado.erro !== v.erro) throw new Error(quando + "buscarTarefa devolveu 'o servidor respondeu 404': o 404 tem frase própria. Confira resposta.status === 404 antes do !resposta.ok");
+    // o corpo de erro foi parar na lerTarefa: faltou conferir o status da resposta
+    if (v.erro === 'a resposta não é uma tarefa' && esperado.erro.startsWith('o servidor respondeu')) throw new Error(quando + "buscarTarefa devolveu 'a resposta não é uma tarefa': o fetch não rejeita num status de erro, ele resolve com resposta.ok false, e o corpo do erro foi parar na lerTarefa. Confira resposta.ok, depois do 404, e devolva 'o servidor respondeu ' com o status");
+    if (v.erro === 'a resposta não é uma tarefa' && esperado.erro.endsWith('não existe')) throw new Error(quando + "buscarTarefa devolveu 'a resposta não é uma tarefa': o fetch não rejeita num 404, ele resolve com resposta.status 404. Confira o status antes de ler o corpo");
   }
   eq(v, esperado, quando + 'o Resultado de buscarTarefa');
 };
@@ -1294,132 +1518,6 @@ test('200 com um corpo que não é uma tarefa: a resposta não é uma tarefa', a
   }
 });`,
           explain: c`Cada falha tem o seu ponto: o ´try/catch´ em volta do ´fetch´ pega a falta de rede, o ´status´ separa o 404 dos outros erros, e a ´lerTarefa´ decide se o corpo é uma tarefa. O ´.catch(() => null)´ no ´.json()´ manda o corpo que não é JSON para o mesmo caminho do dado inválido; um ´try/catch´ em volta do ´await resposta.json()´ dá no mesmo. Quem chama ´buscarTarefa´ recebe um ´Resultado´ e é obrigado pelo ´tsc´ a conferir o ´ok´ antes de usar o ´valor´: o caso de erro não tem como ser esquecido.` },
-
-        { id: 'ts-01-l3-d2', type: 'desafio', nivel: 2, lang: 'ts',
-          refs: [R.enums('Objects vs Enums'), R.ts58('The --erasableSyntaxOnly Option'), R.indexado(), R.ts49('The satisfies Operator')],
-          prompt: c`Este código veio de um projeto antigo e usa ´enum´. Rode como está: o Node para antes da primeira linha, e o ´tsc´ aponta o ´enum´. Troque o ´enum´ pela lista ´as const´ e o tipo derivado dela, sem mudar o que o código faz:
-
-- ´STATUS´: a lista ´['aberta', 'fazendo', 'feita']´, nessa ordem, com ´as const´;
-- ´Status´: o tipo derivado da lista, ´(typeof STATUS)[number]´;
-- ´ROTULOS´: o rótulo de cada status, com as chaves nos textos e conferido com ´satisfies Record<Status, string>´;
-- ´avancar(s)´ e ´ehStatus(texto)´: o mesmo comportamento de antes, com os textos no lugar de ´Status.Aberta´ e companhia.`,
-          contexto: c`| Chamada | O que se espera |
-|---|---|
-| ´avancar('aberta')´, ´avancar('fazendo')´, ´avancar('feita')´ | ´'fazendo'´, ´'feita'´, ´'feita'´ |
-| ´ROTULOS.fazendo´ | ´'Em andamento'´ |
-| ´ehStatus('feita')´ | ´true´; dentro de um ´if (ehStatus(texto))´, o ´texto´ é um ´Status´ |
-| ´ehStatus('Feita')´, ´ehStatus('arquivada')´ | ´false´ |
-
-Os testes de tipo conferem que ´Status´ é ´'aberta' | 'fazendo' | 'feita'´, que ´STATUS´ é a lista ´as const´ e as assinaturas das funções.`,
-          dicas: [
-            'Comece pela lista: `const STATUS = [...] as const`, com os três textos do enum. O tipo sai dela numa linha só, com `typeof` e `[number]`.',
-            'No `ROTULOS`, as chaves viram os próprios textos (`aberta: \'A fazer\'`), e a anotação dá lugar ao `satisfies`, depois do objeto. Em `avancar`, cada `Status.Aberta` vira `\'aberta\'`: sem o enum, `Status` é só um tipo, e não existe quando o código roda.',
-            'No `ehStatus`, o `STATUS.includes(texto)` não compila: a lista só aceita os próprios itens, e `texto` é uma `string` qualquer. Compare item a item com `some`, como na teoria, e mantenha o retorno `texto is Status`.',
-          ],
-          starter: c`enum Status {
-  Aberta = 'aberta',
-  Fazendo = 'fazendo',
-  Feita = 'feita',
-}
-
-const ROTULOS: Record<Status, string> = {
-  [Status.Aberta]: 'A fazer',
-  [Status.Fazendo]: 'Em andamento',
-  [Status.Feita]: 'Concluída',
-};
-
-// O próximo passo de uma tarefa: aberta → fazendo → feita (feita continua feita).
-function avancar(s: Status): Status {
-  if (s === Status.Aberta) return Status.Fazendo;
-  return Status.Feita;
-}
-
-// Confere um texto que veio de fora, como o filtro da URL.
-function ehStatus(texto: string): texto is Status {
-  return Object.values(Status).includes(texto as Status);
-}`,
-          solution: c`const STATUS = ['aberta', 'fazendo', 'feita'] as const;
-type Status = (typeof STATUS)[number];
-
-const ROTULOS = {
-  aberta: 'A fazer',
-  fazendo: 'Em andamento',
-  feita: 'Concluída',
-} satisfies Record<Status, string>;
-
-// O próximo passo de uma tarefa: aberta → fazendo → feita (feita continua feita).
-function avancar(s: Status): Status {
-  if (s === 'aberta') return 'fazendo';
-  return 'feita';
-}
-
-// Confere um texto que veio de fora, como o filtro da URL.
-function ehStatus(texto: string): texto is Status {
-  return STATUS.some((s) => s === texto);
-}`,
-          tests: c`// Status é a union dos três textos, tirada da lista: (typeof STATUS)[number]
-type _textosDoStatus = Expect<Equal<Status, 'aberta' | 'fazendo' | 'feita'>>;
-
-// STATUS é a lista as const, com os três textos nessa ordem
-type _listaAsConst = Expect<Equal<typeof STATUS, readonly ['aberta', 'fazendo', 'feita']>>;
-
-// ROTULOS tem uma chave para cada status, e nenhuma a mais
-type _chavesDosRotulos = Expect<Equal<keyof typeof ROTULOS, Status>>;
-
-// avancar recebe um Status e devolve um Status
-type _assinaturaDeAvancar = Expect<Equal<typeof avancar, (s: Status) => Status>>;
-
-// ehStatus estreita o texto: o retorno é texto is Status, e não só boolean
-type _assinaturaDeEhStatus = Expect<Equal<typeof ehStatus, (texto: string) => texto is Status>>;
-
-// Esta função só passa pelo tsc: ela nunca roda.
-
-const $soOTscConfere = () => {
-  // avancar recusa um texto que não é um Status
-  // @ts-expect-error
-  avancar('arquivada');
-};
-
-const $mostrar = (v: unknown): string => JSON.stringify(v) ?? String(v);
-const $mensagem = (e: unknown): string => String((e as { message?: unknown } | null)?.message ?? e);
-
-// Roda uma chamada do seu código e explica em português um erro que escapar dela.
-const $rodar = <T>(chamada: string, fn: () => T): T => {
-  try {
-    return fn();
-  } catch (e) {
-    const msg = $mensagem(e);
-    let porque = '';
-    if (e instanceof ReferenceError && /\bStatus\b/.test(msg)) porque = ": sem o enum, Status é só um tipo, que some quando o código roda. Troque Status.Aberta e companhia pelos textos, como 'aberta'";
-    else if (e instanceof ReferenceError) porque = ': o código usa um nome que não existe';
-    else if (e instanceof TypeError) porque = ': o código usou um valor que não é o esperado';
-    throw new Error(chamada + ' lançou um erro (' + msg + ')' + porque);
-  }
-};
-
-test('STATUS lista os três status, na ordem', () => {
-  ok(typeof STATUS !== 'undefined', 'declare a lista STATUS');
-  ok(Array.isArray(STATUS), 'STATUS precisa ser um array, a lista dos status, e é ' + $mostrar(STATUS));
-  eq([...STATUS], ['aberta', 'fazendo', 'feita'], 'STATUS');
-});
-
-test('ROTULOS tem o rótulo de cada status', () => {
-  ok(typeof ROTULOS !== 'undefined', 'declare o objeto ROTULOS');
-  eq(ROTULOS, { aberta: 'A fazer', fazendo: 'Em andamento', feita: 'Concluída' }, 'ROTULOS, com as chaves nos textos dos status');
-});
-
-test('avancar leva cada status ao próximo', () => {
-  ok(typeof avancar === 'function', 'declare a função avancar(s)');
-  const casos: [Status, Status][] = [['aberta', 'fazendo'], ['fazendo', 'feita'], ['feita', 'feita']];
-  for (const [de, para] of casos) eq($rodar("avancar('" + de + "')", () => avancar(de)), para, "avancar('" + de + "')");
-});
-
-test('ehStatus aceita só os três textos', () => {
-  ok(typeof ehStatus === 'function', 'declare a função ehStatus(texto)');
-  for (const texto of ['aberta', 'fazendo', 'feita']) eq($rodar("ehStatus('" + texto + "')", () => ehStatus(texto)), true, "ehStatus('" + texto + "')");
-  for (const texto of ['Feita', 'arquivada', '', 'aberta ']) eq($rodar("ehStatus('" + texto + "')", () => ehStatus(texto)), false, "ehStatus('" + texto + "')");
-});`,
-          explain: c`A lista ´as const´ faz as duas coisas que o ´enum´ fazia: existe quando o código roda (o ´ehStatus´ percorre ela) e dá o tipo (´(typeof STATUS)[number]´), com os mesmos três textos. O ´satisfies´ confere que cada status tem rótulo, sem trocar o tipo do objeto; uma anotação ´: Record<Status, string>´ também passa aqui. ´typeof STATUS[number]´, sem os parênteses, é o mesmo tipo. E ´Status.Aberta´ vira ´'aberta'´: o editor completa o texto, e o ´tsc´ recusa um texto fora da lista, como recusava um membro errado do ´enum´.` },
       ],
     },
   ],
@@ -1476,10 +1574,10 @@ export function resumo(tarefas, hoje) {
     requirements: [
       '`src/tipos.ts` exporta `STATUS` (uma lista `as const`), `Status` derivado dela, `Tarefa` (com `readonly id` e `prazo?`) e `Resultado<T>` como union discriminada pelo `ok`; os outros arquivos importam os tipos com `import type` e caminho com `.ts`',
       '`npx tsc` termina sem nenhum erro, e o código não tem `any`, nem escrito nem implícito; `node src/main.ts` roda',
-      '`src/resumo.ts` tem as quatro funções com parâmetros e retornos anotados, e `porStatus` devolve um objeto com uma chave para cada status, conferido com `satisfies Record<Status, Tarefa[]>`',
+      '`src/resumo.ts` tem as quatro funções com parâmetros e retornos anotados, e `porStatus` devolve `Record<Status, Tarefa[]>`, com o objeto anotado: `const grupos: Record<Status, Tarefa[]> = { aberta: [], fazendo: [], feita: [] }`. Aqui o `satisfies` não serve: ele mantém o tipo do valor, os `[]` continuam `never[]`, e o `push` recusa a tarefa',
       '`lerTarefa(json: unknown): Tarefa | null` confere cada campo com narrowing, sem `as`, e devolve uma tarefa nova, só com os campos da `Tarefa`',
-      '`carregarTarefas(caminho: string): Promise<Resultado<Tarefa[]>>` lê o arquivo com `readFile`, passa o texto por `JSON.parse` como `unknown` e cada item pela `lerTarefa`; arquivo que não existe e JSON torto viram `{ ok: false, erro }`, sem lançar',
-      '`main.ts` decide pelo `ok` o que mostrar: o resumo, com quantas tarefas inválidas foram ignoradas (`2 tarefas ignoradas`), ou a frase do erro',
+      '`carregarTarefas(caminho: string): Promise<Resultado<{ tarefas: Tarefa[]; ignoradas: number }>>` lê o arquivo com `readFile`, passa o texto por `JSON.parse` como `unknown` e cada item pela `lerTarefa`, contando os que voltam `null`; arquivo que não existe, JSON torto e um JSON que não é uma lista viram `{ ok: false, erro }`, sem lançar',
+      '`main.ts` decide pelo `ok` o que mostrar: o resumo das `tarefas`, com quantas foram ignoradas por inválidas (`2 tarefas ignoradas`, do campo `ignoradas`), ou a frase do erro',
       'Um `rotuloDoStatus` com `switch` e `never` no `default` mostra o status de cada tarefa: acrescente `\'arquivada\'` à lista `STATUS`, confira que o `tsc` aponta o `switch`, e desfaça',
     ],
     stretch: [
