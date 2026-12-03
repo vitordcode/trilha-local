@@ -208,11 +208,13 @@ test('o mesmo texto vindo de um console.error, de um eval ou de um throw do alun
   }
 });
 
-// O que o aluno vê de uma execução: o fatal, o stderr e as mensagens dos testes. Nenhum traz a pasta da execução.
+// O que o aluno vê de uma execução: o fatal, o stderr e as mensagens dos testes. Nenhum traz a pasta da execução
+// nem a do projeto.
+const ROOT = path.resolve(import.meta.dirname, '..');
 type Visto = { fatal?: string; stderr?: string; results?: { error?: string }[] };
 const semCaminhoDaExecucao = (r: Visto) => {
   const textos = [r.fatal, r.stderr, ...(r.results ?? []).map((t) => t.error)].filter((s) => s !== undefined);
-  ok(textos.every((s) => !s.includes(RUNS_DIR) && !s.includes('/.runs/') && !s.includes('desafio.mjs') && !s.includes('desafio.ts')), JSON.stringify(r));
+  ok(textos.every((s) => !s.includes(ROOT) && !s.includes('/.runs/') && !s.includes('desafio.mjs') && !s.includes('desafio.ts')), JSON.stringify(r));
 };
 const TAREFAS = { 'tarefas.js': 'export const tarefas = [1, 2];\n' };
 
@@ -437,7 +439,7 @@ test('teste de tipo que falha: a linha é a de testes.ts, com o comentário de c
     "test('f roda', () => eq(f(), 1));\n// f devolve um texto\ntype _f = Expect<Equal<ReturnType<typeof f>, string>>;",
   );
   eq(r.results, [
-    { name: TIPOS, pass: false, error: "testes.ts:3:18 — f devolve um texto (TS2344: Type 'false' does not satisfy the constraint 'true'.)" },
+    { name: TIPOS, pass: false, error: `testes.ts:3:18 — f devolve um texto: ${explicarErroTs(2344)} (TS2344: Type 'false' does not satisfy the constraint 'true'.)` },
     { name: 'f roda', pass: true },
   ], JSON.stringify(r));
 });
@@ -504,6 +506,77 @@ test('erro de sintaxe TS: fatal com seu-codigo.ts:N, sem rodar o Node', async ()
     eq([r.fatal, r.results, r.logs], [fatal, undefined, []], JSON.stringify(r));
     semCaminhoDaExecucao(r);
   }
+});
+
+test('erro TS1xxx que o Node roda (TS1117, TS1501): vai para "Tipos (tsc)", e os testes rodam', async () => {
+  const casos: [string, string, string][] = [
+    ['export const t = { id: 1, id: 2 };', "test('t', () => eq(t.id, 2));", 'seu-codigo.ts:1:27 — TS1117: An object literal cannot have multiple properties with the same name.'],
+    ['export const r = /[\\p{L}--[a-z]]/v;', "test('t', () => ok(r.test('A') && !r.test('a')));", "seu-codigo.ts:1:34 — TS1501: This regular expression flag is only available when targeting 'es2024' or later."],
+  ];
+  for (const [code, tests, erro] of casos) {
+    const r = await rodarTs(code, tests);
+    eq(r.fatal, undefined, JSON.stringify(r));
+    eq(r.results, [{ name: TIPOS, pass: false, error: erro }, { name: 't', pass: true }], JSON.stringify(r));
+  }
+});
+
+test('desafio TS: nome declarado duas vezes no código do aluno dá o fatal do Node, com a linha dele', async () => {
+  const r = await rodarTs('let a = 1;\nlet a = 2;\nexport const b = a;', "test('t', () => {});");
+  eq(r.fatal, "SyntaxError: Identifier 'a' has already been declared", JSON.stringify(r));
+  ok((r.stderr ?? '').startsWith('seu-codigo.ts:2\n'), r.stderr);
+  ok(!/^\s+at /m.test(r.stderr ?? ''), r.stderr);
+  semCaminhoDaExecucao(r);
+});
+
+test('desafio TS: o aluno não troca o Equal nem o Expect dos testes de tipo', async () => {
+  const casos: [string, string][] = [
+    ['type Equal<A, B> = A;\nexport const f = (): string => "a";', 'Equal'],
+    ['type Equal<A, B> = true;\nexport const f = (): string => "a";', 'Equal'],
+    ['interface Expect { a: 1 }\nexport const f = (): string => "a";', 'Expect'],
+  ];
+  for (const [code, nome] of casos) {
+    const r = await rodarTs(code, "// f devolve um número\ntype _f = Expect<Equal<ReturnType<typeof f>, number>>;\ntest('t', () => {});");
+    eq(r.fatal, `O nome ${nome} já existe nos desafios (é um dos tipos dos testes de tipo): dê outro nome ao seu tipo.`, JSON.stringify(r));
+    ok(new RegExp(`seu-codigo\\.ts:1:\\d+ — TS2300: Duplicate identifier '${nome}'\\.`).test(r.stderr ?? ''), r.stderr);
+    eq(r.results, undefined);
+    semCaminhoDaExecucao(r);
+  }
+});
+
+test('desafio TS: declaração global no código do aluno não vira erro falso', async () => {
+  const r = await rodarTs(
+    "declare global { const VERSAO: string }\nexport const versao = (): string => VERSAO;\nexport const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));",
+    "test('t', () => ok(typeof versao === 'function'));",
+  );
+  eq(r.results, [{ name: TIPOS, pass: true }, { name: 't', pass: true }], JSON.stringify(r));
+});
+
+test('teste de tipo em várias linhas: o comentário de cima da instrução vale para a linha de dentro', async () => {
+  const r = await rodarTs(
+    'export function f() {\n  return 1;\n}',
+    "// f devolve um texto\ntype _f = Expect<\n  Equal<ReturnType<typeof f>, string>\n>;\n// o objeto tem título\nconst o: { titulo: string } = {\n  titulo: 1,\n};\ntest('f roda', () => eq(f(), 1));\n// x é um número\nconst x: number = 1;\nconst y: string =\n  x;",
+  );
+  eq(r.results?.[0], {
+    name: TIPOS,
+    pass: false,
+    error: [
+      `testes.ts:3:3 — f devolve um texto: ${explicarErroTs(2344)} (TS2344: Type 'false' does not satisfy the constraint 'true'.)`,
+      `testes.ts:7:3 — o objeto tem título: ${explicarErroTs(2322)} (TS2322: Type 'number' is not assignable to type 'string'.)`,
+      // a instrução de cima terminou com ;: o comentário de antes dela não vale para esta
+      `testes.ts:12:7 — ${explicarErroTs(2322)} (TS2322: Type 'number' is not assignable to type 'string'.)`,
+    ].join('\n'),
+  }, JSON.stringify(r));
+});
+
+test('pacote sem tipos (TS7016): o caminho do node_modules aparece relativo, sem a pasta do projeto', async () => {
+  const r = await rodarTs("import express from 'express';\nexport const app = express();", "test('t', () => ok(app));");
+  const tipos = r.results?.[0]?.error ?? '';
+  ok(tipos.includes("'node_modules/express/index.js' implicitly has an 'any' type"), JSON.stringify(r));
+  ok(!tipos.includes('/Users/') && !tipos.includes(ROOT), tipos);
+  semCaminhoDaExecucao(r);
+  const conferido = (await checkTypes({ code: "import express from 'express';\nconsole.log(typeof express);" })) ?? '';
+  ok(conferido.startsWith('main.ts:1:21 — TS7016: ') && conferido.includes("'node_modules/express/index.js'"), conferido);
+  ok(!conferido.includes('/Users/') && !conferido.includes(ROOT), conferido);
 });
 
 test('desafio TS: erro em tempo de execução aponta a linha de seu-codigo.ts', async () => {
@@ -586,11 +659,27 @@ test('checkTypes: null no código certo e os erros mapeados no errado', async ()
 });
 
 test('explicarErroTs: explicação para os erros mais comuns, e nada para os outros', () => {
-  for (const codigo of [2322, 2345, 2339, 2741, 2367, 2531, 18047, 18048, 7006, 2578, 1294, 2307, 2304, 2554]) {
+  for (const codigo of [2322, 2345, 2339, 2741, 2367, 2531, 18047, 18048, 7006, 2578, 1294, 2307, 2304, 2554, 2344, 2835, 1484, 1064]) {
     ok(explicarErroTs(codigo), `sem explicação para TS${codigo}`);
   }
   eq(explicarErroTs(2551), undefined);
   eq(explicarErroTs(1005), undefined);
+  // o teste de tipo que falha: o tipo escrito não é o que o teste espera
+  ok(/não é o que o teste espera/.test(explicarErroTs(2344) ?? ''), explicarErroTs(2344));
+  // o tsc sugere './x.js', mas aqui o import de um arquivo TypeScript leva .ts
+  ok(/\.ts/.test(explicarErroTs(2835) ?? '') && /\.\/tarefas\.ts/.test(explicarErroTs(2835) ?? ''), explicarErroTs(2835));
+  ok(/import type/.test(explicarErroTs(1484) ?? ''), explicarErroTs(1484));
+  ok(/Promise<T>/.test(explicarErroTs(1064) ?? ''), explicarErroTs(1064));
+  // o TS1294 vale para enum, namespace e parameter property: a dica de cada um fica no resumo do Node
+  ok(/enum, namespace e parameter properties/.test(explicarErroTs(1294) ?? '') && !/Troque/.test(explicarErroTs(1294) ?? ''), explicarErroTs(1294));
+});
+
+test('import de arquivo TS sem extensão: TS2835 explicado, também no import type (que o Node apaga)', async () => {
+  const r = await rodarTs("import type { Tarefa } from './tarefas';\nexport const t: Tarefa = { id: 1, titulo: 'a' };", "test('t', () => eq(t.id, 1));", TAREFAS_TS);
+  eq(r.results, [
+    { name: TIPOS, pass: false, error: `seu-codigo.ts:1:29 — ${explicarErroTs(2835)} (TS2835: Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './tarefas.js'?)` },
+    { name: 't', pass: true },
+  ], JSON.stringify(r));
 });
 
 // TRILHA_TSC (só dos testes) troca o caminho do tsc: um que não existe e um que nunca termina.

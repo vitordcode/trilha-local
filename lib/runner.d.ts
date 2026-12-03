@@ -27,10 +27,14 @@ export interface ScriptResult {
  *
  * `lang: 'ts'`: o tsc confere os tipos (o código do aluno é `seu-codigo.ts`, os testes `testes.ts`, e os arquivos de
  * apoio `.ts` entram, importados com './tarefas.ts') e o Node roda só apagando os tipos. Os testes têm `Equal` e
- * `Expect` globais (`type _ = Expect<Equal<A, B>>`) e `// @ts-expect-error`.
+ * `Expect` (`type _ = Expect<Equal<A, B>>`) e `// @ts-expect-error`; o aluno que declara um `Equal` ou um `Expect`
+ * recebe um `fatal` em português.
  * - `results` começa por `{ name: 'Tipos (tsc)', pass, error? }`; `error` lista cada erro numa linha,
- *   `seu-codigo.ts:L:C — <explicação> (TSnnnn: <mensagem do tsc>)`, com o comentário `// …` de cima nos testes.
- * - Erro de sintaxe vira `fatal` (`seu-codigo.ts:L:C — TSnnnn: …`), sem rodar o Node.
+ *   `seu-codigo.ts:L:C — <explicação> (TSnnnn: <mensagem do tsc>)`, com o comentário `// …` de cima da instrução
+ *   nos testes.
+ * - Código que o Node recusa vira `fatal`, sem rodar os testes: a mensagem do tsc (`seu-codigo.ts:L:C — TSnnnn: …`)
+ *   num erro de sintaxe, ou a do Node num erro do JavaScript (nome declarado duas vezes). Um erro TS1xxx que o Node
+ *   roda fica em "Tipos (tsc)".
  * - Um fatal do Node (enum, import de um tipo sem import type…) leva os erros do tsc no começo do `stderr`.
  * - Sem o tsc instalado, ou passando de 10 s, um `fatal` em português.
  */

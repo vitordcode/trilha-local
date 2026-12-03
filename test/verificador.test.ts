@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import { deepStrictEqual as eq, ok } from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { checkTypes } from '../lib/runner.js';
 import { CONTEUDO } from '../src/content/index.ts';
 import type { Conteudo, Exercise, TecSlug, WrittenModule } from '../src/content/schema.ts';
 import type { VerifyCtx } from '../src/formats/types.ts';
@@ -215,10 +216,14 @@ test('saída e exemplo TS: rodam com lang ts e o código precisa compilar no tsc
 test('lacuna TS: preenchida, confere com checkSyntax(…, "ts")', async () => {
   const pedidos: string[][] = [];
   const ctx = ctxFalso({ async checkSyntax(code, lang) { pedidos.push([code, lang]); return null; } });
-  const lacuna: Exercise = { id: 'm01-g', type: 'lacuna', lang: 'ts', code: "{{0}} { Tarefa } from './tarefas.ts';", answers: [['import type']], nivel: 1, refs: [] };
+  // um trecho que compila sozinho: a lacuna não tem arquivos de apoio
+  const lacuna: Exercise = { id: 'm01-g', type: 'lacuna', lang: 'ts', code: "type Status = 'aberta' | 'feita';\nconst s: {{0}} = 'feita';\nconsole.log(s);", answers: [['Status']], nivel: 1, refs: [] };
   const r = await verificarExecucao(soCom(lacuna), ctx, 'm01');
-  eq(pedidos, [["import type { Tarefa } from './tarefas.ts';", 'ts']]);
+  const preenchida = "type Status = 'aberta' | 'feita';\nconst s: Status = 'feita';\nconsole.log(s);";
+  eq(pedidos, [[preenchida, 'ts']]);
   eq(r.problems, []);
+  // e o checkTypes de verdade (o do npm run verificar) aceita o trecho preenchido
+  eq(await checkTypes({ code: preenchida }), null);
 });
 
 // npm run verificar -- mXX: a estrutura também é conferida, só que filtrada para o módulo
