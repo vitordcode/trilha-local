@@ -266,7 +266,7 @@ export default defineModule({
       id: 'css-02-l1', title: 'Caixa, variáveis e flex', minutes: 40,
       refs: [R.caixa(), R.variaveis(), R.flexConceitos(), R.wdFlex()],
       theory: c`
-O HTML do css-01 diz o que cada parte é; o CSS decide onde cada caixa fica. Esta lição traz as três peças que aparecem em quase toda folha de estilo de hoje: o modelo de caixa, as variáveis e o flexbox. Os nomes de classe dos exemplos são os do app de tarefas.
+O HTML que você escreveu no módulo anterior, HTML semântico e formulários, diz o que cada parte é; o CSS decide onde cada caixa fica. Esta lição traz as três peças que aparecem em quase toda folha de estilo de hoje: o modelo de caixa, as variáveis e o flexbox. Os nomes de classe dos exemplos são os do app de tarefas.
 
 ### Toda caixa tem quatro camadas
 
@@ -1314,7 +1314,7 @@ test('espaço entre os cards', () => {
     ok(espaco >= 12, ´entre a linha de cards §{i} e a §{i + 1} há §{espaco} px: deixe 16 px entre as linhas também´);
   }
 });`,
-          explain: c`O ´auto-fit´ com ´minmax(220px, 1fr)´ escolhe o número de colunas pela largura: 4 a 1024 px, 3 a 760 e 2 a 500, sempre dividindo a sobra. Como os cards de uma linha esticam até a altura dela, o destaque, que tem uma lista, puxa a altura dos vizinhos. O ´gap´ separa as colunas e as linhas de uma vez; com ´column-gap´ sozinho as linhas ficariam coladas. ´repeat(auto-fill, …)´ daria o mesmo resultado aqui, porque há cards para encher todas as colunas. Na largura 390 da prévia cabe uma coluna só, e o ´span 2´ obriga o grid a criar uma segunda coluna, estreita, só para o destaque: ele passa um pouco da borda dos outros cards. O css-03 resolve isso com uma media query.` },
+          explain: c`O ´auto-fit´ com ´minmax(220px, 1fr)´ escolhe o número de colunas pela largura: 4 a 1024 px, 3 a 760 e 2 a 500, sempre dividindo a sobra. Como os cards de uma linha esticam até a altura dela, o destaque, que tem uma lista, puxa a altura dos vizinhos. O ´gap´ separa as colunas e as linhas de uma vez; com ´column-gap´ sozinho as linhas ficariam coladas. ´repeat(auto-fill, …)´ daria o mesmo resultado aqui, porque há cards para encher todas as colunas. Na largura 390 da prévia cabe uma coluna só, e o ´span 2´ obriga o grid a criar uma segunda coluna, estreita, só para o destaque: ele passa um pouco da borda dos outros cards. O módulo Layout responsivo (HTML e CSS 03) resolve isso com uma media query.` },
 
         { id: 'css-02-l3-t2', type: 'tela', nivel: 3,
           refs: [R.gridColunas(), R.fr(), R.alignItems(), R.gridEOutros(), R.wdUmaLinha()],
@@ -1387,14 +1387,14 @@ test('o cartão do formulário fica com a altura do conteúdo', () => {
   const sobra = Math.round(fimDoConteudo - form.getBoundingClientRect().bottom);
   ok(sobra <= 2, ´o cartão do formulário esticou §{sobra} px abaixo do botão Salvar, até a altura da lista: o padrão do grid estica os itens na altura da linha´);
 });`,
-          explain: c`´2fr 1fr´ divide a largura que sobra depois do ´gap´ em três partes, duas para a lista e uma para o formulário, em qualquer largura. ´1fr 320px´ também é um layout comum, com a coluna do formulário fixa, mas aí a proporção muda quando a página estreita. O ´align-items: start´ é o mesmo do flex: tira o esticamento padrão, e o cartão fica com a altura do conteúdo; ´align-self: start´ só na ´.nova´ dá o mesmo resultado. Num celular, duas colunas apertam demais: no css-03, uma media query empilha as duas.` },
+          explain: c`´2fr 1fr´ divide a largura que sobra depois do ´gap´ em três partes, duas para a lista e uma para o formulário, em qualquer largura. ´1fr 320px´ também é um layout comum, com a coluna do formulário fixa, mas aí a proporção muda quando a página estreita. O ´align-items: start´ é o mesmo do flex: tira o esticamento padrão, e o cartão fica com a altura do conteúdo; ´align-self: start´ só na ´.nova´ dá o mesmo resultado. Num celular, duas colunas apertam demais: no módulo Layout responsivo (HTML e CSS 03), uma media query empilha as duas.` },
       ],
     },
   ],
   project: {
     id: 'css-02-p',
     title: 'Layout do app de tarefas',
-    brief: c`Estilize a página do app de tarefas que você montou no css-01: a barra de topo em flex, um painel de listas em cards, num grid que reorganiza as colunas conforme o espaço, as tarefas em filas flex e o formulário ao lado da lista de hoje.
+    brief: c`Estilize a página do app de tarefas que você montou no módulo HTML semântico e formulários (HTML e CSS 01): a barra de topo em flex, um painel de listas em cards, num grid que reorganiza as colunas conforme o espaço, as tarefas em filas flex e o formulário ao lado da lista de hoje.
 
 Trabalhe no mesmo ´index.html´, com um ´<link rel="stylesheet" href="estilo.css">´ no ´head´. Acrescente ao HTML só o que o layout pede: uma ´section´ "Listas" no começo do ´main´, com um card por lista (Hoje, Casa, Trabalho, Estudos…), um botão "Excluir" em cada tarefa, se a sua página ainda não tiver, e uma classe ou um elemento em volta de um grupo quando precisar. Abra a página no navegador e estreite a janela aos poucos: nada pode vazar para o lado até uns 600 px.`,
     starter: c`estilo.css

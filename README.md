@@ -16,6 +16,8 @@ npm run dev     # para editar conteúdo ou interface: um processo só, a página
 
 Abra http://localhost:4321 no navegador.
 
+**Depois de atualizar o código** (um `git pull`, uma etapa nova), rode `npm install` e reinicie o `npm run dev` (Ctrl+C e rode de novo; com `npm start`, o mesmo). Recarregar a página não basta: o `npm run dev` só recarrega a interface, e mudanças no `server.js` e dependências novas só chegam com o servidor reiniciado.
+
 | Variável | Padrão | Para quê |
 |---|---|---|
 | `PORT` | `4321` | porta do servidor |
@@ -69,7 +71,7 @@ Cada exercício mostra o **nível** (fácil, médio ou desafiador), **o que se e
 
 A **tela** é o exercício de página: um editor com uma aba por arquivo (por exemplo `index.html`, `estilo.css` e `app.js`), a prévia ao lado e os testes do exercício. Esse código não passa pelo Node: roda no seu navegador.
 
-- A página monta um documento com os seus arquivos (o `.html` vira o corpo, cada `.css` um `<style>` e cada `.js` um `<script type="module">`) e o carrega num iframe isolado, com `sandbox="allow-scripts allow-forms"` (sem `allow-same-origin`) e uma CSP com `connect-src 'none'`. O código do exercício não lê nada da página da trilha nem fala com o servidor; além disso, todo POST e PUT em `/api/*` exige o cabeçalho `x-trilha: 1`.
+- A página monta um documento com os seus arquivos (o `.html` vira o corpo, cada `.css` um `<style>` e cada `.js` um `<script type="module">`) e o carrega num iframe isolado, com `sandbox="allow-scripts allow-forms"` (sem `allow-same-origin`) e uma CSP com `connect-src 'none'`. O código do exercício não lê nada da página da trilha nem fala com o servidor; além disso, todo pedido a `/api/*` com método diferente de GET e HEAD exige o cabeçalho `x-trilha: 1`.
 - A prévia se atualiza logo depois que você para de digitar, e o `console.log` da página aparece embaixo dela. Os botões Ajustar, 390, 768 e 1024 mudam a largura da prévia.
 - **Rodar testes** carrega um iframe novo, com 1024 px de largura e 600 de altura, e roda os testes lá dentro. Eles usam a mesma API do desafio (`test`, `eq`, `ok`, `throws`, `sleep`), a Testing Library (`screen`, `within`, `userEvent`, `fireEvent`, `waitFor`) e auxiliares de tela: `$` e `$$` (querySelector), `css(el, prop)` (valor computado), `rect(el)` (posição e tamanho), `esperar(fn)` e `envios()` (formulários enviados: a página não navega).
 - Limites: 8 s por execução e 4 s por caso de teste. Um laço infinito no código termina com o aviso de tempo esgotado, e a página da trilha continua respondendo.

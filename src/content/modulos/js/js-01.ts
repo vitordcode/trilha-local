@@ -71,7 +71,7 @@ No JSX você escreve ´tarefas.map((t) => <li key={t.id}>{t.titulo}</li>)´ quas
 
 ### Onde o código roda
 
-Os exercícios deste módulo rodam no **Node**, o programa que executa JavaScript fora do navegador, e você não precisa abrir o terminal. Nos exemplos, o botão **Executar no Node** roda o código e mostra o que o ´console.log´ escreveu. Nos desafios, **Rodar testes no Node** roda o seu código junto com os testes. O terminal é assunto do m00, o próximo módulo.
+Os exercícios deste módulo rodam no **Node**, o programa que executa JavaScript fora do navegador, e você não precisa abrir o terminal. Nos exemplos, o botão **Executar no Node** roda o código e mostra o que o ´console.log´ escreveu. Nos desafios, **Rodar testes no Node** roda o seu código junto com os testes. O terminal é assunto do próximo módulo, Primeiros passos (Node.js 00).
 
 O ´console.log´ mostra arrays e objetos do jeito do Node, com os textos entre aspas simples: ´[ 'Comprar pão', 'Pagar a conta de luz' ]´ e ´{ id: 1, status: 'feita' }´.
 
@@ -1077,7 +1077,7 @@ test('não muda a lista nem as tarefas', () => {
     title: 'Resumo das tarefas',
     brief: c`Dada uma lista de tarefas em JSON, escreva funções puras que filtram por status, agrupam por categoria, contam as atrasadas e devolvem uma lista nova com uma tarefa concluída, sem mutar a original. No fim, uma função junta tudo num resumo.
 
-Faça no **Playground** da trilha, no menu lateral: ele roda o código no Node, como os botões dos exercícios, e mostra o que o ´console.log´ escreveu. Copie a lista da estrutura sugerida: ´JSON.parse´ transforma o texto JSON num array de objetos, que é como os dados chegam de uma API (assunto do js-02). Quando terminar, cole o código na entrega desta página.`,
+Faça no **Playground** da trilha, no menu lateral: ele roda o código no Node, como os botões dos exercícios, e mostra o que o ´console.log´ escreveu. Copie a lista da estrutura sugerida: ´JSON.parse´ transforma o texto JSON num array de objetos, que é como os dados chegam de uma API, assunto do módulo Promises, async/await e fetch (JavaScript 02). Quando terminar, cole o código na entrega desta página.`,
     starter: c`const json = ´[
   { "id": 1, "titulo": "Pagar a conta de luz", "status": "pendente", "categoria": "casa", "prazo": "2026-11-30", "minutos": 10 },
   { "id": 2, "titulo": "Revisar o PR do login", "status": "feita", "categoria": "trabalho", "prazo": "2026-11-28", "minutos": 30 },
@@ -1112,7 +1112,7 @@ console.log('lista intacta:', JSON.stringify(tarefas) === JSON.stringify(copia))
       'Ordene as pendentes por prazo com `toSorted`, que devolve um array novo, deixando as sem prazo no fim, e confira que a ordem da lista original não mudou',
       'Troque o seu `agruparPorCategoria` por `Object.groupBy` e compare as duas saídas',
       'Escreva `editar(tarefas, id, mudancas)`, que aplica um objeto de mudanças só na tarefa do `id` com `{ ...t, ...mudancas }`',
-      'Depois do m00, salve o código num arquivo `resumo.js` e rode no terminal com `node resumo.js`',
+      'Depois do módulo Primeiros passos (Node.js 00), salve o código num arquivo `resumo.js` e rode no terminal com `node resumo.js`',
     ],
   },
 });

@@ -277,6 +277,8 @@ a.tec-tag:hover { border-color: var(--tec); }
 .tela-largura:first-child { border-left: 0; }
 .tela-largura:hover { background: var(--surface-2); color: var(--ink); }
 .tela-largura[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+/* o grupo tem overflow: hidden (cantos arredondados): o anel de foco vai para dentro do botão, senão sai cortado */
+.tela-largura:focus-visible { outline-offset: -2px; }
 .tela-medida { margin-left: auto; }
 /* content-box: a altura da prévia (600px vezes a escala) é a do iframe, sem contar a borda.
    A página do aluno tem fundo branco, como num navegador, nos dois temas. */

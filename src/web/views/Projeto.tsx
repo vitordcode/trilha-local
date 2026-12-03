@@ -3,6 +3,7 @@
 // JSON, "Marcar como feito" quando todos os requisitos estão marcados e o retorno da revisão.
 // A partir de 1280px, o enunciado fica à esquerda e a entrega à direita.
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { ContentIndex } from '../../content/index.ts';
 import type { Project, WrittenModule } from '../../content/schema.ts';
 import { isModuleOpen, registerProjectReview, selfCompleteProject, setProjectCheck, setProjectCode, XP } from '../../engine/index.ts';
@@ -41,6 +42,19 @@ Regras:
 
 Responda SOMENTE com JSON válido neste formato:
 {"aprovado": true|false, "nota": número de 0 a 10, "resumo": "2 frases", "pontos_fortes": ["..."], "problemas": [{"gravidade": "alta"|"media"|"baixa", "descricao": "...", "sugestao": "..."}], "proximo_passo": "uma frase"}`;
+}
+
+/**
+ * Como separar os arquivos colados na entrega, e a linguagem do editor, pela tecnologia do módulo:
+ * nos projetos de HTML e CSS, comentários de HTML e de CSS; nos outros, o comentário de JS.
+ */
+function separadorDe(m: WrittenModule): { lang: 'html' | 'js'; instrucao: ReactNode } {
+  // sem quebra no meio: "<!-- arquivo: index.html -->" partido no "-->" confunde
+  const linha = (s: string) => <code className="inline-code" style={{ whiteSpace: 'nowrap' }}>{s}</code>;
+  if (m.tecnologia === 'css') {
+    return { lang: 'html', instrucao: <>Separe cada um com uma linha {linha('<!-- arquivo: index.html -->')} no HTML ou {linha('/* arquivo: estilo.css */')} no CSS</> };
+  }
+  return { lang: 'js', instrucao: <>Separe cada um com uma linha {linha('// arquivo: caminho/nome.js')}</> };
 }
 
 // A resposta vem colada pelo aluno: só `aprovado` foi conferido, o resto pode vir em qualquer formato.
@@ -103,6 +117,7 @@ function ProjetoAberto({ m, p }: { m: WrittenModule; p: Project }) {
   const [aviso, setAviso] = useState('');
   const [revisao, setRevisao] = useState<{ prompt: string; code: string } | null>(null);
   const entrega = useAdiado<string>((code) => apply((s) => setProjectCode(s, p.id, code)));
+  const separador = separadorDe(m);
 
   // A entrega do disco pode chegar depois de montar (a abertura ainda lia o servidor): vale se o aluno não mexeu.
   useEffect(() => {
@@ -178,8 +193,8 @@ function ProjetoAberto({ m, p }: { m: WrittenModule; p: Project }) {
         <div className="coluna">
           <div className="card entrega">
             <h3>Entrega</h3>
-            <span className="label">Cole os arquivos principais. Separe cada um com uma linha <code className="inline-code">// arquivo: caminho/nome.js</code></span>
-            <EditorLazy value={codigo} onChange={mudar} minRows={16} ariaLabel="Código do projeto" />
+            <span className="label">Cole os arquivos principais. {separador.instrucao}</span>
+            <EditorLazy value={codigo} onChange={mudar} minRows={16} ariaLabel="Código do projeto" lang={separador.lang} />
             <div className="row">
               <button className="btn primary" onClick={pedirRevisao}>Gerar prompt de revisão para o Claude</button>
               <button className="btn" onClick={marcarFeito} disabled={!todos || !!ps.done} title="Marque todos os requisitos para liberar">
