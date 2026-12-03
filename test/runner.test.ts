@@ -246,6 +246,9 @@ test('import de um nome que o arquivo não exporta: diz o nome que falta e os qu
     ["import {\n  tarefa,\n} from './tarefas.js';", TAREFAS, 'O arquivo ./tarefas.js não exporta o nome tarefa. Os exports nomeados dele são: tarefas. Confira se o nome está escrito igual no import e no export'],
     ["import { resumo } from './resumo.js';", { 'resumo.js': "export default function resumo() { return 'ok'; }\n" }, "O arquivo ./resumo.js não exporta o nome resumo: ele só tem o export default, então importe sem chaves: import resumo from './resumo.js'"],
     ["import { naoExiste } from 'node:fs';", {}, 'O módulo node:fs não exporta o nome naoExiste: confira se o nome está escrito igual no import e no export, e se ele é mesmo exportado'],
+    // exports em comentário não contam; o // de uma URL não corta o resto da linha
+    ["import { b } from './x.js';", { 'x.js': "// export const b = 1;\n/* export function c() {}\n   export default 3; */\nexport const a = 1; export const url = 'http://x'; export const d = 2;\n" }, 'O arquivo ./x.js não exporta o nome b. Os exports nomeados dele são: a, url, d. Confira se o nome está escrito igual no import e no export'],
+    ["import t from './x.js';", { 'x.js': '// export default function () {}\nexport const a = 1; // export const z = 0;\n' }, "O arquivo ./x.js não tem export default: ele só tem exports nomeados, então importe com chaves: import { a } from './x.js'"],
   ];
   for (const [code, files, fatal] of casos) {
     const r = await runChallenge({ code, tests: "test('t', () => {});", files });
@@ -318,6 +321,10 @@ test('o mesmo texto de um erro de import num throw ou num console.error fica com
   const casos: [string, string][] = [
     [`throw new SyntaxError(${JSON.stringify(texto.slice('SyntaxError: '.length))});`, texto],
     [`console.error(${JSON.stringify('seu-codigo.mjs:1\n' + texto)});\nprocess.exit(1);`, texto],
+    // o formato inteiro do Node (posição, linha do import e ^), mas sem a versão do Node no fim
+    [`console.error(${JSON.stringify("seu-codigo.mjs:1\nimport tarefas from './tarefas.js';\n       ^^^^^^^\n" + texto)});\nprocess.exit(1);`, texto],
+    [`console.error(${JSON.stringify("./tarefas.js:1\nimport x\n^\n" + texto)});\nprocess.exit(1);`, texto],
+    [`console.error(${JSON.stringify("Error [ERR_MODULE_NOT_FOUND]: Cannot find module './tarefas' imported from seu-codigo.mjs\n  code: 'ERR_MODULE_NOT_FOUND',")});\nprocess.exit(1);`, "Error [ERR_MODULE_NOT_FOUND]: Cannot find module './tarefas' imported from seu-codigo.mjs"],
     ["const e = new Error(\"Cannot find module './tarefas' imported from seu-codigo.mjs\");\nthrow e;", "Error: Cannot find module './tarefas' imported from seu-codigo.mjs"],
   ];
   for (const [code, fatal] of casos) {

@@ -336,7 +336,7 @@ export default function resumo(tarefas) {
 import montarResumo from './resumo.js';
 ´´´
 
-Os dois juntos, numa linha: o default vem primeiro, sem chaves, e os nomeados depois, entre chaves, como em ´import resumo, { pendentes } from './filtros.js'´.
+Um arquivo pode ter os dois. Para importar os dois numa linha, o default vem primeiro, sem chaves, e os nomeados depois, entre chaves: com um ´relatorio.js´ que tem um default e um ´export function cabecalho´, fica ´import relatorio, { cabecalho } from './relatorio.js'´.
 
 | | Nomeado | Default |
 |---|---|---|
@@ -536,20 +536,35 @@ const $porCategoriaEsperado = () => {
   return grupos;
 };
 
-// Chama a função, sem argumentos, e explica em português um erro que escapar dela.
+// Chama a função, sem argumentos, e explica em português um erro que escapar dela. A lista é conferida logo depois
+// de cada chamada: comparada só no fim, uma mudança que se desfaz na chamada seguinte (dois reverse) passaria.
 const $chamar = (nome) => {
   const fn = $funcao(nome);
   ok(fn !== undefined, 'declare a função ' + nome + '() no seu código');
+  const itensAntes = [...$tarefas];
+  const dadosAntes = structuredClone($tarefas);
+  let r;
   try {
-    return fn();
+    r = fn();
   } catch (e) {
     const msg = String(e?.message ?? e);
     let porque = '';
-    if (e instanceof TypeError && fn.length > 0) porque = ': a função é chamada sem argumentos, então o parâmetro dela fica undefined. Leia a lista importada de ./tarefas.js, e não um parâmetro';
+    if (e instanceof TypeError && /Assignment to constant variable/.test(msg)) porque = ': um nome importado (ou declarado com const) não pode receber outro valor. Guarde o resultado numa variável local, como const lista = tarefas.filter(…)';
+    else if (e instanceof TypeError && fn.length > 0) porque = ': a função é chamada sem argumentos, então o parâmetro dela fica undefined. Leia a lista importada de ./tarefas.js, e não um parâmetro';
     else if (e instanceof ReferenceError) porque = ': o código usa um nome que não existe. Confira o import da lista (import { tarefas } from \'./tarefas.js\') e se os nomes estão escritos igual em todo lugar';
     else if (e instanceof TypeError) porque = ': o código leu algo de um valor que não é o esperado, como undefined';
     throw new Error(nome + '() lançou um erro (' + msg + ')' + porque);
   }
+  const trocouItens = $tarefas.length !== itensAntes.length || $tarefas.some((t, i) => t !== itensAntes[i]);
+  const mexeuNasTarefas = !trocouItens && JSON.stringify($tarefas) !== JSON.stringify(dadosAntes);
+  if (trocouItens || mexeuNasTarefas) {
+    // devolve a lista como estava, para os próximos testes conferirem as funções e não a bagunça
+    $tarefas.splice(0, $tarefas.length, ...itensAntes);
+    itensAntes.forEach((t, i) => Object.assign(t, dadosAntes[i]));
+  }
+  ok(!trocouItens, nome + '() mudou a lista de ./tarefas.js (a ordem ou os itens dela): filtre e agrupe sem mexer na lista. sort, reverse, splice e push mudam a lista original');
+  ok(!mexeuNasTarefas, nome + '() mudou as tarefas de ./tarefas.js: filtre e agrupe sem mexer nos objetos delas (um t.status = … muda a tarefa original)');
+  return r;
 };
 
 // As mesmas tarefas da lista de ./tarefas.js (===), e não cópias delas.
@@ -704,7 +719,7 @@ throw new ValidationError('o título é obrigatório', 'titulo');
 
 - ´extends Error´ faz a classe ser um ´Error´: ela ganha ´message´ e ´stack´, e ´instanceof Error´ vale.
 - ´super(mensagem)´ vem antes de qualquer ´this´. Usar ´this´ antes dele lança ´ReferenceError: Must call super constructor in derived class before accessing 'this'…´.
-- ´this.name´: sem ele, o erro continua se chamando ´'Error'´, no ´erro.name´ e no console. Um campo de classe, ´name = 'ValidationError';´, faz o mesmo.
+- ´this.name´: sem ele, ´erro.name´ continua ´'Error'´, e o texto do erro também: ´String(erro)´ e a primeira linha de ´erro.stack´ começam com ´Error:´. O código que decide pelo ´name´ e um log que grava ´String(erro)´ veem ´Error´. O console do Node e o do navegador mostram ´ValidationError´ mesmo assim, porque tiram o nome da classe, e por isso a falta passa despercebida. Um campo de classe, ´name = 'ValidationError';´, faz o mesmo que o ´this.name´.
 - O nome segue o padrão dos erros do próprio JavaScript (´TypeError´, ´SyntaxError´): termina em ´Error´.
 
 ### ´instanceof´ para decidir
@@ -1351,6 +1366,8 @@ async function carregarRelatorio(tipo) {
 import { tarefas as $tarefas } from './tarefas.js';
 
 // Os relatórios que já tinham rodado antes do primeiro teste: um import no topo do arquivo carrega todos de cara.
+// A espera curta deixa terminar uma chamada de teste solta no topo do código (sem await), que entra na foto.
+await new Promise((resolve) => setTimeout(resolve, 50));
 const $carregadosNoInicio = [...(globalThis.relatoriosCarregados ?? [])];
 const $carregados = () => globalThis.relatoriosCarregados ?? [];
 const $mostrar = (v) => (typeof v === 'function' ? 'uma função' : JSON.stringify(v) ?? String(v));
@@ -1382,8 +1399,13 @@ const $explicarErro = (tipo, e) => {
   return new Error('carregarRelatorio(' + $mostrar(tipo) + ') lançou um erro (' + msg + ')' + porque);
 };
 
+// Os relatórios que rodaram depois da foto "antes": um arquivo só roda no primeiro import, então só aparece uma vez.
+const $novosDesde = (antes) => $carregados().filter((t) => !antes.includes(t));
+const $arquivos = (tipos) => tipos.map((t) => 'relatorios/' + t + '.js').join(' e ');
+
 // Confere a função devolvida para um tipo conhecido.
 const $conferirRelatorio = async (tipo, esperado) => {
+  const antes = [...$carregados()];
   const r = await $rodar(tipo);
   if (r.erro !== undefined) throw $explicarErro(tipo, r.erro);
   const v = r.valor;
@@ -1391,6 +1413,8 @@ const $conferirRelatorio = async (tipo, esperado) => {
   ok(!(v !== null && typeof v === 'object' && 'default' in v), chamada + 'devolveu o módulo inteiro, o objeto que o import() entrega: a função do relatório é o export default dele, em modulo.default');
   ok(typeof v === 'function', chamada + 'precisa devolver a função do relatório, e devolveu ' + $mostrar(v) + (v === undefined ? ': faltou o return, ou o .default foi lido da Promise que o import() devolve. Espere o módulo com await e devolva o .default dele' : ''));
   ok($carregados().includes(tipo), chamada + 'devolveu uma função, mas relatorios/' + tipo + '.js não rodou: carregue esse arquivo com import()');
+  const outros = $novosDesde(antes).filter((t) => t !== tipo);
+  ok(outros.length === 0, chamada + 'também carregou ' + $arquivos(outros) + ': importe só o arquivo do tipo pedido, e não todos os relatórios para depois escolher');
   eq(v($tarefas), esperado, chamada + 'devolve a função de relatorios/' + tipo + '.js');
   ok(v === (await import('./relatorios/' + tipo + '.js')).default, chamada + 'precisa devolver o próprio export default de relatorios/' + tipo + '.js, e não outra função');
 };
@@ -1413,6 +1437,16 @@ const $conferirRecusa = async (tipo, destino) => {
   if (typeof tipo === 'string' && tipo !== '') ok(String(e.message).includes(tipo), quando + 'lançou, mas a mensagem precisa dizer qual tipo chegou (' + tipo + '), como "tipo de relatório desconhecido: ' + tipo + '", e chegou "' + e.message + '"');
 };
 
+// Este teste vem primeiro, com os relatórios ainda sem carregar: um tipo recusado não pode rodar nenhum deles.
+test('tipo desconhecido lança ValidationError, sem tentar importar', async () => {
+  for (const tipo of ['mensal', '', undefined]) {
+    const antes = [...$carregados()];
+    await $conferirRecusa(tipo);
+    const novos = $novosDesde(antes);
+    ok(novos.length === 0, 'com o tipo ' + $mostrar(tipo) + ', carregarRelatorio lançou a ValidationError, mas antes carregou ' + $arquivos(novos) + ': conferiu o tipo depois de importar. Confira o tipo primeiro, e só então importe o arquivo do tipo pedido');
+  }
+});
+
 test('resumo: carrega relatorios/resumo.js e devolve a função dele', async () => {
   await $conferirRelatorio('resumo', '5 tarefas, 3 pendentes');
 });
@@ -1426,18 +1460,12 @@ test('os relatórios só carregam quando são pedidos', () => {
   ok($carregadosNoInicio.length === 0, quais + ' carregado antes de os testes começarem: um import no topo do arquivo carrega tudo quando o programa começa. Carregue com import() dentro de carregarRelatorio (e, se o seu código chama carregarRelatorio fora de uma função para testar, apague essa chamada)');
 });
 
-test('tipo desconhecido lança ValidationError, sem tentar importar', async () => {
-  await $conferirRecusa('mensal');
-  await $conferirRecusa('');
-  await $conferirRecusa(undefined);
-});
-
 test('tipo que monta um caminho para fora da lista lança ValidationError', async () => {
   await $conferirRecusa('../tarefas', './tarefas.js');
   await $conferirRecusa('resumo/../../erros', './erros.js');
   await $conferirRecusa('../relatorios/resumo', './relatorios/resumo.js por um caminho torto');
 });`,
-          explain: c`A lista dos tipos conhecidos é a porta: só ´'resumo'´ e ´'categorias'´ chegam ao ´import()´, e todo o resto vira uma ´ValidationError´ que a tela sabe explicar. Um ´switch´ com um ´case´ por tipo e o ´import()´ escrito em cada um também passa. Num objeto de carregadores (´{ resumo: () => import('./relatorios/resumo.js'), … }´), confira com ´Object.hasOwn(carregadores, tipo)´, porque ´carregadores['toString']´ existe em todo objeto. O que não passa é montar o caminho primeiro e torcer: ´'../tarefas'´ carregaria um arquivo que não é relatório.` },
+          explain: c`A lista dos tipos conhecidos é a porta: só ´'resumo'´ e ´'categorias'´ chegam ao ´import()´, e todo o resto vira uma ´ValidationError´ que a tela sabe explicar. Um ´switch´ com um ´case´ por tipo e o ´import()´ escrito em cada um também passa. Num objeto de carregadores (´{ resumo: () => import('./relatorios/resumo.js'), … }´), confira com ´Object.hasOwn(carregadores, tipo)´, porque ´carregadores['toString']´ existe em todo objeto. O que não passa é montar o caminho primeiro e torcer, porque ´'../tarefas'´ carregaria um arquivo que não é relatório. Também não passa importar os dois relatórios para depois escolher: o pedido de um deles carregaria o outro à toa.` },
 
         { id: 'js-03-l3-d2', type: 'desafio', nivel: 3,
           refs: [R.await('Descrição'), R.instanceof(), R.consoleError(), R.usandoPromises('Propagação de erros')],
