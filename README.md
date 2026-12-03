@@ -1,8 +1,8 @@
 # Trilha Web · versão local
 
-Jornada de estudo de desenvolvimento web em **8 etapas**, misturando tecnologias que se apoiam: Node.js, JavaScript, TypeScript, HTML e CSS, React, Tailwind, testes de front e Next.js. Lições curtas, exercícios práticos, XP, revisão do que você errou e código rodando no **Node de verdade** da sua máquina: `fs`, `http`, `child_process`, streams e pacotes do npm.
+Jornada de estudo de desenvolvimento web em **8 etapas**, misturando tecnologias que se apoiam: Node.js, JavaScript, TypeScript, HTML e CSS, React, Tailwind, testes de front e Next.js. Lições curtas, exercícios práticos, XP, revisão do que você errou e código rodando de verdade: no **Node** da sua máquina (`fs`, `http`, `child_process`, streams e pacotes do npm) e, nas **telas** de HTML, CSS e JavaScript, numa página isolada dentro do próprio navegador.
 
-Hoje estão escritos os módulos Node 00 a 07 (147 exercícios). Os outros aparecem como "em breve" e entram aos poucos, uma etapa por vez.
+Hoje está escrita a **Etapa 1** inteira (HTML e CSS 01 e 02, JavaScript 01 e Node 00), mais os módulos Node 01 a 07: 206 exercícios. Os outros aparecem como "em breve" e entram aos poucos, uma etapa por vez.
 
 ## Rodando
 
@@ -30,7 +30,7 @@ Cada etapa junta módulos de tecnologias que se apoiam, na ordem recomendada. Em
 
 | Etapa | Foco | Módulos |
 |---|---|---|
-| 1 · Base prática | escrever JS do dia a dia, montar telas com HTML e CSS, rodar scripts | JavaScript: funções, arrays e objetos · **Node 00 Primeiros passos** · HTML e CSS: semântica e formulários · HTML e CSS: flexbox e grid |
+| 1 · Base prática | montar telas com HTML e CSS, escrever o JS do dia a dia e rodar scripts | **HTML e CSS 01 HTML semântico e formulários** · **HTML e CSS 02 Flexbox e grid na prática** · **JavaScript 01 Funções, arrays e objetos no dia a dia** · **Node 00 Primeiros passos** |
 | 2 · Assincronia e módulos | buscar dados e lidar com o tempo | JavaScript: Promises, async/await e fetch · **Node 01 Runtime e primeiros scripts** · **Node 02 Assincronia e event loop** · JavaScript: erros e módulos ESM · **Node 03 path, fs e events** · HTML e CSS: layout responsivo |
 | 3 · TypeScript no dia a dia | tipar o que você já escreve | TypeScript: tipos, interfaces e narrowing · JavaScript: classes, Map e Set · TypeScript: funções, generics e tipos utilitários · Node 15 Scripts Node em TypeScript |
 | 4 · React: componentes e estado | montar interfaces | React: componentes, props e eventos · Tailwind: utilitários, layout e responsivo · React: estado, listas e formulários · TypeScript: tipando props e eventos |
@@ -38,6 +38,8 @@ Cada etapa junta módulos de tecnologias que se apoiam, na ordem recomendada. Em
 | 6 · Back-end com Node | criar a API que o front consome | **Node 04 Buffers e Streams** · **Node 05 HTTP puro** · **Node 06 Testes com node:test** · **Node 07 Express 5** · TypeScript: TS e Zod no back-end · Node 08 Fastify (opcional) |
 | 7 · Full-stack com Next.js | juntar tudo num app só | Next.js: rotas e layouts · Next.js: Server e Client Components · Next.js: dados, cache e Server Actions · Node 09 SQL com pg · Node 10 ORMs · Next.js: Route Handlers e middleware · Node 11 Autenticação · Testes: Playwright |
 | 8 · Produção | deixar pronto para o mundo | React: performance e acessibilidade · Next.js: SEO, imagens e deploy · Testes: estratégia e CI · Node 13 Arquitetura · Node 14 Produção · Node 12 Concorrência (opcional) |
+
+A Etapa 1 segue o app de tarefas do começo: primeiro a página (HTML semântico e formulário, depois flexbox e grid), em seguida o JavaScript que transforma a lista de tarefas e, por último, o Node para rodar scripts no terminal. Com o progresso zerado, o **Continuar** abre a primeira lição do HTML e CSS 01.
 
 - **Liberação:** a Etapa 1 está sempre aberta. A seguinte abre quando você fizer 60% dos exercícios e projetos **obrigatórios já escritos** da anterior. Etapas só com módulos "em breve" não travam as seguintes. Dentro de uma etapa, tudo fica aberto. Uma etapa começada não volta a fechar, e o **modo livre** (em Ajustes) abre tudo.
 - **Para ir além:** lições e módulos opcionais dão XP, mas não contam para liberar a próxima etapa nem para fechar o módulo.
@@ -63,6 +65,17 @@ Cada exercício mostra o **nível** (fácil, médio ou desafiador), **o que se e
 - Limites: 8 s por execução, 4 execuções simultâneas, 200 KB de saída.
 - A revisão de projeto e a dica do Claude geram um prompt: você cola numa conversa com o Claude e, na revisão, cola a resposta (um JSON) de volta.
 
+### A tela: HTML, CSS e JS no navegador
+
+A **tela** é o exercício de página: um editor com uma aba por arquivo (por exemplo `index.html`, `estilo.css` e `app.js`), a prévia ao lado e os testes do exercício. Esse código não passa pelo Node: roda no seu navegador.
+
+- A página monta um documento com os seus arquivos (o `.html` vira o corpo, cada `.css` um `<style>` e cada `.js` um `<script type="module">`) e o carrega num iframe isolado, com `sandbox="allow-scripts allow-forms"` (sem `allow-same-origin`) e uma CSP com `connect-src 'none'`. O código do exercício não lê nada da página da trilha nem fala com o servidor; além disso, todo POST e PUT em `/api/*` exige o cabeçalho `x-trilha: 1`.
+- A prévia se atualiza logo depois que você para de digitar, e o `console.log` da página aparece embaixo dela. Os botões Ajustar, 390, 768 e 1024 mudam a largura da prévia.
+- **Rodar testes** carrega um iframe novo, com 1024 px de largura e 600 de altura, e roda os testes lá dentro. Eles usam a mesma API do desafio (`test`, `eq`, `ok`, `throws`, `sleep`), a Testing Library (`screen`, `within`, `userEvent`, `fireEvent`, `waitFor`) e auxiliares de tela: `$` e `$$` (querySelector), `css(el, prop)` (valor computado), `rect(el)` (posição e tamanho), `esperar(fn)` e `envios()` (formulários enviados: a página não navega).
+- Limites: 8 s por execução e 4 s por caso de teste. Um laço infinito no código termina com o aviso de tempo esgotado, e a página da trilha continua respondendo.
+- O harness e a Testing Library vêm de `/sandbox/*`, a única rota com CORS aberto (`Access-Control-Allow-Origin: *`). Na primeira tela aberta, a Testing Library é empacotada (rolldown) e guardada em `.cache/tela-vendor/`; depois disso, só é lida de lá.
+- O **exemplo com prévia** usa o mesmo iframe, só para ler: os arquivos do exemplo e a página funcionando, sem testes.
+
 O próprio `server.js` é material de estudo: ele usa quase tudo dos módulos 1 a 5 (`process`, `fs/promises`, streams, `pipeline`, `http`, erros com status, gravação atômica e graceful shutdown).
 
 ## Estrutura
@@ -70,6 +83,7 @@ O próprio `server.js` é material de estudo: ele usa quase tudo dos módulos 1 
 ```text
 server.js                 servidor HTTP (node:http): a página (Vite em dev, dist/ no start) e a API
 lib/runner.js             executor: desafios e scripts em processos Node isolados
+lib/tela/                 harness.js (API de testes da tela) e sandbox.js (os arquivos de /sandbox/*)
 index.html, vite.config.ts, tsconfig.json
 src/
   content/
@@ -81,16 +95,20 @@ src/
     index.ts              junta tudo em CONTEUDO e monta o índice por id
     modulos/
       node/               m00.ts…m07.ts, node-real.ts, apoio.ts, planejados.ts (m08–m15), index.ts
-      js/ ts/ css/ react/ tailwind/ testes/ next/    planejados.ts: os módulos "em breve"
+      css/                css-01.ts, css-02.ts, planejados.ts, index.ts
+      js/                 js-01.ts, planejados.ts, index.ts
+      ts/ react/ tailwind/ testes/ next/    planejados.ts: os módulos "em breve"
   formats/
     <tipo>/schema.ts      tipo do exercício e XP do formato
     <tipo>/verify.ts      regra do verificador para o formato
     <tipo>/View.tsx       a tela do formato
     defs.ts verifiers.ts registry.ts    juntam os formatos
   engine/                 TypeScript puro: estado, migração, XP, Nv, sequência, liberação, revisão, conquistas
+  tela/                   documento.ts (monta a página isolada da tela) e host.ts (prévia e testes no iframe)
   verificador/            regras de estrutura e de execução do npm run verificar
   web/                    a página em React: main.tsx, App.tsx, store, rotas, shell/, views/, exercise/, ui/, styles/
 scripts/verificar.ts      confere todo o conteúdo com o executor real
+scripts/tela-playwright.ts   roda as telas do verificador num Chromium sem cabeça
 test/                     testes node:test
 data/progress.json        seu progresso (criado no primeiro uso)
 ```
@@ -106,7 +124,7 @@ Teoria curta: o que é, quando usar e um exemplo real. Exercícios em cenário d
 ### Um módulo novo
 
 1. Crie `src/content/modulos/<tecnologia>/<id>.ts` com `export default defineModule({ ... })`. Os ids levam a tecnologia como prefixo e são únicos no conjunto todo: módulo `js-01`, lição `js-01-l1`, exercício `js-01-l1-e1`, projeto `js-01-p`. Os módulos Node continuam no padrão `m00`, `m00-l1`, `m00-l1-e1`, `m00-p`.
-2. Tire o módulo da lista de `planejados.ts` da tecnologia e acrescente-o em `CONTEUDO.modulos`, no `src/content/index.ts`. A etapa e a ordem dele já estão em `jornada.ts`.
+2. Tire o módulo da lista de `planejados.ts` da tecnologia e acrescente-o no `index.ts` da pasta, antes dos planejados (como `MODULOS_CSS` e `MODULOS_JS`). Se a pasta ainda não tem `index.ts`, crie um e troque o `PLANEJADOS_<TEC>` por ele em `CONTEUDO.modulos`, no `src/content/index.ts`. A etapa e a ordem do módulo já estão em `jornada.ts`.
 3. Rode `npm run checar`, `npm test` e `npm run verificar -- js-01`.
 
 ```ts
@@ -134,16 +152,19 @@ export default defineModule({
 ```
 
 - `c` é um `String.raw` em que `´` vira crase e `§{` vira `${`: assim dá para escrever markdown com blocos de código e template literals dentro de um template literal. Em texto com aspas simples, use a crase normal; o `npm test` acusa `´` solto.
-- Cada exercício traz o próprio apoio: `nivel` (1, 2 ou 3) e `refs` em todos; em `lacuna` e `desafio`, também `contexto` ("o que se espera") e `dicas` (no desafio, pelo menos 3). As referências precisam apontar para as `fontes` da tecnologia, em `tecnologias.ts`.
+- Cada exercício traz o próprio apoio: `nivel` (1, 2 ou 3) e `refs` em todos; em `lacuna`, `desafio` e `tela`, também `contexto` ("o que se espera") e `dicas` (no desafio e na tela, pelo menos 3). As referências precisam apontar para as `fontes` da tecnologia, em `tecnologias.ts`.
+- Cada módulo novo tem pelo menos 15 exercícios e 2 práticos (desafio ou tela). Os módulos Node 00 a 07, da v1, ficam fora dessa conta.
 - Nos testes de um `desafio` use `test(nome, fn)`, `eq(atual, esperado)`, `ok(valor)`, `throws(fn)` e `sleep(ms)`. Em desafios `runtime: 'node'`, carregue módulos com `await import('node:fs/promises')` e prefixe as variáveis auxiliares com `$`, para não colidirem com o código do aluno.
+- Nos testes de uma `tela` vale a mesma API, mais a Testing Library e os auxiliares `$`, `$$`, `css`, `rect`, `esperar` e `envios` (veja [A tela](#a-tela-html-css-e-js-no-navegador)). Consulte por papel e rótulo (`screen.queryByRole`, `queryByLabelText`) com `ok(x, 'mensagem em português')`: a mensagem dos `getBy…` vem em inglês. Para layout, compare posições e valores computados na largura de teste de 1024 px, nunca pixel exato.
 
 | `type` | Campos principais |
 |---|---|
-| `exemplo` | `code`, `output` (saída mostrada); opcionais `argv`, `env`, `files`, `lang: 'cjs'`, `outputVaries: true` quando a saída muda de máquina para máquina |
+| `exemplo` | `code`, `output` (saída mostrada); opcionais `argv`, `env`, `files`, `lang: 'cjs'`, `outputVaries: true` quando a saída muda de máquina para máquina. Exemplo de página: `tela` (lista de `{ nome, codigo }`, com `.html`, `.css` e `.js`) no lugar de `code` |
 | `quiz` | `q`, `options`, `answer` (índice), `explain` |
-| `lacuna` | `code` com `{{0}}`, `{{1}}`…; `answers` (lista de respostas aceitas por lacuna) |
+| `lacuna` | `code` com `{{0}}`, `{{1}}`…; `answers` (lista de respostas aceitas por lacuna); `lang: 'css'` ou `'html'` para lacunas de página (no CSS, o código é uma folha inteira, com seletor e bloco) |
 | `saida` | `code`, `answer`; opcionais `run`, `files`, `argv`, `env`, `lang: 'cjs'` |
 | `desafio` | `prompt`, `starter`, `tests`, `solution`; `runtime: 'node'` se precisar do Node real |
+| `tela` | `prompt`, `arquivos` (cada um com `nome`, `starter`, `solucao` e, opcional, `somenteLeitura`), `tests` (rodam no navegador) |
 
 ### Uma etapa nova
 
@@ -152,7 +173,7 @@ Acrescente um `defineEtapa({ num, titulo, foco, objetivos, modulos, projeto })` 
 ### Um formato novo
 
 1. Crie a pasta `src/formats/<tipo>/` com:
-   - `schema.ts`: a interface do exercício (`extends ExBase`, com `type: '<tipo>'`) e o `def` (rótulo, plural, XP base e bônus de primeira tentativa, e as capacidades que exige, como `node`).
+   - `schema.ts`: a interface do exercício (`extends ExBase`, com `type: '<tipo>'`) e o `def` (rótulo, plural, XP base e bônus de primeira tentativa, e as capacidades que exige, como `node` ou `tela`).
    - `verify.ts`: `verify(ex, ctx)` devolve a lista de problemas; o `ctx` roda desafios, scripts e `node --check` no executor real.
    - `View.tsx`: a tela, que recebe `FormatViewProps` e chama `onMiss`, `onSolve` e `onReveal`. XP, dicas, revisão e rascunho ficam no cartão do exercício e no `engine/`.
 2. Acrescente uma linha em `src/formats/defs.ts`, `src/formats/verifiers.ts` e `src/formats/registry.ts` (com o arranjo `split`, enunciado à esquerda e tela à direita, ou `stack`, numa coluna), e o tipo novo na união `ExerciseBody` de `src/content/schema.ts`. O `npm run checar` aponta o que faltar.
@@ -164,6 +185,17 @@ npm test                    # testes node:test: engine, migração, servidor, co
 npm run checar              # tsc --noEmit: tipos de src/, scripts/, test/ e lib/
 npm run verificar           # todo o conteúdo no executor real
 npm run verificar -- m03    # só um módulo
+npm run verificar -- --sem-navegador   # tudo menos as telas e os exemplos com prévia, sem abrir o Chromium
 ```
 
-O verificador roda cada solução de referência contra os testes, garante que o código inicial **não** passa, executa cada "prever saída" e cada exemplo conferindo a saída, compila cada lacuna preenchida e exige nível, referências oficiais, "o que se espera" e dicas onde o formato pede. Ele também recusa id repetido e módulo fora das etapas.
+O verificador roda cada solução de referência contra os testes, garante que o código inicial **não** passa, executa cada "prever saída" e cada exemplo conferindo a saída, compila cada lacuna preenchida (as de CSS passam pelo lightningcss) e exige nível, referências oficiais, "o que se espera" e dicas onde o formato pede. Ele também recusa id repetido, módulo fora das etapas e módulo novo abaixo da cota (15 exercícios, 2 práticos).
+
+### O Chromium do verificador
+
+Para estudar, a página usa o seu navegador. Já o `npm run verificar` roda cada tela (a solução passa, o código inicial não, sem erro no console) e carrega cada exemplo com prévia num **Chromium sem cabeça**, pelo `playwright-core` (dependência de desenvolvimento). O Chromium abre na primeira tela e fecha no fim. Numa cópia nova do projeto, instale-o uma vez:
+
+```sh
+npx playwright-core install chromium-headless-shell
+```
+
+Sem ele, o verificador para e mostra esse comando. Para conferir só o resto, use `npm run verificar -- --sem-navegador`: o resumo final diz quantos exercícios ficaram de fora ("N pulados (sem navegador)"). O `npm test` pula sozinho os testes de tela que precisam do Chromium quando ele não está instalado.

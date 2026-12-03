@@ -25,7 +25,7 @@ const etapaConcluida = (n: number) => (s: Progress, idx: ContentIndex): boolean 
 };
 
 export const CONQUISTAS: Conquista[] = [
-  { id: 'primeiro', code: '01', name: 'Primeiro `node`', desc: 'Concluir o primeiro exercício.', test: (s, idx) => doneCount(s, idx) >= 1 },
+  { id: 'primeiro', code: '01', name: 'Hello, world', desc: 'Concluir o primeiro exercício.', test: (s, idx) => doneCount(s, idx) >= 1 },
   { id: 'dez', code: '10', name: 'Esquentando o V8', desc: 'Concluir 10 exercícios.', test: (s, idx) => doneCount(s, idx) >= 10 },
   { id: 'cinquenta', code: '50', name: 'Meio caminho de produção', desc: 'Concluir 50 exercícios.', test: (s, idx) => doneCount(s, idx) >= 50 },
   { id: 'cem', code: '100', name: 'Centena de commits', desc: 'Concluir 100 exercícios.', test: (s, idx) => doneCount(s, idx) >= 100 },
