@@ -4,19 +4,6 @@ import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
-    id: 'css-01', num: 1, title: 'HTML semântico e formulários',
-    summary: 'Marcar a página com os elementos certos e montar um formulário que funciona e é acessível.',
-    topics: [
-      '´header´, ´main´, ´nav´, ´section´ e ´footer´ na estrutura de uma página',
-      '´label´ ligado ao ´input´ e os tipos de campo (´email´, ´date´, ´checkbox´)',
-      'Validação nativa: ´required´, ´minlength´, ´pattern´ e mensagens do navegador',
-      '´button´ versus ´a´: quando usar cada um',
-      'Listas, ´fieldset´ e ´legend´ para agrupar campos',
-      'Texto alternativo em imagens e ordem de foco com o teclado',
-    ],
-    project: { title: 'Página do app de tarefas', brief: 'Monte em HTML puro a página do app de tarefas: cabeçalho, lista, e um formulário de nova tarefa com título, prazo e prioridade, validado só com atributos nativos e navegável pelo teclado.' },
-  },
-  {
     id: 'css-02', num: 2, title: 'Flexbox e grid na prática',
     summary: 'Alinhar, distribuir e organizar elementos com os dois sistemas de layout do CSS.',
     topics: [
