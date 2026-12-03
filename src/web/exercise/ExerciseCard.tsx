@@ -4,7 +4,7 @@
 import { useRef, useState } from 'react';
 import type { ComponentType } from 'react';
 import type { Exercise } from '../../content/schema.ts';
-import { capacidadesDe } from '../../formats/capacidades.ts';
+import { avisoFalta, faltamPara } from '../../formats/capacidades.ts';
 import { FORMAT_DEFS } from '../../formats/defs.ts';
 import { FORMAT_VIEWS } from '../../formats/registry.ts';
 import { recordAttempt, revealInReview, setDraft, solve, XP } from '../../engine/index.ts';
@@ -14,13 +14,8 @@ import { useTrilha } from '../store.tsx';
 import { Inline, Markdown } from '../ui/Markdown.tsx';
 import { Refs } from './partes.tsx';
 import type { FormatViewProps } from './types.ts';
-import type { Capability } from '../../formats/types.ts';
 
 const NIVEL = { 1: 'fácil', 2: 'médio', 3: 'desafiador' } as const;
-
-const NOME_CAPACIDADE: Record<Capability, string> = {
-  node: 'Node', tela: 'pré-visualização', tsc: 'TypeScript', vitest: 'Vitest', oficina: 'oficinas',
-};
 
 const semRascunho = (s: Progress, id: string): Progress => {
   if (!(id in s.drafts)) return s;
@@ -123,18 +118,17 @@ export function ExerciseCard({ ex, n, mode, onNext }: {
       )}
     </div>
   );
-  const faltam = capacidades ? capacidadesDe(ex).filter((c) => !capacidades.includes(c)) : [];
-  const tela = (
-    <>
-    {faltam.length > 0 && (
-      <p className="status bad">Este exercício precisa de {faltam.map((c) => NOME_CAPACIDADE[c]).join(', ')} no servidor local. Atualize a trilha (npm install) e reinicie o servidor.</p>
-    )}
+  // Servidor sem o que o exercício usa (ainda o de antes da atualização): só o aviso. Montar a prévia ou deixar
+  // rodar os testes daria um "travou" de 8 s que não é culpa do código do aluno.
+  const faltam = faltamPara(ex, capacidades);
+  const tela = faltam.length > 0 ? (
+    <p className="status bad"><Inline src={avisoFalta(faltam)} /></p>
+  ) : (
     <View
       ex={ex} mode={mode} solved={solved} missed={missed} hinted={hinted}
       onMiss={onMiss} onSolve={onSolve} onReveal={onReveal}
       draft={typeof draft === 'string' ? draft : undefined} setDraft={rascunho.mudar}
     />
-    </>
   );
   const depois = (
     <>

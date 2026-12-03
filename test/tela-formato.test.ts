@@ -23,6 +23,16 @@ test('rascunho que não é objeto (texto do formato antigo)', () => {
 test('somente leitura ignora rascunho', () => eq(lerRascunho(ex, '{"base.css":"mexido"}')['base.css'], 'b'));
 test('gravar só os editáveis', () => eq(JSON.parse(gravarRascunho({ 'index.html': 'a', 'base.css': 'b' }, ex)), { 'index.html': 'a' }));
 test('gravar e ler de volta', () => eq(lerRascunho(ex, gravarRascunho({ 'index.html': '<h2>', 'base.css': 'x' }, ex)), { 'index.html': '<h2>', 'base.css': 'b' }));
+test('arquivo não tocado não entra no rascunho, e uma mudança no inicial chega ao aluno', () => {
+  const dois: TelaEx = { ...ex, arquivos: [{ nome: 'index.html', starter: '<p>', solucao: '<p>ok</p>' }, { nome: 'estilo.css', starter: 'a {}', solucao: 'a {}' }] };
+  const rascunho = gravarRascunho({ 'index.html': '<h1>Tarefas</h1>', 'estilo.css': 'a {}' }, dois);
+  eq(JSON.parse(rascunho), { 'index.html': '<h1>Tarefas</h1>' });
+  // o conteúdo muda o estilo.css inicial numa atualização: quem não mexeu nele recebe o novo
+  const novo: TelaEx = { ...dois, arquivos: [dois.arquivos[0]!, { ...dois.arquivos[1]!, starter: 'a { color: red }' }] };
+  eq(lerRascunho(novo, rascunho), { 'index.html': '<h1>Tarefas</h1>', 'estilo.css': 'a { color: red }' });
+  // tudo de volta ao inicial: rascunho vazio
+  eq(gravarRascunho({ 'index.html': '<p>', 'estilo.css': 'a {}' }, dois), '{}');
+});
 
 // runTela falso: cada teste passa se o HTML tem "ok"; "erro" no HTML escreve no console.error.
 function ctxFalso(): VerifyCtx & { chamadas: ArquivoTela[][] } {

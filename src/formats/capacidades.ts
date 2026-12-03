@@ -11,3 +11,21 @@ export function capacidadesDe(ex: Exercise): Capability[] {
   }
   return FORMAT_DEFS[ex.type].requires ?? [];
 }
+
+/**
+ * O que o exercício precisa e o servidor que está rodando não oferece. Com algo faltando, o cartão não monta o
+ * executor (prévia, testes): só o aviso. `null` é o servidor que ainda não respondeu, e aí nada bloqueia.
+ */
+export function faltamPara(ex: Exercise, capacidades: readonly Capability[] | null): Capability[] {
+  return capacidades ? capacidadesDe(ex).filter((c) => !capacidades.includes(c)) : [];
+}
+
+const NOME_CAPACIDADE: Record<Capability, string> = {
+  node: 'o Node', tela: 'a prévia de páginas', tsc: 'o TypeScript', vitest: 'o Vitest', oficina: 'as oficinas',
+};
+
+/** O aviso do cartão quando falta capacidade, com o que fazer. */
+export function avisoFalta(faltam: readonly Capability[]): string {
+  const nomes = faltam.map((c) => NOME_CAPACIDADE[c]).join(', ');
+  return `Este exercício usa ${nomes}, que o servidor local em execução não oferece: ele provavelmente foi iniciado antes de a trilha ser atualizada. Pare o \`npm run dev\` (Ctrl+C) e rode de novo. Se o aviso continuar, rode \`npm install\` para instalar o que falta e reinicie mais uma vez.`;
+}

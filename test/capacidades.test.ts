@@ -1,6 +1,6 @@
 import { test } from 'node:test';
-import { deepStrictEqual as eq } from 'node:assert/strict';
-import { capacidadesDe } from '../src/formats/capacidades.ts';
+import { deepStrictEqual as eq, ok } from 'node:assert/strict';
+import { avisoFalta, capacidadesDe, faltamPara } from '../src/formats/capacidades.ts';
 import type { Exercise } from '../src/content/schema.ts';
 
 const apoio = { nivel: 1 as const, refs: [] };
@@ -18,3 +18,21 @@ test('quiz e lacuna não precisam de nada', () => {
   eq(capacidadesDe(lacuna).length, 0);
 });
 test('exemplo com tela precisa da tela', () => eq(capacidadesDe({ ...exemploBase, tela: [{ nome: 'index.html', codigo: '<p>' }] }).join(), 'tela'));
+
+// O cartão só monta o executor (a prévia, os testes) quando nada falta; null é o servidor que ainda não respondeu.
+const tela: Exercise = { id: 't', type: 'tela', prompt: 'p', tests: '', arquivos: [{ nome: 'index.html', starter: '', solucao: '' }], ...apoio };
+const exemploTela: Exercise = { ...exemploBase, tela: [{ nome: 'index.html', codigo: '<p>' }] };
+test('faltamPara: servidor sem a tela (iniciado antes da atualização) deixa a tela e o exemplo de página sem executor', () => {
+  eq(faltamPara(tela, ['node']), ['tela']);
+  eq(faltamPara(exemploTela, ['node']), ['tela']);
+  eq(faltamPara(desafio, ['node']), []);
+});
+test('faltamPara: com tudo, ou antes de o servidor responder, nada falta', () => {
+  eq(faltamPara(tela, ['node', 'tela']), []);
+  eq(faltamPara(tela, null), []);
+});
+test('o aviso diz o que fazer: reiniciar o npm run dev ou instalar o que falta', () => {
+  const aviso = avisoFalta(['tela']);
+  ok(aviso.includes('a prévia de páginas'), aviso);
+  ok(aviso.includes('`npm run dev`') && aviso.includes('`npm install`'), aviso);
+});

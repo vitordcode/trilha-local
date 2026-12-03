@@ -62,6 +62,20 @@ test('POST sem x-trilha é recusado', async () => {
   eq(r.status, 403);
 });
 
+test('PUT em /api/progress sem x-trilha → 403, e o progresso fica como estava', async () => {
+  const antes = await readFile(dataFile, 'utf8');
+  const r = await fetch(`${base}/api/progress`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ state: { v: 2, xp: 0 } }) });
+  eq(r.status, 403);
+  eq(await readFile(dataFile, 'utf8'), antes);
+});
+
+test('DELETE e PATCH em /api/* sem x-trilha → 403 (as rotas futuras já nascem protegidas)', async () => {
+  eq((await fetch(`${base}/api/progress`, { method: 'DELETE' })).status, 403);
+  eq((await fetch(`${base}/api/progress`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 403);
+  // com o cabeçalho, passa da proteção e cai no "rota não encontrada"
+  eq((await fetch(`${base}/api/progress`, { method: 'DELETE', headers: { 'x-trilha': '1' } })).status, 404);
+});
+
 test('Origin null é recusado', async () => {
   const r = await fetch(`${base}/api/run`, { method: 'POST', headers: { origin: 'null', 'x-trilha': '1', 'content-type': 'application/json' }, body: '{}' });
   eq(r.status, 403);

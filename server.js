@@ -180,8 +180,9 @@ async function handle(req, res) {
     // proteção simples contra páginas de outros sites chamando o servidor local
     const origin = req.headers.origin;
     if (origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) throw new HttpError(403, 'Origem não permitida');
-    // Uma página (ou a prévia de uma tela) não consegue mandar este cabeçalho sem pedir permissão (CORS)
-    if ((req.method === 'POST' || req.method === 'PUT') && req.headers['x-trilha'] !== '1') throw new HttpError(403, 'Pedido sem o cabeçalho x-trilha');
+    // Uma página (ou a prévia de uma tela) não consegue mandar este cabeçalho sem pedir permissão (CORS).
+    // Vale para todo método que muda algo (não só POST e PUT): uma rota DELETE ou PATCH nova já nasce protegida.
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers['x-trilha'] !== '1') throw new HttpError(403, 'Pedido sem o cabeçalho x-trilha');
   }
 
   switch (route) {

@@ -40,7 +40,8 @@ export function verificarEstrutura(c: Conteudo, only?: string): Problema[] {
     const tec = tecs.get(m.tecnologia);
     if (m.project) registra(m.project.id);
     if (!MODULOS_V1.has(m.id)) {
-      const exs = m.lessons.flatMap((l) => l.exercises);
+      // as cotas valem para as lições obrigatórias: uma lição opcional não completa um módulo curto
+      const exs = m.lessons.filter((l) => !l.opcional).flatMap((l) => l.exercises);
       if (exs.length < 15) fail(m.id, `módulo com menos de 15 exercícios (${exs.length})`);
       if (exs.filter((ex) => PRATICOS.has(ex.type)).length < 2) fail(m.id, 'módulo com menos de 2 exercícios práticos (desafio ou tela)');
     }

@@ -96,6 +96,20 @@ test('tela conta como exercício prático', () => {
   escrito(c, 'zz-01').lessons[0]!.exercises[14] = telaCom('zz-01-l1-e14', 3);
   eq(cotas(c), []);
 });
+test('lição opcional não conta na cota', () => {
+  // 14 exercícios obrigatórios (1 prático) e uma lição opcional com mais 1 desafio: as duas cotas faltam
+  const c = comModuloNovo(14, 1);
+  const m = escrito(c, 'zz-01');
+  const desafio = structuredClone(m.lessons[0]!.exercises[0]!);
+  m.lessons.push({ ...m.lessons[0]!, id: 'zz-01-l2', opcional: true, exercises: [{ ...desafio, id: 'zz-01-l2-e0' }] });
+  eq(cotas(c), [
+    { id: 'zz-01', msg: 'módulo com menos de 15 exercícios (14)' },
+    { id: 'zz-01', msg: 'módulo com menos de 2 exercícios práticos (desafio ou tela)' },
+  ]);
+  // a mesma lição, obrigatória, completa as duas
+  m.lessons[1]!.opcional = false;
+  eq(cotas(c), []);
+});
 test('m06 continua isento', () => {
   ok(escrito(CONTEUDO, 'm06').lessons.flatMap((l) => l.exercises).length < 15, 'm06 tem 14 exercícios desde a v1');
   eq(verificarEstrutura(CONTEUDO).filter((p) => p.id === 'm06'), []);
