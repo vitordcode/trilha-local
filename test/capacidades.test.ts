@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { deepStrictEqual as eq, ok } from 'node:assert/strict';
-import { avisoFalta, capacidadesDe, faltamPara } from '../src/formats/capacidades.ts';
+import { avisoFalta, capacidadesDe, capacidadesDoServidor, faltamPara } from '../src/formats/capacidades.ts';
 import type { Exercise } from '../src/content/schema.ts';
 
 const apoio = { nivel: 1 as const, refs: [] };
@@ -30,6 +30,16 @@ test('faltamPara: servidor sem a tela (iniciado antes da atualização) deixa a 
 test('faltamPara: com tudo, ou antes de o servidor responder, nada falta', () => {
   eq(faltamPara(tela, ['node', 'tela']), []);
   eq(faltamPara(tela, null), []);
+});
+test('health sem capacidades (o server.js de antes da etapa) vale como só node', () => {
+  const healthAntigo = { ok: true, node: 'v24.22.0', platform: 'darwin', dataFile: 'data/progress.json' };
+  const antigo = capacidadesDoServidor(healthAntigo);
+  eq(antigo, ['node']);
+  // com ele, o desafio de Node continua montado; tela e exemplo de página mostram o aviso
+  eq(faltamPara(desafio, antigo), []);
+  eq(faltamPara(tela, antigo), ['tela']);
+  eq(faltamPara(exemploTela, antigo), ['tela']);
+  eq(capacidadesDoServidor({ node: 'v24.22.0', capacidades: ['node', 'tela'] }), ['node', 'tela']);
 });
 test('o aviso diz o que fazer: reiniciar o npm run dev ou instalar o que falta', () => {
   const aviso = avisoFalta(['tela']);

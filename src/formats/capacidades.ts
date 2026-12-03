@@ -13,6 +13,14 @@ export function capacidadesDe(ex: Exercise): Capability[] {
 }
 
 /**
+ * As capacidades que o /api/health anuncia. Sem a lista, é o server.js de antes da etapa, que já rodava Node:
+ * os exercícios de Node seguem funcionando até a pessoa reiniciar, e só a tela pede o reinício.
+ */
+export function capacidadesDoServidor(h: { node: string; capacidades?: Capability[] }): Capability[] {
+  return h.capacidades ?? ['node'];
+}
+
+/**
  * O que o exercício precisa e o servidor que está rodando não oferece. Com algo faltando, o cartão não monta o
  * executor (prévia, testes): só o aviso. `null` é o servidor que ainda não respondeu, e aí nada bloqueia.
  */

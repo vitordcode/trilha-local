@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { IDX } from '../content/index.ts';
 import type { ContentIndex } from '../content/index.ts';
 import type { EngineEvent, Progress, Result } from '../engine/index.ts';
+import { capacidadesDoServidor } from '../formats/capacidades.ts';
 import type { Capability } from '../formats/types.ts';
 import { getProgress, health, putProgress } from './api.ts';
 import { criarPersistencia, LS_V2 } from './persistencia.ts';
@@ -78,7 +79,7 @@ export function TrilhaProvider({ children }: { children: ReactNode }) {
     p.ouvir({
       estado: setState,
       sync: setSync,
-      servidor: (h) => { setNode(h.node); setCapacidades(h.capacidades ?? []); setDataFile(h.dataFile); },
+      servidor: (h) => { setNode(h.node); setCapacidades(capacidadesDoServidor(h)); setDataFile(h.dataFile); },
       eventos: (events, s) => avisar(events, s.xp, setSubida),
     });
     void p.abrir(() => vivo);
