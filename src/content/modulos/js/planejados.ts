@@ -4,19 +4,6 @@ import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
-    id: 'js-01', num: 1, title: 'Funções, arrays e objetos no dia a dia',
-    summary: 'As ferramentas de JS que aparecem em todo código de interface: map, filter, reduce, destructuring e spread.',
-    topics: [
-      '´map´, ´filter´ e ´find´ para transformar e buscar numa lista de tarefas',
-      '´reduce´ para somar, agrupar e contar (tarefas por status)',
-      'Destructuring de objetos e arrays em parâmetros e retornos',
-      'Spread e rest para copiar e atualizar objetos sem mutar o original',
-      'Optional chaining ´?.´ e nullish coalescing ´??´ em dados incompletos',
-      'Arrow functions, funções como valor e callbacks',
-    ],
-    project: { title: 'Resumo das tarefas', brief: 'Dada uma lista de tarefas em JSON, escreva funções puras que filtram por status, agrupam por categoria, contam as atrasadas e devolvem uma lista nova com uma tarefa concluída, sem mutar a original.' },
-  },
-  {
     id: 'js-02', num: 2, title: 'Promises, async/await e fetch',
     summary: 'Buscar dados de uma API e lidar com o tempo sem se perder em callbacks.',
     topics: [
