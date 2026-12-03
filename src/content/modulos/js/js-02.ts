@@ -247,9 +247,9 @@ O código inicial já traz a ´sleep(ms)´ da teoria, a Promise que se cumpre de
 
 Os testes medem o tempo com folga: a cópia não pode chegar antes de ´ms´, e a chamada não pode segurar o programa durante a espera.`,
           dicas: [
-            'São duas partes, nesta ordem: esperar e depois montar a cópia. A `sleep` do código inicial é a função que espera; a teoria mostra a palavra que faz a sua função parar nela.',
-            'Sem `await` antes da `sleep(ms)`, a função não espera nada e devolve a cópia na hora. Um `return` dentro do callback de um `setTimeout` também não serve: ele volta para o timer, e não para a sua função.',
-            'Depois da espera, monte a cópia com spread, como no módulo Funções, arrays e objetos no dia a dia: todas as chaves da tarefa e o `status` trocado. Mudar `tarefa.status` direto mudaria a tarefa de quem chamou.',
+            'São duas partes, nesta ordem: esperar e depois montar a cópia. A `sleep` do código inicial devolve uma Promise que se cumpre depois de `ms`.',
+            'Só chamar a `sleep` não basta: a função segue na hora e devolve a cópia sem esperar. Falta a palavra da teoria que faz a sua função parar numa Promise. Um `return` dentro do callback de um `setTimeout` também não serve: ele volta para o timer, e não para a sua função.',
+            'Para a cópia, use o jeito de copiar um objeto trocando uma chave, do módulo Funções, arrays e objetos no dia a dia. Mudar `tarefa.status` direto mudaria a tarefa de quem chamou.',
           ],
           starter: c`// Cada tarefa é um objeto como este:
 // { id: 1, titulo: 'Pagar a conta de luz', status: 'pendente' }
@@ -269,21 +269,26 @@ async function esperarEConcluir(tarefa, ms) {
 }`,
           tests: c`const $lampada = () => ({ id: 2, titulo: 'Trocar a lâmpada', status: 'pendente', categoria: 'casa' });
 
-// Chama esperarEConcluir e, se ela lançar um erro, mostra a mensagem do Node com uma explicação em português.
-const esperarSemErro = async (tarefa, ms) => {
+// Junta à mensagem do Node, de um erro que escapou de esperarEConcluir, uma explicação em português.
+const $explicarErro = (e) => {
+  let porque = '';
+  if (e instanceof ReferenceError) porque = ': o código usa um nome que não existe; confira se ele está escrito igual ao da declaração';
+  else if (e instanceof TypeError) porque = ': o código usou um valor que não é o que parece, como undefined ou uma Promise sem await';
+  return new Error('esperarEConcluir lançou um erro (' + (e?.message ?? e) + ')' + porque);
+};
+
+// Chama esperarEConcluir e, se ela lançar um erro, mostra a mensagem do Node com a explicação.
+const $esperarSemErro = async (tarefa, ms) => {
   try {
     return await esperarEConcluir(tarefa, ms);
   } catch (e) {
-    let porque = '';
-    if (e instanceof ReferenceError) porque = ': o código usa um nome que não existe; confira se ele está escrito igual ao da declaração';
-    else if (e instanceof TypeError) porque = ': o código usou um valor que não é o que parece, como undefined ou uma Promise sem await';
-    throw new Error('esperarEConcluir lançou um erro (' + (e?.message ?? e) + ')' + porque);
+    throw $explicarErro(e);
   }
 };
 
 test('devolve uma cópia da tarefa com status feita', async () => {
   const tarefa = $lampada();
-  const r = await esperarSemErro(tarefa, 50);
+  const r = await $esperarSemErro(tarefa, 50);
   ok(r !== undefined, 'esperarEConcluir devolveu undefined. Um return dentro do callback do setTimeout volta para o timer, e não para a sua função: espere com await sleep(ms) e devolva a cópia depois');
   ok(r !== tarefa, 'esperarEConcluir devolveu a própria tarefa recebida: devolva uma cópia (um objeto novo)');
   eq(r, { id: 2, titulo: 'Trocar a lâmpada', status: 'feita', categoria: 'casa' }, 'a cópia tem todas as chaves da tarefa e o status "feita"');
@@ -291,7 +296,7 @@ test('devolve uma cópia da tarefa com status feita', async () => {
 
 test('espera ms antes de devolver', async () => {
   const inicio = performance.now();
-  const r = await esperarSemErro($lampada(), 200);
+  const r = await $esperarSemErro($lampada(), 200);
   const passou = performance.now() - inicio;
   ok(r !== undefined, 'esperarEConcluir devolveu undefined (faltou o return depois da espera?)');
   ok(passou >= 180, 'a cópia chegou em ' + Math.round(passou) + ' ms, antes dos 200 ms pedidos. O await só espera uma Promise: faltou o await antes da sleep(ms)? Se ele está lá, confira a sleep: ela devolve uma Promise, e o setTimeout recebe o resolve sem chamar e o ms, como em setTimeout(resolve, ms). Um await num setTimeout também não espera, porque o setTimeout não devolve uma Promise');
@@ -309,13 +314,17 @@ test('devolve a Promise na hora, sem travar o programa', async () => {
   const travou = performance.now() - inicio;
   ok(p && typeof p.then === 'function', 'esperarEConcluir precisa devolver uma Promise: declare a função com async');
   ok(travou < 150, 'a chamada segurou o programa por ' + Math.round(travou) + ' ms: um laço que fica olhando o relógio trava tudo. Espere com await sleep(ms), que pausa só a sua função');
-  await p;
+  try {
+    await p;
+  } catch (e) {
+    throw $explicarErro(e);
+  }
 });
 
 test('a tarefa recebida não muda', async () => {
   const tarefa = $lampada();
   const antes = structuredClone(tarefa);
-  await esperarSemErro(tarefa, 50);
+  await $esperarSemErro(tarefa, 50);
   eq(tarefa, antes, 'a tarefa recebida mudou: ela precisa continuar "pendente". Monte a cópia com spread em vez de trocar tarefa.status');
 });`,
           explain: c`O ´await sleep(ms)´ pausa só esta função, e o ´return´ depois dele vira o valor da Promise. ´return new Promise((resolve) => setTimeout(() => resolve({ ...tarefa, status: 'feita' }), ms))´ também passa: é a mesma espera, escrita à mão. O que não funciona é esperar com um laço que olha o relógio: ele acerta o tempo, mas trava o programa inteiro durante a espera, cliques e outras buscas incluídos.` },
@@ -362,7 +371,7 @@ Aqui está a pegadinha: um 404 ou um 500 é uma resposta como outra qualquer. O 
 |---|---|---|
 | o servidor respondeu 200 | cumpre | ´ok: true´ e o corpo com os dados |
 | o servidor respondeu 404 ou 500 | cumpre | ´ok: false´ e um corpo de erro |
-| sem rede, servidor fora do ar, URL inválida | rejeita | um ´TypeError´ (no Node, ´fetch failed´) |
+| sem rede, servidor fora do ar, URL inválida | rejeita | um ´TypeError´: no Node, ´fetch failed´ quando a rede ou o servidor falha, e ´Failed to parse URL from …´ com uma URL inválida |
 
 Quem decide que ´ok: false´ é erro é você, antes de ler o corpo:
 
@@ -551,18 +560,28 @@ async function buscarTarefas() {
   }
   return resposta.json();
 }`,
-          tests: c`const tarefasDaApi = [
+          tests: c`const $tarefasDaApi = [
   { id: 1, titulo: 'Pagar a conta de luz', status: 'pendente' },
   { id: 2, titulo: 'Comprar pão', status: 'feita' },
 ];
-const mostrar = (v) => (v instanceof Promise ? 'uma Promise' : JSON.stringify(v) ?? String(v));
+const $mostrar = (v) => (v instanceof Promise ? 'uma Promise' : JSON.stringify(v) ?? String(v));
+
+// Instala a API de teste no fetch global e devolve o fetch simulado (com as chamadas anotadas em f.chamadas).
+// Um fetch ou uma simularFetch declarados no seu código escondem os dos testes, e o teste avisa antes de rodar.
+const $instalar = (rotas) => {
+  ok(simularFetch === globalThis.simularFetch, 'o seu código declara uma simularFetch, que esconde a que os testes usam: apague essa declaração. Nos desafios, os testes simulam a API por você');
+  const f = simularFetch(rotas);
+  globalThis.fetch = f;
+  ok(fetch === f, 'o seu código declara o próprio fetch (como o const fetch = simularFetch(...) dos exemplos), e ele esconde o fetch que os testes instalam: apague essa linha. Nos desafios, os testes simulam a API por você');
+  return f;
+};
 
 // Uma Promise que rejeita sem ninguém esperar por ela (um fetch sem await, por exemplo) derrubaria o processo
-// antes de mostrar os resultados: aqui ela é ignorada, e os testes explicam o engano.
-process.on('unhandledRejection', () => {});
+// antes de mostrar os resultados: aqui ela só aparece no console, e os testes explicam o engano.
+process.on('unhandledRejection', (e) => console.error('Promise rejeitada sem await: ' + (e?.message ?? e)));
 
 // Roda buscarTarefas e devolve { valor } ou { erro }: alguns testes esperam que ela lance.
-const rodarBusca = async () => {
+const $rodarBusca = async () => {
   try {
     return { valor: await buscarTarefas() };
   } catch (erro) {
@@ -571,7 +590,7 @@ const rodarBusca = async () => {
 };
 
 // Explica em português um erro que o teste não esperava.
-const explicarErro = (erro) => {
+const $explicarErro = (erro) => {
   const msg = String(erro?.message ?? erro);
   let porque = '';
   if (erro instanceof ReferenceError) porque = ': o código usa um nome que não existe (confira se escreveu fetch e os nomes das variáveis do mesmo jeito em todo lugar)';
@@ -582,50 +601,49 @@ const explicarErro = (erro) => {
 };
 
 // Confere o erro de uma resposta sem ok: um Error com o status na mensagem.
-const conferirErroComStatus = (r, status) => {
-  ok(r.erro !== undefined, 'com a API respondendo ' + status + ', buscarTarefas devolveu ' + mostrar(r.valor) + ' em vez de lançar. O fetch não rejeita com ' + status + ': confira resposta.ok e lance um Error quando ele for falso');
+const $conferirErroComStatus = (r, status) => {
+  ok(r.erro !== undefined, 'com a API respondendo ' + status + ', buscarTarefas devolveu ' + $mostrar(r.valor) + ' em vez de lançar. O fetch não rejeita com ' + status + ': confira resposta.ok e lance um Error quando ele for falso');
   ok(!(r.erro instanceof SyntaxError), 'o código leu o corpo com .json() antes de conferir resposta.ok (' + r.erro.message + '). Com erro, o corpo pode nem ser JSON, como esta página HTML: confira ok primeiro');
-  if (r.erro instanceof TypeError || r.erro instanceof ReferenceError) throw explicarErro(r.erro);
-  ok(r.erro instanceof Error, 'lance um Error (new Error(...)), e não ' + mostrar(r.erro));
+  if (r.erro instanceof TypeError || r.erro instanceof ReferenceError) throw $explicarErro(r.erro);
+  ok(r.erro instanceof Error, 'lance um Error (new Error(...)), e não ' + $mostrar(r.erro));
   const msg = String(r.erro.message);
   ok(!/undefined/.test(msg), 'a mensagem do erro saiu "' + msg + '": o status ficou undefined. Faltou o await antes do fetch? Sem ele, a resposta é uma Promise, que não tem ok nem status');
   ok(msg.includes(String(status)), 'a mensagem do erro precisa ter o status (' + status + '), e chegou "' + msg + '"');
 };
 
 test('devolve a lista da API', async () => {
-  const f = simularFetch({ 'GET /tarefas': { json: tarefasDaApi } });
-  globalThis.fetch = f;
-  const r = await rodarBusca();
-  if (r.erro) throw explicarErro(r.erro);
+  const f = $instalar({ 'GET /tarefas': { json: $tarefasDaApi } });
+  const r = await $rodarBusca();
+  if (r.erro) throw $explicarErro(r.erro);
   ok(!(r.valor instanceof Response), 'buscarTarefas devolveu a resposta inteira: leia o corpo com await resposta.json() e devolva a lista');
   ok(r.valor !== undefined, 'buscarTarefas devolveu undefined (faltou o return?)');
-  eq(r.valor, tarefasDaApi, 'buscarTarefas precisa devolver a lista que a API respondeu');
+  eq(r.valor, $tarefasDaApi, 'buscarTarefas precisa devolver a lista que a API respondeu');
   eq(f.chamadas.length, 1, 'buscarTarefas precisa fazer um fetch só');
   eq(f.chamadas[0].method, 'GET', 'a busca da lista é um GET');
   eq(new URL(f.chamadas[0].url).pathname, '/tarefas', 'o caminho da busca é /tarefas');
 });
 
 test('com status 500, lança um Error com o status', async () => {
-  globalThis.fetch = simularFetch({ 'GET /tarefas': { status: 500, json: { erro: 'banco fora do ar' } } });
-  conferirErroComStatus(await rodarBusca(), 500);
+  $instalar({ 'GET /tarefas': { status: 500, json: { erro: 'banco fora do ar' } } });
+  $conferirErroComStatus(await $rodarBusca(), 500);
 });
 
 test('com uma página HTML de erro no corpo, lança o Error com o status', async () => {
-  globalThis.fetch = simularFetch({ 'GET /tarefas': { status: 500, texto: '<h1>Erro interno</h1>', headers: { 'content-type': 'text/html' } } });
-  conferirErroComStatus(await rodarBusca(), 500);
+  $instalar({ 'GET /tarefas': { status: 500, texto: '<h1>Erro interno</h1>', headers: { 'content-type': 'text/html' } } });
+  $conferirErroComStatus(await $rodarBusca(), 500);
 });
 
 test('com status 404, também lança', async () => {
-  globalThis.fetch = simularFetch({ 'GET /tarefas': { status: 404, json: { erro: 'não encontrado' } } });
-  const r = await rodarBusca();
-  ok(r.erro !== undefined, 'com a API respondendo 404, buscarTarefas devolveu ' + mostrar(r.valor) + ' em vez de lançar: confira resposta.ok, que vale para todo status de erro, e não um status só');
-  conferirErroComStatus(r, 404);
+  $instalar({ 'GET /tarefas': { status: 404, json: { erro: 'não encontrado' } } });
+  const r = await $rodarBusca();
+  ok(r.erro !== undefined, 'com a API respondendo 404, buscarTarefas devolveu ' + $mostrar(r.valor) + ' em vez de lançar: confira resposta.ok, que vale para todo status de erro, e não um status só');
+  $conferirErroComStatus(r, 404);
 });
 
 test('sem rede, também lança', async () => {
-  globalThis.fetch = simularFetch({ 'GET /tarefas': { falhaDeRede: true } });
-  const r = await rodarBusca();
-  ok(r.erro !== undefined, 'sem rede, buscarTarefas devolveu ' + mostrar(r.valor) + ' em vez de lançar. Devolver um valor no lugar do erro faz a tela mostrar "nenhuma tarefa" quando, na verdade, a busca falhou: deixe o erro subir');
+  $instalar({ 'GET /tarefas': { falhaDeRede: true } });
+  const r = await $rodarBusca();
+  ok(r.erro !== undefined, 'sem rede, buscarTarefas devolveu ' + $mostrar(r.valor) + ' em vez de lançar. Devolver um valor no lugar do erro faz a tela mostrar "nenhuma tarefa" quando, na verdade, a busca falhou: deixe o erro subir');
 });`,
           explain: c`O ´if (!resposta.ok)´ entre os dois passos é o que separa a lista do corpo de erro. Ele vem antes do ´.json()´ porque um corpo de erro pode nem ser JSON, como a página HTML de um dos testes. Comparar ´resposta.status !== 200´ também passa aqui, mas recusaria um 201 ou um 204, que também são sucesso: ´ok´ cobre a faixa inteira. Sem ´try/catch´, o erro de rede sobe sozinho, e quem chama decide o que mostrar.` },
 
@@ -668,11 +686,21 @@ async function criarTarefa(dados) {
   }
   return resposta.json();
 }`,
-          tests: c`const novaTarefa = () => ({ titulo: 'Lavar a louça', categoria: 'casa' });
-const mostrar = (v) => (v instanceof Promise ? 'uma Promise' : JSON.stringify(v) ?? String(v));
+          tests: c`const $novaTarefa = () => ({ titulo: 'Lavar a louça', categoria: 'casa' });
+const $mostrar = (v) => (v instanceof Promise ? 'uma Promise' : JSON.stringify(v) ?? String(v));
 
 // A API de teste: cria a tarefa com id 7 quando o corpo é um JSON com título; senão, responde 400.
-const apiDeCriar = () => simularFetch({
+// Instala a API de teste no fetch global e devolve o fetch simulado (com as chamadas anotadas em f.chamadas).
+// Um fetch ou uma simularFetch declarados no seu código escondem os dos testes, e o teste avisa antes de rodar.
+const $instalar = (rotas) => {
+  ok(simularFetch === globalThis.simularFetch, 'o seu código declara uma simularFetch, que esconde a que os testes usam: apague essa declaração. Nos desafios, os testes simulam a API por você');
+  const f = simularFetch(rotas);
+  globalThis.fetch = f;
+  ok(fetch === f, 'o seu código declara o próprio fetch (como o const fetch = simularFetch(...) dos exemplos), e ele esconde o fetch que os testes instalam: apague essa linha. Nos desafios, os testes simulam a API por você');
+  return f;
+};
+
+const $apiDeCriar = () => $instalar({
   'POST /tarefas': (pedido) => {
     let dados;
     try {
@@ -686,11 +714,11 @@ const apiDeCriar = () => simularFetch({
 });
 
 // Uma Promise que rejeita sem ninguém esperar por ela (um fetch sem await, por exemplo) derrubaria o processo
-// antes de mostrar os resultados: aqui ela é ignorada, e os testes explicam o engano.
-process.on('unhandledRejection', () => {});
+// antes de mostrar os resultados: aqui ela só aparece no console, e os testes explicam o engano.
+process.on('unhandledRejection', (e) => console.error('Promise rejeitada sem await: ' + (e?.message ?? e)));
 
 // Roda criarTarefa e devolve { valor } ou { erro }: um dos testes espera que ela lance.
-const rodarCriar = async (dados) => {
+const $rodarCriar = async (dados) => {
   try {
     return { valor: await criarTarefa(dados) };
   } catch (erro) {
@@ -699,7 +727,7 @@ const rodarCriar = async (dados) => {
 };
 
 // Explica em português um erro que o teste não esperava.
-const explicarErro = (erro) => {
+const $explicarErro = (erro) => {
   const msg = String(erro?.message ?? erro);
   let porque = '';
   if (erro instanceof TypeError && /GET\/HEAD/.test(msg)) porque = ': o fetch recusou um corpo num GET. Sem method: \'POST\' nas opções, o fetch faz um GET';
@@ -712,11 +740,10 @@ const explicarErro = (erro) => {
 };
 
 test('envia um POST para /tarefas com os dados em JSON', async () => {
-  const f = apiDeCriar();
-  globalThis.fetch = f;
-  const dados = novaTarefa();
-  const r = await rodarCriar(dados);
-  if (f.chamadas.length === 0) throw r.erro ? explicarErro(r.erro) : new Error('criarTarefa não chamou o fetch');
+  const f = $apiDeCriar();
+  const dados = $novaTarefa();
+  const r = await $rodarCriar(dados);
+  if (f.chamadas.length === 0) throw r.erro ? $explicarErro(r.erro) : new Error('criarTarefa não chamou o fetch');
   const pedido = f.chamadas[0];
   eq(pedido.method, 'POST', 'o método precisa ser POST: sem method nas opções, o fetch faz um GET');
   eq(new URL(pedido.url).pathname, '/tarefas', 'o POST vai para /tarefas');
@@ -734,9 +761,9 @@ test('envia um POST para /tarefas com os dados em JSON', async () => {
 });
 
 test('devolve a tarefa criada pela API', async () => {
-  globalThis.fetch = apiDeCriar();
-  const r = await rodarCriar(novaTarefa());
-  if (r.erro) throw explicarErro(r.erro);
+  $apiDeCriar();
+  const r = await $rodarCriar($novaTarefa());
+  if (r.erro) throw $explicarErro(r.erro);
   ok(!(r.valor instanceof Response), 'criarTarefa devolveu a resposta inteira: leia o corpo com await resposta.json() e devolva a tarefa');
   ok(r.valor !== undefined, 'criarTarefa devolveu undefined (faltou o return?)');
   ok(r.valor?.id === 7, 'devolva a tarefa que a API respondeu, com o id que ela criou (7), e não os dados que você mandou');
@@ -744,21 +771,21 @@ test('devolve a tarefa criada pela API', async () => {
 });
 
 test('com status 400, lança um Error com o status', async () => {
-  globalThis.fetch = apiDeCriar();
-  const r = await rodarCriar({ categoria: 'casa' });
-  ok(r.erro !== undefined, 'a API respondeu 400 (tarefa sem título), e criarTarefa devolveu ' + mostrar(r.valor) + ' em vez de lançar: confira resposta.ok também no POST');
-  if (r.erro instanceof TypeError || r.erro instanceof ReferenceError) throw explicarErro(r.erro);
-  ok(r.erro instanceof Error, 'lance um Error (new Error(...)), e não ' + mostrar(r.erro));
+  $apiDeCriar();
+  const r = await $rodarCriar({ categoria: 'casa' });
+  ok(r.erro !== undefined, 'a API respondeu 400 (tarefa sem título), e criarTarefa devolveu ' + $mostrar(r.valor) + ' em vez de lançar: confira resposta.ok também no POST');
+  if (r.erro instanceof TypeError || r.erro instanceof ReferenceError) throw $explicarErro(r.erro);
+  ok(r.erro instanceof Error, 'lance um Error (new Error(...)), e não ' + $mostrar(r.erro));
   const msg = String(r.erro.message);
   ok(!/undefined/.test(msg), 'a mensagem do erro saiu "' + msg + '": o status ficou undefined. Faltou o await antes do fetch? Sem ele, a resposta é uma Promise, que não tem ok nem status');
   ok(msg.includes('400'), 'a mensagem do erro precisa ter o status (400), e chegou "' + msg + '"');
 });
 
 test('não muda os dados recebidos', async () => {
-  globalThis.fetch = apiDeCriar();
-  const dados = novaTarefa();
+  $apiDeCriar();
+  const dados = $novaTarefa();
   const antes = structuredClone(dados);
-  await rodarCriar(dados);
+  await $rodarCriar(dados);
   eq(dados, antes, 'os dados recebidos mudaram depois da chamada: mande os dados como vieram, sem acrescentar chaves neles');
 });`,
           explain: c`As opções do ´fetch´ dizem tudo o que o servidor precisa saber: o método, o tipo do corpo e o corpo em texto. Depois, é o mesmo caminho do GET: conferir ´ok´ e ler o JSON. A tarefa que volta é a da API, com o ´id´ que ela gerou: é ela que vai para a lista da tela. ´headers: new Headers({ 'Content-Type': 'application/json' })´ também passa; o nome do cabeçalho não diferencia maiúsculas de minúsculas.` },
@@ -772,7 +799,7 @@ test('não muda os dados recebidos', async () => {
       theory: c`
 Uma tela quase nunca faz uma busca só: a lista de tarefas, o dono de cada uma, os avisos. E o usuário não espera: ele digita na busca, muda de ideia, troca de página.
 
-Os exemplos usam a ´buscarJson(caminho)´ da lição 2: um ´fetch´, a conferência de ´ok´, que lança quando a resposta vem com erro, e o ´.json()´.
+Os exemplos usam uma ´buscarJson(caminho)´: a ´buscarTarefas´ da lição 2 com o caminho como parâmetro. Ela faz o ´fetch´, confere ´ok´, lançando quando a resposta vem com erro, e devolve o ´.json()´.
 
 ### Em sequência ou em paralelo
 
@@ -866,7 +893,7 @@ async function buscarComPrazo(url) {
 }
 ´´´
 
-O ´finally´ roda depois do ´try´, tenha dado certo ou não. Um timer que ninguém desliga chama ´abort()´ à toa mais tarde e, no Node, segura o programa aberto até disparar. Para o caso simples, ´AbortSignal.timeout(5000)´ cria um signal que se aborta sozinho, com um erro ´TimeoutError´.
+O ´finally´ roda depois do ´try´, tenha dado certo ou não. Repare no ´return await´: dentro de um ´try´, o ´await´ é obrigatório. Sem ele, a Promise do ´fetch´ sai do ´try´ antes de terminar, o ´finally´ desliga o timer na hora e um ´catch´ nem vê a rejeição. Fora de um ´try´, como na ´buscarTarefas´ da lição 2, o ´return´ sem ´await´ continua valendo. Um timer que ninguém desliga chama ´abort()´ à toa mais tarde e, no Node, segura o programa aberto até disparar. Para o caso simples, ´AbortSignal.timeout(5000)´ cria um signal que se aborta sozinho, com um erro ´TimeoutError´.
 `,
       exercises: [
         { id: 'js-02-l3-x1', type: 'exemplo', nivel: 1,
@@ -1001,25 +1028,35 @@ async function carregarPainel() {
   const [tarefas, avisos, clima] = resultados.map((r) => (r.status === 'fulfilled' ? r.value : null));
   return { tarefas, avisos, clima };
 }`,
-          tests: c`const tarefasDaApi = [{ id: 1, titulo: 'Pagar a conta de luz' }, { id: 2, titulo: 'Comprar pão' }];
-const avisosDaApi = [{ id: 1, texto: 'Manutenção às 22h' }];
-const climaDaApi = { cidade: 'Recife', temperatura: 29 };
-const mostrar = (v) => (v instanceof Promise ? 'uma Promise' : JSON.stringify(v) ?? String(v));
+          tests: c`const $tarefasDaApi = [{ id: 1, titulo: 'Pagar a conta de luz' }, { id: 2, titulo: 'Comprar pão' }];
+const $avisosDaApi = [{ id: 1, texto: 'Manutenção às 22h' }];
+const $climaDaApi = { cidade: 'Recife', temperatura: 29 };
+const $mostrar = (v) => (v instanceof Promise ? 'uma Promise' : JSON.stringify(v) ?? String(v));
 
 // As três rotas do painel; trocas substitui uma delas por uma resposta de erro.
-const apiDoPainel = (trocas = {}) => simularFetch({
-  'GET /tarefas': { json: tarefasDaApi },
-  'GET /avisos': { json: avisosDaApi },
-  'GET /clima': { json: climaDaApi },
+// Instala a API de teste no fetch global e devolve o fetch simulado (com as chamadas anotadas em f.chamadas).
+// Um fetch ou uma simularFetch declarados no seu código escondem os dos testes, e o teste avisa antes de rodar.
+const $instalar = (rotas) => {
+  ok(simularFetch === globalThis.simularFetch, 'o seu código declara uma simularFetch, que esconde a que os testes usam: apague essa declaração. Nos desafios, os testes simulam a API por você');
+  const f = simularFetch(rotas);
+  globalThis.fetch = f;
+  ok(fetch === f, 'o seu código declara o próprio fetch (como o const fetch = simularFetch(...) dos exemplos), e ele esconde o fetch que os testes instalam: apague essa linha. Nos desafios, os testes simulam a API por você');
+  return f;
+};
+
+const $apiDoPainel = (trocas = {}) => $instalar({
+  'GET /tarefas': { json: $tarefasDaApi },
+  'GET /avisos': { json: $avisosDaApi },
+  'GET /clima': { json: $climaDaApi },
   ...trocas,
 });
 
 // Uma Promise que rejeita sem ninguém esperar por ela (uma busca começada e esperada tarde demais, por exemplo)
-// derrubaria o processo antes de mostrar os resultados: aqui ela é ignorada, e os testes explicam o engano.
-process.on('unhandledRejection', () => {});
+// derrubaria o processo antes de mostrar os resultados: aqui ela só aparece no console, e os testes explicam o engano.
+process.on('unhandledRejection', (e) => console.error('Promise rejeitada sem await: ' + (e?.message ?? e)));
 
 // Chama carregarPainel e explica em português o erro que escapar dela.
-const painelSemErro = async (algumQuadroFalha) => {
+const $painelSemErro = async (algumQuadroFalha) => {
   try {
     return await carregarPainel();
   } catch (e) {
@@ -1033,50 +1070,49 @@ const painelSemErro = async (algumQuadroFalha) => {
 };
 
 // Confere o formato do painel, com uma mensagem para cada engano comum.
-const conferirFormato = (r) => {
-  ok(r && typeof r === 'object' && !Array.isArray(r), 'carregarPainel devolveu ' + mostrar(r) + ': devolva um objeto { tarefas, avisos, clima }');
+const $conferirFormato = (r) => {
+  ok(r && typeof r === 'object' && !Array.isArray(r), 'carregarPainel devolveu ' + $mostrar(r) + ': devolva um objeto { tarefas, avisos, clima }');
   for (const chave of ['tarefas', 'avisos', 'clima']) {
     const v = r[chave];
     ok(!(v instanceof Promise), chave + ' é uma Promise: faltou await (no .json() ou no Promise.allSettled)');
     ok(!(v instanceof Response), chave + ' é a resposta do fetch: leia o corpo com .json()');
-    ok(!(v && typeof v === 'object' && 'status' in v && ('value' in v || 'reason' in v)), chave + ' é o objeto do allSettled (' + mostrar(v) + '): use o value quando o status for fulfilled, e null quando for rejected');
+    ok(!(v && typeof v === 'object' && 'status' in v && ('value' in v || 'reason' in v)), chave + ' é o objeto do allSettled (' + $mostrar(v) + '): use o value quando o status for fulfilled, e null quando for rejected');
   }
 };
 
 test('com as três respostas, devolve os três quadros', async () => {
-  const f = apiDoPainel();
-  globalThis.fetch = f;
-  const r = await painelSemErro(false);
-  conferirFormato(r);
-  eq(r, { tarefas: tarefasDaApi, avisos: avisosDaApi, clima: climaDaApi }, 'cada quadro traz o JSON da sua resposta');
+  const f = $apiDoPainel();
+  const r = await $painelSemErro(false);
+  $conferirFormato(r);
+  eq(r, { tarefas: $tarefasDaApi, avisos: $avisosDaApi, clima: $climaDaApi }, 'cada quadro traz o JSON da sua resposta');
   eq(f.chamadas.length, 3, 'carregarPainel precisa fazer três buscas, uma por quadro');
   ok(f.chamadas.every((p) => p.method === 'GET'), 'as três buscas são GET');
   eq(f.chamadas.map((p) => new URL(p.url).pathname).sort(), ['/avisos', '/clima', '/tarefas'], 'os caminhos são /tarefas, /avisos e /clima');
 });
 
 test('o clima com 503 vem null, e os outros chegam', async () => {
-  globalThis.fetch = apiDoPainel({ 'GET /clima': { status: 503, json: { erro: 'serviço de clima fora do ar' } } });
-  const r = await painelSemErro(true);
-  conferirFormato(r);
-  ok(!(r.clima && typeof r.clima === 'object' && 'erro' in r.clima), 'o clima respondeu 503 e o painel guardou o corpo do erro (' + mostrar(r.clima) + '): confira resposta.ok e trate a resposta sem ok como falha');
-  eq(r, { tarefas: tarefasDaApi, avisos: avisosDaApi, clima: null }, 'o clima falhou e vem null; as tarefas e os avisos chegam normalmente');
+  $apiDoPainel({ 'GET /clima': { status: 503, json: { erro: 'serviço de clima fora do ar' } } });
+  const r = await $painelSemErro(true);
+  $conferirFormato(r);
+  ok(!(r.clima && typeof r.clima === 'object' && 'erro' in r.clima), 'o clima respondeu 503 e o painel guardou o corpo do erro (' + $mostrar(r.clima) + '): confira resposta.ok e trate a resposta sem ok como falha');
+  eq(r, { tarefas: $tarefasDaApi, avisos: $avisosDaApi, clima: null }, 'o clima falhou e vem null; as tarefas e os avisos chegam normalmente');
 });
 
 test('os avisos sem rede vêm null, e os outros chegam', async () => {
-  globalThis.fetch = apiDoPainel({ 'GET /avisos': { falhaDeRede: true } });
-  const r = await painelSemErro(true);
-  conferirFormato(r);
-  eq(r, { tarefas: tarefasDaApi, avisos: null, clima: climaDaApi }, 'os avisos falharam e vêm null; as tarefas e o clima chegam normalmente');
+  $apiDoPainel({ 'GET /avisos': { falhaDeRede: true } });
+  const r = await $painelSemErro(true);
+  $conferirFormato(r);
+  eq(r, { tarefas: $tarefasDaApi, avisos: null, clima: $climaDaApi }, 'os avisos falharam e vêm null; as tarefas e o clima chegam normalmente');
 });
 
 test('com as três falhando, os três vêm null, sem lançar', async () => {
-  globalThis.fetch = apiDoPainel({
+  $apiDoPainel({
     'GET /tarefas': { status: 500, json: { erro: 'banco fora do ar' } },
     'GET /avisos': { falhaDeRede: true },
     'GET /clima': { status: 404, json: { erro: 'não encontrado' } },
   });
-  const r = await painelSemErro(true);
-  conferirFormato(r);
+  const r = await $painelSemErro(true);
+  $conferirFormato(r);
   eq(r, { tarefas: null, avisos: null, clima: null }, 'nenhum quadro chegou: os três vêm null');
 });
 
@@ -1091,12 +1127,11 @@ test('as três buscas começam juntas', async () => {
     comecadasAoTerminar.push(f.chamadas.length);
     return { json };
   };
-  f = simularFetch({ 'GET /tarefas': devagar(tarefasDaApi), 'GET /avisos': devagar(avisosDaApi), 'GET /clima': devagar(climaDaApi) });
-  globalThis.fetch = f;
+  f = $instalar({ 'GET /tarefas': devagar($tarefasDaApi), 'GET /avisos': devagar($avisosDaApi), 'GET /clima': devagar($climaDaApi) });
   const inicio = performance.now();
-  const r = await painelSemErro(false);
+  const r = await $painelSemErro(false);
   const total = performance.now() - inicio;
-  conferirFormato(r);
+  $conferirFormato(r);
   ok(f.chamadas.length > 0, 'carregarPainel não buscou nada');
   ok(comecadasAoTerminar[0] === 3, 'as buscas foram uma de cada vez: quando a primeira terminou, só ' + comecadasAoTerminar[0] + ' tinha começado. Comece as três antes de esperar: um await por busca, em sequência, espera cada uma terminar');
   ok(total < 2 * ATRASO, 'o painel levou ' + Math.round(total) + ' ms; com as três em paralelo, leva perto de ' + ATRASO + ' ms');
@@ -1144,29 +1179,39 @@ async function tarefasComDono(tarefas) {
   const donos = await Promise.all(tarefas.map((t) => buscarUsuario(t.donoId)));
   return tarefas.map((t, i) => ({ ...t, dono: donos[i] }));
 }`,
-          tests: c`const usuariosDaApi = { 1: { id: 1, nome: 'Ana' }, 2: { id: 2, nome: 'Bruno' }, 3: { id: 3, nome: 'Carla' } };
-const tarefasDeTeste = () => [
+          tests: c`const $usuariosDaApi = { 1: { id: 1, nome: 'Ana' }, 2: { id: 2, nome: 'Bruno' }, 3: { id: 3, nome: 'Carla' } };
+const $tarefasDeTeste = () => [
   { id: 1, titulo: 'Pagar a conta de luz', status: 'pendente', donoId: 1 },
   { id: 2, titulo: 'Comprar pão', status: 'feita', donoId: 2 },
   { id: 3, titulo: 'Revisar o PR do login', status: 'pendente', donoId: 3 },
 ];
-const comDonos = (lista) => lista.map((t) => ({ ...t, dono: usuariosDaApi[t.donoId] }));
-const mostrar = (v) => (v instanceof Promise ? 'uma Promise' : JSON.stringify(v) ?? String(v));
+const $comDonos = (lista) => lista.map((t) => ({ ...t, dono: $usuariosDaApi[t.donoId] }));
+const $mostrar = (v) => (v instanceof Promise ? 'uma Promise' : JSON.stringify(v) ?? String(v));
 
 // Uma rota por usuário; trocas substitui uma delas por uma resposta de erro.
-const apiDeUsuarios = (trocas = {}) => simularFetch({
-  'GET /usuarios/1': { json: usuariosDaApi[1] },
-  'GET /usuarios/2': { json: usuariosDaApi[2] },
-  'GET /usuarios/3': { json: usuariosDaApi[3] },
+// Instala a API de teste no fetch global e devolve o fetch simulado (com as chamadas anotadas em f.chamadas).
+// Um fetch ou uma simularFetch declarados no seu código escondem os dos testes, e o teste avisa antes de rodar.
+const $instalar = (rotas) => {
+  ok(simularFetch === globalThis.simularFetch, 'o seu código declara uma simularFetch, que esconde a que os testes usam: apague essa declaração. Nos desafios, os testes simulam a API por você');
+  const f = simularFetch(rotas);
+  globalThis.fetch = f;
+  ok(fetch === f, 'o seu código declara o próprio fetch (como o const fetch = simularFetch(...) dos exemplos), e ele esconde o fetch que os testes instalam: apague essa linha. Nos desafios, os testes simulam a API por você');
+  return f;
+};
+
+const $apiDeUsuarios = (trocas = {}) => $instalar({
+  'GET /usuarios/1': { json: $usuariosDaApi[1] },
+  'GET /usuarios/2': { json: $usuariosDaApi[2] },
+  'GET /usuarios/3': { json: $usuariosDaApi[3] },
   ...trocas,
 });
 
 // Uma Promise que rejeita sem ninguém esperar por ela (as de um forEach com async, por exemplo) derrubaria o
-// processo antes de mostrar os resultados: aqui ela é ignorada, e os testes explicam o engano.
-process.on('unhandledRejection', () => {});
+// processo antes de mostrar os resultados: aqui ela só aparece no console, e os testes explicam o engano.
+process.on('unhandledRejection', (e) => console.error('Promise rejeitada sem await: ' + (e?.message ?? e)));
 
 // Roda tarefasComDono e devolve { valor } ou { erro }: um dos testes espera que ela lance.
-const rodarComDono = async (lista) => {
+const $rodarComDono = async (lista) => {
   try {
     return { valor: await tarefasComDono(lista) };
   } catch (erro) {
@@ -1175,7 +1220,7 @@ const rodarComDono = async (lista) => {
 };
 
 // Explica em português um erro que o teste não esperava.
-const explicarErro = (erro) => {
+const $explicarErro = (erro) => {
   const msg = String(erro?.message ?? erro);
   let porque = '';
   if (erro instanceof ReferenceError) porque = ': o código usa um nome que não existe (confira os nomes das funções e variáveis)';
@@ -1185,8 +1230,9 @@ const explicarErro = (erro) => {
 };
 
 // Confere a lista devolvida, com uma mensagem para cada engano comum.
-const conferirDonos = (r, lista) => {
-  ok(Array.isArray(r), 'tarefasComDono precisa devolver um array, e devolveu ' + mostrar(r) + ' (faltou o return, ou o await no Promise.all?)');
+const $conferirDonos = (r, lista) => {
+  ok(Array.isArray(r), 'tarefasComDono precisa devolver um array, e devolveu ' + $mostrar(r) + ' (faltou o return, ou o await no Promise.all?)');
+  ok(!r.some((t) => t instanceof Promise), 'a lista devolvida tem Promises no lugar das tarefas: um map com função async devolve uma Promise por item. Espere todas com await Promise.all(...)');
   ok(r.length === lista.length, 'a lista devolvida tem ' + r.length + ' tarefas, e não ' + lista.length + ': ela foi devolvida antes de as buscas terminarem? O forEach não espera funções async; use map + await Promise.all');
   for (const t of r) {
     ok(t && t.dono !== undefined, 'a tarefa ' + t?.id + ' voltou sem dono: a lista foi montada antes de as buscas terminarem. O forEach não espera funções async, e sem await o Promise.all é só uma Promise: use map + await Promise.all');
@@ -1196,23 +1242,22 @@ const conferirDonos = (r, lista) => {
 };
 
 test('cada tarefa ganha o dono, na ordem da lista', async () => {
-  const f = apiDeUsuarios();
-  globalThis.fetch = f;
-  const lista = tarefasDeTeste();
-  const r = await rodarComDono(lista);
-  if (r.erro) throw explicarErro(r.erro);
-  conferirDonos(r.valor, lista);
-  eq(r.valor, comDonos(lista), 'cada tarefa, na ordem da lista, com todas as chaves dela e o dono buscado em /usuarios/:id');
+  const f = $apiDeUsuarios();
+  const lista = $tarefasDeTeste();
+  const r = await $rodarComDono(lista);
+  if (r.erro) throw $explicarErro(r.erro);
+  $conferirDonos(r.valor, lista);
+  eq(r.valor, $comDonos(lista), 'cada tarefa, na ordem da lista, com todas as chaves dela e o dono buscado em /usuarios/:id');
   ok(f.chamadas.every((p) => p.method === 'GET'), 'as buscas de usuário são GET');
   eq([...new Set(f.chamadas.map((p) => new URL(p.url).pathname))].sort(), ['/usuarios/1', '/usuarios/2', '/usuarios/3'], 'busque o dono de cada tarefa em /usuarios/:id, com o donoId da tarefa');
 });
 
 test('devolve uma lista nova e não muda a recebida', async () => {
-  globalThis.fetch = apiDeUsuarios();
-  const lista = tarefasDeTeste();
+  $apiDeUsuarios();
+  const lista = $tarefasDeTeste();
   const antes = structuredClone(lista);
-  const r = await rodarComDono(lista);
-  if (r.erro) throw explicarErro(r.erro);
+  const r = await $rodarComDono(lista);
+  if (r.erro) throw $explicarErro(r.erro);
   ok(r.valor !== lista, 'tarefasComDono devolveu a mesma lista que recebeu: monte uma lista nova');
   eq(lista, antes, 'a lista recebida mudou: as tarefas dela ganharam a chave dono. Monte cópias com spread em vez de escrever t.dono');
 });
@@ -1226,32 +1271,30 @@ test('busca os donos em paralelo', async () => {
   const devagar = (id) => async () => {
     await new Promise((resolve) => setTimeout(resolve, ATRASO));
     comecadasAoTerminar.push(f.chamadas.length);
-    return { json: usuariosDaApi[id] };
+    return { json: $usuariosDaApi[id] };
   };
-  f = simularFetch({ 'GET /usuarios/1': devagar(1), 'GET /usuarios/2': devagar(2), 'GET /usuarios/3': devagar(3) });
-  globalThis.fetch = f;
+  f = $instalar({ 'GET /usuarios/1': devagar(1), 'GET /usuarios/2': devagar(2), 'GET /usuarios/3': devagar(3) });
   const inicio = performance.now();
-  const lista = tarefasDeTeste();
-  const r = await rodarComDono(lista);
+  const lista = $tarefasDeTeste();
+  const r = await $rodarComDono(lista);
   const total = performance.now() - inicio;
-  if (r.erro) throw explicarErro(r.erro);
-  conferirDonos(r.valor, lista);
+  if (r.erro) throw $explicarErro(r.erro);
+  $conferirDonos(r.valor, lista);
   ok(f.chamadas.length > 0, 'tarefasComDono não buscou nenhum usuário');
   ok(comecadasAoTerminar[0] === 3, 'as buscas foram uma de cada vez: quando a primeira terminou, só ' + comecadasAoTerminar[0] + ' tinha começado. Um await dentro do for...of espera cada busca terminar; comece todas com map e espere com Promise.all');
   ok(total < 2 * ATRASO, 'a lista levou ' + Math.round(total) + ' ms; com as buscas em paralelo, leva perto de ' + ATRASO + ' ms, e não a soma');
 });
 
 test('donos repetidos e lista vazia', async () => {
-  const f = apiDeUsuarios();
-  globalThis.fetch = f;
-  const lista = [...tarefasDeTeste(), { id: 4, titulo: 'Marcar o dentista', status: 'pendente', donoId: 1 }];
-  const r = await rodarComDono(lista);
-  if (r.erro) throw explicarErro(r.erro);
-  conferirDonos(r.valor, lista);
-  eq(r.valor, comDonos(lista), 'a tarefa 4 também é da Ana: ela aparece com o mesmo dono da tarefa 1');
+  const f = $apiDeUsuarios();
+  const lista = [...$tarefasDeTeste(), { id: 4, titulo: 'Marcar o dentista', status: 'pendente', donoId: 1 }];
+  const r = await $rodarComDono(lista);
+  if (r.erro) throw $explicarErro(r.erro);
+  $conferirDonos(r.valor, lista);
+  eq(r.valor, $comDonos(lista), 'a tarefa 4 também é da Ana: ela aparece com o mesmo dono da tarefa 1');
   ok(f.chamadas.length <= lista.length, 'tarefasComDono fez ' + f.chamadas.length + ' buscas para ' + lista.length + ' tarefas: no máximo uma por tarefa');
-  const vazia = await rodarComDono([]);
-  if (vazia.erro) throw explicarErro(vazia.erro);
+  const vazia = await $rodarComDono([]);
+  if (vazia.erro) throw $explicarErro(vazia.erro);
   eq(vazia.valor, [], 'sem tarefas, a resposta é []');
 });
 
@@ -1260,17 +1303,23 @@ test('se a busca de um dono falhar, lança', async () => {
     ['GET /usuarios/2', { status: 500, json: { erro: 'banco fora do ar' } }, 'respondendo 500'],
     ['GET /usuarios/3', { falhaDeRede: true }, 'sem rede'],
   ]) {
-    globalThis.fetch = apiDeUsuarios({ [rota]: resposta });
-    const r = await rodarComDono(tarefasDeTeste());
+    $apiDeUsuarios({ [rota]: resposta });
+    const r = await $rodarComDono($tarefasDeTeste());
     if (r.erro) continue;
     const quando = 'com ' + rota.slice(4) + ' ' + como + ', tarefasComDono ';
-    ok(Array.isArray(r.valor), quando + 'devolveu ' + mostrar(r.valor) + ' em vez de lançar: quando um dono não vem, a função precisa rejeitar');
+    ok(Array.isArray(r.valor), quando + 'devolveu ' + $mostrar(r.valor) + ' em vez de lançar: quando um dono não vem, a função precisa rejeitar');
     const comErro = r.valor.find((t) => t?.dono && typeof t.dono === 'object' && 'erro' in t.dono);
     ok(!comErro, quando + 'deixou a tarefa ' + comErro?.id + ' com o corpo do erro como dono: confira resposta.ok de cada busca e lance quando ele for falso');
+    // A explicação segue o que o código fez: allSettled (lido no texto da função), um catch que trocou a falha
+    // por null, ou a lista devolvida antes de as buscas terminarem.
+    const usouAllSettled = /allSettled/.test(String(tarefasComDono));
+    const comNull = r.valor.find((t) => t?.dono === null);
     const incompleta = r.valor.length !== 3 || r.valor.some((t) => t?.dono === undefined);
-    throw new Error(quando + 'devolveu a lista em vez de lançar, e a lista só serve completa. ' + (incompleta
-      ? 'Ela foi devolvida antes de as buscas terminarem: espere todas com await Promise.all, que rejeita quando uma falha'
-      : 'Com Promise.allSettled, a falha vira um resultado e passa despercebida; com Promise.all, ela rejeita tudo'));
+    let porque = 'Deixe a falha de uma busca rejeitar tudo: com await Promise.all, a primeira falha rejeita a lista inteira';
+    if (usouAllSettled) porque = 'Com Promise.allSettled, a falha vira um resultado e passa despercebida; com Promise.all, ela rejeita tudo';
+    else if (comNull) porque = 'A tarefa ' + comNull.id + ' veio com dono: null, então um catch (try/catch ou .catch) pegou a falha e a trocou por null. Aqui a lista só serve completa: deixe o erro subir, e o Promise.all rejeita sozinho';
+    else if (incompleta) porque = 'Ela foi devolvida antes de as buscas terminarem: espere todas com await Promise.all, que rejeita quando uma falha';
+    throw new Error(quando + 'devolveu a lista em vez de lançar, e a lista só serve completa. ' + porque);
   }
 });`,
           explain: c`O ´map´ começa todas as buscas antes do primeiro ´await´, e o ´Promise.all´ espera todas, devolvendo os usuários na ordem das tarefas. Como o ´Promise.all´ rejeita na primeira falha, a função lança sozinha quando um dono não vem. ´await Promise.all(tarefas.map(async (t) => ({ ...t, dono: await buscarUsuario(t.donoId) })))´ também passa, numa linha só. Buscar cada ´donoId´ uma vez só economiza pedidos quando vários donos se repetem.` },
@@ -1314,29 +1363,32 @@ async function buscarComTimeout(url, ms) {
     clearTimeout(timer);
   }
 }`,
-          tests: c`const tarefasDaApi = [{ id: 1, titulo: 'Pagar a conta de luz' }];
-const mostrar = (v) => (v instanceof Promise ? 'uma Promise' : v instanceof Response ? 'a resposta' : JSON.stringify(v) ?? String(v));
+          tests: c`const $tarefasDaApi = [{ id: 1, titulo: 'Pagar a conta de luz' }];
+const $mostrar = (v) => (v instanceof Promise ? 'uma Promise' : v instanceof Response ? 'a resposta' : JSON.stringify(v) ?? String(v));
 
 // Quantos timers estão ligados agora. O timer do próprio teste também conta: compare antes e depois da chamada.
-const timersLigados = () => process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length;
+const $timersLigados = () => process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length;
 
 // Troca o fetch por um simulado que também anota o signal recebido em cada chamada.
-const instalarFetch = (rotas) => {
+// Um fetch ou uma simularFetch declarados no seu código escondem os dos testes, e o teste avisa antes de rodar.
+const $instalarFetch = (rotas) => {
+  ok(simularFetch === globalThis.simularFetch, 'o seu código declara uma simularFetch, que esconde a que os testes usam: apague essa declaração. Nos desafios, os testes simulam a API por você');
   const f = simularFetch(rotas);
   const sinais = [];
   globalThis.fetch = (url, opcoes) => {
     sinais.push(opcoes?.signal);
     return f(url, opcoes);
   };
+  ok(fetch === globalThis.fetch, 'o seu código declara o próprio fetch (como o const fetch = simularFetch(...) dos exemplos), e ele esconde o fetch que os testes instalam: apague essa linha. Nos desafios, os testes simulam a API por você');
   return sinais;
 };
 
 // Uma Promise que rejeita sem ninguém esperar por ela (um fetch sem await, por exemplo) derrubaria o processo
-// antes de mostrar os resultados: aqui ela é ignorada, e os testes explicam o engano.
-process.on('unhandledRejection', () => {});
+// antes de mostrar os resultados: aqui ela só aparece no console, e os testes explicam o engano.
+process.on('unhandledRejection', (e) => console.error('Promise rejeitada sem await: ' + (e?.message ?? e)));
 
 // Roda buscarComTimeout e devolve { valor } ou { erro }: alguns testes esperam que ela lance.
-const rodarComPrazo = async (url, ms) => {
+const $rodarComPrazo = async (url, ms) => {
   try {
     return { valor: await buscarComTimeout(url, ms) };
   } catch (erro) {
@@ -1345,7 +1397,7 @@ const rodarComPrazo = async (url, ms) => {
 };
 
 // Explica em português um erro que o teste não esperava.
-const explicarErro = (erro) => {
+const $explicarErro = (erro) => {
   const msg = String(erro?.message ?? erro);
   let porque = '';
   if (/^demorou mais de/.test(msg)) porque = ': a resposta chegou bem antes do prazo, e mesmo assim a função desistiu. O abort() só pode rodar quando o tempo acabar, dentro do setTimeout';
@@ -1356,44 +1408,45 @@ const explicarErro = (erro) => {
 };
 
 test('resposta rápida: devolve a resposta do fetch e desliga o timer', async () => {
-  const sinais = instalarFetch({ 'GET /tarefas': { json: tarefasDaApi, atraso: 20 } });
-  const antes = timersLigados();
-  const r = await rodarComPrazo('/tarefas', 1000);
-  if (r.erro) throw explicarErro(r.erro);
-  ok(r.valor instanceof Response, 'buscarComTimeout precisa devolver a resposta do fetch (um Response), como o próprio fetch, e devolveu ' + mostrar(r.valor) + (r.valor === undefined ? ' (faltou o return?)' : ': o .json() fica para quem chama'));
-  eq(await r.valor.json(), tarefasDaApi, 'a resposta devolvida é a da API');
+  const sinais = $instalarFetch({ 'GET /tarefas': { json: $tarefasDaApi, atraso: 20 } });
+  const antes = $timersLigados();
+  const r = await $rodarComPrazo('/tarefas', 1000);
+  if (r.erro) throw $explicarErro(r.erro);
+  ok(r.valor instanceof Response, 'buscarComTimeout precisa devolver a resposta do fetch (um Response), como o próprio fetch, e devolveu ' + $mostrar(r.valor) + (r.valor === undefined ? ' (faltou o return?)' : ': o .json() fica para quem chama'));
+  eq(await r.valor.json(), $tarefasDaApi, 'a resposta devolvida é a da API');
   ok(sinais.length > 0, 'buscarComTimeout não chamou o fetch');
   ok(sinais[0] instanceof AbortSignal, 'o fetch não recebeu um signal: passe { signal: controle.signal } nas opções do fetch, senão o abort() não tem o que cancelar');
-  ok(timersLigados() <= antes, 'um timer ficou ligado depois que a resposta chegou: guarde o que o setTimeout devolve e desligue com clearTimeout quando o fetch terminar');
+  ok($timersLigados() <= antes, 'um timer ficou ligado depois que a resposta chegou: guarde o que o setTimeout devolve e desligue com clearTimeout quando o fetch terminar');
 });
 
 test('resposta lenta: cancela a busca e lança "demorou mais de 120 ms"', async () => {
-  const sinais = instalarFetch({ 'GET /lento': { json: tarefasDaApi, atraso: 2000 } });
-  const antes = timersLigados();
+  const sinais = $instalarFetch({ 'GET /lento': { json: $tarefasDaApi, atraso: 2000 } });
+  const antes = $timersLigados();
   const inicio = performance.now();
-  const r = await rodarComPrazo('/lento', 120);
+  const r = await $rodarComPrazo('/lento', 120);
   const passou = performance.now() - inicio;
   ok(sinais[0] instanceof AbortSignal, 'o fetch não recebeu um signal: passe { signal: controle.signal } nas opções do fetch, senão o abort() não tem o que cancelar');
-  ok(r.erro !== undefined, 'a API levou 2 s, e buscarComTimeout devolveu ' + mostrar(r.valor) + ' em vez de lançar: quando o prazo de 120 ms acaba, chame abort()');
+  ok(r.erro !== undefined || sinais[0].aborted, 'a API levou 2 s, e o signal do fetch nunca foi abortado: nenhum timer chamou abort() quando o prazo de 120 ms acabou. Se o setTimeout com abort() está lá, ele foi desligado antes da hora: com o fetch num try com finally (ou catch), escreva return await fetch(...). Sem o await, o return sai do try na hora, e o finally desliga o timer antes de a resposta chegar');
+  ok(r.erro !== undefined, 'a API levou 2 s, e buscarComTimeout devolveu ' + $mostrar(r.valor) + ' em vez de lançar: quando o prazo de 120 ms acaba, chame abort()');
   ok(passou < 1000, 'a função levou ' + Math.round(passou) + ' ms para desistir, e o prazo era de 120 ms');
   ok(sinais[0].aborted, 'a função lançou, mas o signal do fetch não foi abortado, e a busca continua rodando: chame controle.abort() quando o prazo acabar');
   const e = r.erro;
-  ok(e?.name !== 'AbortError', 'a busca foi cancelada, mas o erro que saiu foi o AbortError do fetch (' + e?.message + '): no catch, troque-o por um Error com a mensagem "demorou mais de 120 ms"');
+  ok(e?.name !== 'AbortError', 'a busca foi cancelada, mas o erro que saiu foi o AbortError do fetch (' + e?.message + '): no catch, troque-o por um Error com a mensagem "demorou mais de 120 ms". Se o catch já faz isso, confira o return: com o fetch num try, escreva return await fetch(...). Sem o await, a Promise sai do try antes de rejeitar, e o catch nem vê o AbortError');
   ok(e?.name !== 'TimeoutError', 'o erro que saiu foi o TimeoutError do AbortSignal.timeout (' + e?.message + '): no catch, troque-o por um Error com a mensagem "demorou mais de 120 ms"');
-  ok(e instanceof Error, 'lance um Error (new Error(...)), e não ' + mostrar(e));
+  ok(e instanceof Error, 'lance um Error (new Error(...)), e não ' + $mostrar(e));
   eq(e.message, 'demorou mais de 120 ms', 'a mensagem precisa ser exatamente esta, com o ms recebido');
-  ok(timersLigados() <= antes, 'sobrou um timer ligado depois do erro: desligue o timer em todos os caminhos (o finally roda nos dois)');
+  ok($timersLigados() <= antes, 'sobrou um timer ligado depois do erro: desligue o timer em todos os caminhos (o finally roda nos dois)');
 });
 
 test('sem rede: o erro do fetch sobe como veio, e o timer é desligado', async () => {
-  instalarFetch({ 'GET /tarefas': { falhaDeRede: true } });
-  const antes = timersLigados();
-  const r = await rodarComPrazo('/tarefas', 1000);
-  ok(r.erro !== undefined, 'sem rede, buscarComTimeout devolveu ' + mostrar(r.valor) + ' em vez de lançar: deixe o erro do fetch subir');
+  $instalarFetch({ 'GET /tarefas': { falhaDeRede: true } });
+  const antes = $timersLigados();
+  const r = await $rodarComPrazo('/tarefas', 1000);
+  ok(r.erro !== undefined, 'sem rede, buscarComTimeout devolveu ' + $mostrar(r.valor) + ' em vez de lançar: deixe o erro do fetch subir');
   const msg = String(r.erro?.message ?? r.erro);
   ok(!/^demorou mais de/.test(msg), 'um erro de rede virou "' + msg + '": só o prazo vencido vira essa mensagem. Confira se foi o seu controle que abortou (controle.signal.aborted) antes de trocar o erro, e relance os outros');
   ok(r.erro instanceof TypeError && msg === 'fetch failed', 'o erro de rede precisa subir como veio do fetch (TypeError: fetch failed), e chegou ' + (r.erro?.name ?? '') + ': ' + msg);
-  ok(timersLigados() <= antes, 'o timer ficou ligado depois do erro de rede: desligue-o também quando o fetch falha (o finally roda nos dois casos)');
+  ok($timersLigados() <= antes, 'o timer ficou ligado depois do erro de rede: desligue-o também quando o fetch falha (o finally roda nos dois casos)');
 });`,
           explain: c`O ´setTimeout´ só chama ´abort()´ se o prazo acabar, e o ´finally´ desliga o timer em qualquer saída. No ´catch´, ´controle.signal.aborted´ diz se o erro veio do seu prazo ou de outro lugar. Outra saída que passa: chamar ´abort´ com o seu ´Error´ como motivo, porque o ´fetch´ rejeita com o motivo do ´abort´, e aí o ´catch´ nem é preciso. ´AbortSignal.timeout(ms)´ também passa, trocando o ´TimeoutError´ pelo seu ´Error´: o timer dele não segura o programa aberto.` },
       ],

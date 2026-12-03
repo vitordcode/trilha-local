@@ -191,6 +191,22 @@ test('nome declarado de novo: fatal em português, com a linha do código do alu
   eq(proprio.fatal, "SyntaxError: Identifier 'x' has already been declared", JSON.stringify(proprio));
 });
 
+test('o mesmo texto vindo de um console.error, de um eval ou de um throw do aluno fica com a mensagem do Node', async () => {
+  const texto = "SyntaxError: Identifier 'ok' has already been declared";
+  const casos: [string, string][] = [
+    // o console.error escreve o texto antes do erro de verdade
+    [`console.error(${JSON.stringify(texto)});\nthrow new Error('outro');`, 'Error: outro'],
+    [`console.error(${JSON.stringify(texto)});\nprocess.exit(1);`, texto],
+    // repetido em tempo de execução, dentro de um eval: não é o nome do aluno contra os testes
+    ["eval('let a; let a;');", "SyntaxError: Identifier 'a' has already been declared"],
+    [`throw new SyntaxError(${JSON.stringify(texto.slice('SyntaxError: '.length))});`, texto],
+  ];
+  for (const [code, fatal] of casos) {
+    const r = await runChallenge({ code, tests: "test('t', () => {});" });
+    eq(r.fatal, fatal, JSON.stringify(r));
+  }
+});
+
 test('runScript recusa o mesmo nome inválido, sem consertar o caminho', async () => {
   const id = randomUUID();
   const r = await runScript({ code: "console.log('rodou')", files: { [`../fora-${id}.js`]: 'x' } });
