@@ -54,7 +54,7 @@ const R = {
 export default defineModule({
   id: 'js-01', num: 1, tecnologia: 'js',
   title: 'Funções, arrays e objetos no dia a dia',
-  summary: 'As ferramentas de JS que aparecem em todo código de interface: map, filter, reduce, destructuring e spread.',
+  summary: 'As ferramentas de JS que aparecem em todo código de interface: map, filter, reduce, desestruturação e spread.',
   goals: [
     'Passar funções como valor e escrever funções puras, que devolvem um resultado sem mexer na entrada',
     c`Transformar e buscar numa lista com ´map´, ´filter´ e ´find´`,
@@ -163,12 +163,12 @@ Revisar o PR do login
           refs: [R.callback(), R.primeiraClasse('Passar uma função como um Argumento'), R.filter()],
           q: 'Você quer só as tarefas feitas e já tem `const ehFeita = (t) => t.status === \'feita\';`. Qual linha faz isso?',
           options: [
+            '`tarefas.filter(ehFeita)`',
             '`tarefas.filter(ehFeita())`',
             '`tarefas.map(ehFeita)`',
-            '`tarefas.filter(ehFeita)`',
             '`tarefas.filter((t) => ehFeita)`',
           ],
-          answer: 2,
+          answer: 0,
           explain: c`O ´filter´ recebe a função e chama ela com cada tarefa. ´ehFeita()´ chama na hora, sem tarefa: ´t´ fica ´undefined´, e ´t.status´ lança ´TypeError´. ´map(ehFeita)´ devolve um array de ´true´ e ´false´, um para cada tarefa. E ´(t) => ehFeita´ devolve a própria função, que é um valor verdadeiro: o ´filter´ fica com todas as tarefas.` },
 
         { id: 'js-01-l1-s1', type: 'saida', nivel: 1,
@@ -223,11 +223,11 @@ Comprar pão e leite`,
           options: [
             '`(t) => { t.titulo = t.titulo.trim(); return t; }`',
             '`(t) => t.prazo < new Date().toISOString()`',
-            '`(t) => t.titulo.trim() + \' (\' + t.status + \')\'`',
             '`(t) => { vistas.push(t.id); return t.titulo; }`',
+            '`(t) => t.titulo.trim() + \' (\' + t.status + \')\'`',
           ],
-          answer: 2,
-          explain: c`A terceira só lê a tarefa e monta um texto novo; ´trim()´ devolve outro texto, sem mudar o original. A primeira troca o título da tarefa recebida, ou seja, muda a entrada. A segunda depende do relógio: com a mesma tarefa, a resposta muda de um dia para o outro. A quarta acrescenta itens num array de fora da função.` },
+          answer: 3,
+          explain: c`A quarta só lê a tarefa e monta um texto novo; ´trim()´ devolve outro texto, sem mudar o original. A primeira troca o título da tarefa recebida, ou seja, muda a entrada. A segunda depende do relógio: com a mesma tarefa, a resposta muda de um dia para o outro. A terceira acrescenta itens num array de fora da função.` },
 
         { id: 'js-01-l1-g1', type: 'lacuna', nivel: 2,
           refs: [R.arrow(), R.filter(), R.map(), R.find()],
@@ -305,36 +305,51 @@ function buscarPorId(tarefas, id) {
   { id: 4, titulo: 'Comprar pão', status: 'feita', categoria: 'casa' },
 ];
 
+// Chama a função do aluno e, se ela lançar um erro, mostra a mensagem do Node com uma explicação em português.
+const chamarSemErro = (nome, fn) => {
+  try {
+    return fn();
+  } catch (e) {
+    const porque = e instanceof TypeError && /of undefined/.test(e.message)
+      ? ': o código leu uma propriedade de undefined. Se você passou uma função com () para o filter, o map ou o find, ela rodou na hora, sem receber a tarefa'
+      : '';
+    throw new Error(nome + ' lançou um erro (' + e.message + ')' + porque);
+  }
+};
+const titulosSemErro = (lista) => chamarSemErro('titulosPendentes', () => titulosPendentes(lista));
+const buscarSemErro = (lista, id) => chamarSemErro('buscarPorId', () => buscarPorId(lista, id));
+
 test('titulosPendentes devolve os títulos das pendentes, na ordem', () => {
-  const r = titulosPendentes(tarefasDeTeste());
+  const r = titulosSemErro(tarefasDeTeste());
   ok(Array.isArray(r), 'titulosPendentes precisa devolver um array (faltou o return?)');
+  ok(!r.some((x) => x === undefined), 'a lista devolvida tem itens undefined: uma arrow function com chaves só devolve o que vier num return');
   ok(r.every((x) => typeof x === 'string'), 'devolva só os títulos (textos), não as tarefas inteiras');
   eq(r, ['Pagar a conta de luz', 'Ler o capítulo de arrays'], 'só os títulos das tarefas com status "pendente", na ordem da lista');
 });
 
 test('titulosPendentes sem nenhuma pendente devolve []', () => {
-  eq(titulosPendentes([]), [], 'com a lista vazia');
+  eq(titulosSemErro([]), [], 'com a lista vazia');
   const soFeitas = [{ id: 5, titulo: 'Lavar a louça', status: 'feita', categoria: 'casa' }];
-  eq(titulosPendentes(soFeitas), [], 'com uma lista só de tarefas feitas');
+  eq(titulosSemErro(soFeitas), [], 'com uma lista só de tarefas feitas');
 });
 
 test('buscarPorId devolve a tarefa com o id', () => {
   const lista = tarefasDeTeste();
-  const r = buscarPorId(lista, 3);
+  const r = buscarSemErro(lista, 3);
   ok(r !== undefined, 'buscarPorId(lista, 3) devolveu undefined, mas a tarefa 3 existe');
   ok(!Array.isArray(r), 'devolva a tarefa (um objeto), não um array com ela dentro');
   eq(r, lista[2], 'buscarPorId(lista, 3) precisa devolver a tarefa de id 3');
 });
 
 test('buscarPorId devolve undefined quando o id não existe', () => {
-  eq(buscarPorId(tarefasDeTeste(), 99), undefined, 'não há tarefa de id 99, então a resposta é undefined');
+  eq(buscarSemErro(tarefasDeTeste(), 99), undefined, 'não há tarefa de id 99, então a resposta é undefined');
 });
 
 test('nenhuma das duas muda a lista recebida', () => {
   const lista = tarefasDeTeste();
   const antes = structuredClone(lista);
-  titulosPendentes(lista);
-  buscarPorId(lista, 3);
+  titulosSemErro(lista);
+  buscarSemErro(lista, 3);
   eq(lista, antes, 'a lista recebida mudou depois das chamadas: as duas funções precisam ser puras');
 });`,
           explain: c`´filter´ e depois ´map´ é o par mais comum do código de interface: é o que você faz antes de renderizar uma lista filtrada no React. Um ´for...of´ com ´push´ num array novo também passa nos testes: o que importa é não mexer na lista recebida. O ´find´ para na primeira tarefa que combina; ´filter(...)[0]´ chega ao mesmo resultado, mas percorre a lista inteira.` },
@@ -436,8 +451,8 @@ falta fazer: 55 min`,
 const total = tarefas.reduce((soma, t) => {
   soma + t.minutos;
 }, 0);`,
-          options: ['`55`', '`NaN`', '`undefined`', 'O código lança `TypeError`'],
-          answer: 2,
+          options: ['`55`', '`undefined`', '`NaN`', 'O código lança `TypeError`'],
+          answer: 1,
           explain: c`Com chaves e sem ´return´, a função devolve ´undefined´ em toda volta. Na segunda volta, ´soma´ já é ´undefined´, e ´undefined + 30´ dá ´NaN´ sem erro nenhum, só que ninguém devolve esse ´NaN´. O resultado do ´reduce´ é o que a última volta devolveu: ´undefined´.` },
 
         { id: 'js-01-l2-s1', type: 'saida', nivel: 2,
@@ -943,6 +958,8 @@ test('com um id que não existe, nenhuma tarefa muda', () => {
   const r = concluirSemErro(lista, 99);
   ok(Array.isArray(r), 'concluir precisa devolver um array mesmo quando o id não existe');
   eq(r.length, 4, 'a lista continua com as 4 tarefas');
+  const extras = Object.keys(r).filter((k) => !/^\d+$/.test(k));
+  ok(extras.length === 0, 'o array devolvido ganhou a chave ' + extras.join(', ') + ', que não é uma posição de tarefa: quando o id não existe, a busca não acha posição nenhuma, e o código escreveu na lista mesmo assim');
   ok(r.every((t, i) => t === lista[i]), 'sem tarefa de id 99, todas as tarefas voltam como estavam, os mesmos objetos');
 });`,
           explain: c`O ´map´ garante uma lista nova do mesmo tamanho, e o ternário escolhe entre o objeto novo e a tarefa como está. Copiar tudo, com ´structuredClone´ ou com spread em todas as tarefas, também deixa a original intacta, mas aí toda tarefa vira um objeto novo, e quem compara por referência, como o ´memo´ do React, acha que todas mudaram. ´Object.assign({}, t, { status: 'feita' })´ faz o mesmo que o spread.` },
@@ -999,7 +1016,8 @@ const resumoSemErro = (lista) => {
   try {
     return resumo(lista);
   } catch (e) {
-    throw new Error('resumo lançou um erro (' + e.message + '): alguma tarefa tem um dado faltando que o código tentou ler mesmo assim');
+    const porque = e instanceof TypeError ? ': alguma tarefa tem um dado faltando que o código tentou ler mesmo assim' : '';
+    throw new Error('resumo lançou um erro (' + e.message + ')' + porque);
   }
 };
 
