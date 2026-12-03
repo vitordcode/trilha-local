@@ -41,8 +41,37 @@ test('erro de sintaxe no JS do aluno', comNavegador, async () => {
 
 test('erro de sintaxe nos testes vira fatal', comNavegador, async () => {
   const r = await rodar([html('<p>oi</p>')], `test('quebrado', () => {`);
-  eq(r.fatal, 'Os testes não rodaram (erro de sintaxe nos testes?)');
+  eq(r.fatal, 'Os testes não rodaram: confira se o HTML não deixou aberto um comentário <!--, <textarea>, <title> ou <style>, ou se há erro de sintaxe nos testes.');
   eq(r.results, undefined);
+});
+
+// O HTML do aluno fica sozinho no <body>, depois de todos os scripts: uma tag aberta não engole os testes.
+const TEM_H1 = `test('tem h1', () => ok(screen.queryByRole('heading', { level: 1 }), 'falta o h1'));`;
+test('HTML com um comentário <!-- aberto: os testes rodam mesmo assim', comNavegador, async () => {
+  const r = await rodar([html('<!-- rascunho\n<h1>Tarefas</h1>')], TEM_H1);
+  eq(r.fatal, undefined, JSON.stringify(r));
+  eq(r.results, [{ name: 'tem h1', pass: false, error: 'falta o h1' }]);
+});
+
+test('HTML com <textarea>, <title> ou <style> aberto: os testes rodam mesmo assim', comNavegador, async () => {
+  for (const resto of ['<label>Descrição <textarea name="d"></label>', '<title>oi', '<style>h1 { color: red }']) {
+    const r = await rodar([html(`<h1>Tarefas</h1>\n${resto}`), { nome: 'app.js', codigo: "console.log('rodou')" }], TEM_H1);
+    eq([r.fatal, r.results, r.logs], [undefined, [{ name: 'tem h1', pass: true }], ['rodou']], resto);
+  }
+});
+
+test('o JS do aluno roda com o body e os elementos já na página', comNavegador, async () => {
+  const r = await rodar([
+    html('<h1>Oi</h1><ul id="lista"></ul>'),
+    { nome: 'app.js', codigo: "console.log(String(document.body?.tagName));\ndocument.querySelector('h1').textContent = 'Tarefas';\ndocument.querySelector('#lista').innerHTML = '<li>Lavar</li>';" },
+  ], `
+    test('o script mexeu na página', () => {
+      eq($('h1').textContent, 'Tarefas');
+      eq($$('#lista li').length, 1);
+    });
+  `);
+  eq([r.fatal, r.stderr, r.logs], [undefined, undefined, ['BODY']], JSON.stringify(r));
+  eq(r.results, [{ name: 'o script mexeu na página', pass: true }]);
 });
 
 test('css() lê o estilo computado', comNavegador, async () => {

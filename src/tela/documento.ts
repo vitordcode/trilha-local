@@ -23,19 +23,20 @@ const atributo = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 export function montarDocumento(i: { arquivos: ArquivoTela[]; origem: string; token: string; tests?: string }): string {
   const de = (ext: string) => i.arquivos.filter((a) => extensao(a.nome) === ext).map((a) => a.codigo);
   const origem = atributo(i.origem);
-  const csp = `default-src 'none'; script-src 'unsafe-inline' ${origem}; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'`;
+  // Scripts de fora só da pasta /sandbox/ da trilha (a CSP casa o caminho), não de qualquer rota da origem.
+  const csp = `default-src 'none'; script-src 'unsafe-inline' ${origem}/sandbox/; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'`;
   const modo = i.tests === undefined ? 'previa' : 'teste';
+  // Os scripts do aluno e os testes vão no <head>, depois dos estilos: módulo é adiado, então roda depois de o
+  // <body> inteiro ser lido, na ordem. No fim do <body>, um <!--, <textarea>, <title> ou <style> que o aluno
+  // deixou aberto engoliria os scripts, e os testes nem rodariam.
   const head = [
     `<meta http-equiv="Content-Security-Policy" content="${csp}">`,
     '<meta charset="utf-8">',
     `<script src="${origem}/sandbox/testing-library.js"></script>`,
     `<script src="${origem}/sandbox/harness.js" data-token="${atributo(i.token)}" data-modo="${modo}"></script>`,
     ...de('css').map((c) => `<style>\n${escaparEstilo(c)}\n</style>`),
-  ];
-  const body = [
-    ...de('html'),
     ...de('js').map((c) => `<script type="module">\n${escaparScript(c)}\n</script>`),
     ...(i.tests === undefined ? [] : [`<script type="module">__trilha.rodar(async () => {\n${escaparScript(i.tests)}\n});</script>`]),
   ];
-  return `<!doctype html>\n<html lang="pt-BR">\n<head>\n${head.join('\n')}\n</head>\n<body>\n${body.join('\n')}\n</body>\n</html>\n`;
+  return `<!doctype html>\n<html lang="pt-BR">\n<head>\n${head.join('\n')}\n</head>\n<body>\n${de('html').join('\n')}\n</body>\n</html>\n`;
 }
