@@ -20,8 +20,9 @@ test('ids únicos em módulos, lições, exercícios e projetos', () => {
 });
 test('Etapa 1 na ordem recomendada', () => eq(CONTEUDO.etapas[0].modulos.join(), 'css-01,css-02,js-01,m00'));
 test('Etapa 2 na ordem recomendada', () => eq(CONTEUDO.etapas[1].modulos.join(), 'js-02,m01,m02,js-03,m03,css-03'));
+test('Etapa 3 na ordem recomendada', () => eq(CONTEUDO.etapas[2].modulos.join(), 'ts-01,js-04,ts-02,m15'));
 test('as etapas prontas não têm módulo em breve', () => {
-  for (const num of [1, 2]) {
+  for (const num of [1, 2, 3]) {
     const etapa = CONTEUDO.etapas.find((e) => e.num === num)!;
     const emBreve = etapa.modulos.filter((id) => IDX.modules.get(id)!.planned);
     ok(emBreve.length === 0, `módulos em breve na Etapa ${num}: ${emBreve.join(', ')}`);

@@ -2,7 +2,7 @@
 
 Jornada de estudo de desenvolvimento web em **8 etapas**, misturando tecnologias que se apoiam: Node.js, JavaScript, TypeScript, HTML e CSS, React, Tailwind, testes de front e Next.js. Lições curtas, exercícios práticos, XP, revisão do que você errou e código rodando de verdade: no **Node** da sua máquina (`fs`, `http`, `child_process`, streams e pacotes do npm) e, nas **telas** de HTML, CSS e JavaScript, numa página isolada dentro do próprio navegador.
 
-Hoje estão escritas as **Etapas 1 e 2** inteiras (HTML e CSS 01 a 03, JavaScript 01 a 03, Node 00 a 03), mais os módulos Node 04 a 07: 259 exercícios. Os outros aparecem como "em breve" e entram aos poucos, uma etapa por vez.
+Hoje estão escritas as **Etapas 1, 2 e 3** inteiras (HTML e CSS 01 a 03, JavaScript 01 a 04, TypeScript 01 e 02, Node 00 a 03 e Node 15), mais os módulos Node 04 a 07: 329 exercícios. Os outros aparecem como "em breve" e entram aos poucos, uma etapa por vez.
 
 ## Rodando
 
@@ -34,7 +34,7 @@ Cada etapa junta módulos de tecnologias que se apoiam, na ordem recomendada. Em
 |---|---|---|
 | 1 · Base prática | montar telas com HTML e CSS, escrever o JS do dia a dia e rodar scripts | **HTML e CSS 01 HTML semântico e formulários** · **HTML e CSS 02 Flexbox e grid na prática** · **JavaScript 01 Funções, arrays e objetos no dia a dia** · **Node 00 Primeiros passos** |
 | 2 · Assincronia e módulos | buscar dados e lidar com o tempo | **JavaScript 02 Promises, async/await e fetch** · **Node 01 Runtime e primeiros scripts** · **Node 02 Assincronia e event loop** · **JavaScript 03 Erros e módulos ESM** · **Node 03 path, fs e events** · **HTML e CSS 03 Layout responsivo** |
-| 3 · TypeScript no dia a dia | tipar o que você já escreve | TypeScript: tipos, interfaces e narrowing · JavaScript: classes, Map e Set · TypeScript: funções, generics e tipos utilitários · Node 15 Scripts Node em TypeScript |
+| 3 · TypeScript no dia a dia | tipar o que você já escreve | **TypeScript: tipos, interfaces e narrowing** · **JavaScript: classes, Map e Set** · **TypeScript: funções, generics e tipos utilitários** · **Node 15 Scripts Node em TypeScript** |
 | 4 · React: componentes e estado | montar interfaces | React: componentes, props e eventos · Tailwind: utilitários, layout e responsivo · React: estado, listas e formulários · TypeScript: tipando props e eventos |
 | 5 · React: hooks e rotas | os padrões do dia a dia | React: `useEffect` e busca de dados · React: `useRef`, `useReducer` e Context · React: custom hooks · TypeScript: generics em hooks · React: rotas com React Router · Tailwind: componentes e tema escuro · Testes: Vitest e Testing Library |
 | 6 · Back-end com Node | criar a API que o front consome | **Node 04 Buffers e Streams** · **Node 05 HTTP puro** · **Node 06 Testes com node:test** · **Node 07 Express 5** · TypeScript: TS e Zod no back-end · Node 08 Fastify (opcional) |
@@ -80,6 +80,15 @@ A **tela** é o exercício de página: um editor com uma aba por arquivo (por ex
 - O **exemplo com prévia** usa o mesmo iframe, só para ler: os arquivos do exemplo e a página funcionando, sem testes. Ele tem os mesmos botões de largura da tela, que mudam a largura do iframe sem recarregar a página.
 
 O próprio `server.js` é material de estudo: ele usa quase tudo dos módulos 1 a 5 (`process`, `fs/promises`, streams, `pipeline`, `http`, erros com status, gravação atômica e graceful shutdown).
+
+### Exercícios de TypeScript
+
+Os exercícios com `lang: 'ts'` passam por duas conferências. Primeiro o `tsc` do próprio projeto, em modo `strict`; depois o Node 24 roda o código apagando os tipos (type stripping), sem build.
+
+- Os erros de tipo aparecem como o primeiro resultado, **Tipos (tsc)**: uma linha por erro, com a linha em `seu-codigo.ts` e uma explicação em português ao lado da mensagem original do `tsc`.
+- Os testes de execução rodam mesmo com erro de tipo: você vê o que o código faz e o que o compilador reclama ao mesmo tempo.
+- Só roda sintaxe que dá para apagar: nada de `enum`, `namespace` ou parameter properties (`constructor(private x: number)`). Se você usar uma, o resumo do erro sugere a troca, por exemplo um objeto `as const`.
+- Os imports levam a extensão explícita: `import type { Tarefa } from './tarefas.ts'`.
 
 ## Estrutura
 
