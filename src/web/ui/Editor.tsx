@@ -1,4 +1,4 @@
-// Editor de código: CodeMirror 6 com JavaScript, HTML ou CSS (`lang`), Tab indenta e Ctrl/Cmd+Enter executa (`onRun`).
+// Editor de código: CodeMirror 6 com JavaScript, TypeScript, HTML ou CSS (`lang`), Tab indenta e Ctrl/Cmd+Enter executa (`onRun`).
 // Sempre escuro, com as cores de realce da v1 (as .tk-* de base.css). Linhas longas rolam dentro do editor.
 // `readOnly`: dá para ler, selecionar e copiar, mas não mudar (arquivos que já vêm prontos na tela).
 // O documento é do CodeMirror: `value` só entra quando muda por fora (restaurar o código inicial, por exemplo).
@@ -30,6 +30,7 @@ const realceMarcacao = HighlightStyle.define([
 ]);
 const LINGUAGENS = {
   js: () => [javascript()],
+  ts: () => [javascript({ typescript: true })],
   html: () => [html(), syntaxHighlighting(realceMarcacao)],
   css: () => [css(), syntaxHighlighting(realceMarcacao)],
 };
@@ -62,7 +63,7 @@ export interface EditorProps {
   minRows?: number;
   ariaLabel: string;
   /** Linguagem do realce e da indentação (padrão: 'js'). */
-  lang?: 'js' | 'html' | 'css';
+  lang?: 'js' | 'ts' | 'html' | 'css';
   readOnly?: boolean;
 }
 

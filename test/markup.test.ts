@@ -21,3 +21,16 @@ test('realce html e css escapam o código', () => {
     eq(h.replace(/<\/?span[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'), src);
   }
 });
+
+// Exemplo, saída, lacuna e os testes do desafio TS mostram o código com o realce de TS: as palavras dos tipos
+// saem como palavra-chave, como no editor; no JS, continuam texto comum.
+test('realce ts marca type, interface, keyof, as e satisfies; o js não', () => {
+  const src = "type Status = 'aberta' | 'feita';\ninterface Tarefa { readonly id: number }\ntype K = keyof Tarefa;\nconst s = 'feita' as Status;\nconst c = { a: 1 } satisfies object;";
+  const kw = (h: string) => [...h.matchAll(/<span class="tk-k">([^<]+)<\/span>/g)].map((m) => m[1]);
+  eq(kw(highlight(src, 'ts')), ['type', 'interface', 'readonly', 'type', 'keyof', 'const', 'as', 'const', 'satisfies']);
+  eq(kw(highlight(src, 'js')), ['const', 'const']);
+  // depois de ponto, ou como chave de objeto e campo de interface, é propriedade, não palavra-chave
+  eq(kw(highlight('ex.type = Object.is(a, b);', 'ts')), []);
+  eq(kw(highlight("const e = { type: 'x' };\ninterface E { type?: string; is: boolean }", 'ts')), ['const', 'interface']);
+  ok(md('```ts\ntype N = number;\n```').startsWith('<pre class="code"><span class="tk-k">type</span>'));
+});

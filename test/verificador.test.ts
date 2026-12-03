@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { checkTypes } from '../lib/runner.js';
 import { CONTEUDO } from '../src/content/index.ts';
+import { tsdoc } from '../src/content/refs.ts';
 import type { Conteudo, Exercise, TecSlug, WrittenModule } from '../src/content/schema.ts';
 import type { VerifyCtx } from '../src/formats/types.ts';
 import { verificarEstrutura } from '../src/verificador/estrutura.ts';
@@ -44,6 +45,11 @@ test('conteúdo real sem problemas de estrutura', () => eq(verificarEstrutura(CO
 test('id repetido', () => ok(verificarEstrutura(comExercicioDuplicado()).some((p) => /repetido/.test(p.msg))));
 test('ref fora das fontes da tecnologia', () => ok(verificarEstrutura(comRef('react', 'https://nodejs.org/api/fs.html')).some((p) => /fonte/.test(p.msg))));
 test('ref http é recusada', () => ok(verificarEstrutura(comRef('node', 'http://nodejs.org/api/fs.html')).some((p) => /fonte/.test(p.msg))));
+test('tsdoc monta a ref do handbook do TypeScript, aceita nas fontes de TS', () => {
+  const ref = tsdoc('2/narrowing.html', 'Narrowing')('typeof');
+  eq(ref, { t: 'TypeScript · Narrowing', u: 'https://www.typescriptlang.org/docs/handbook/2/narrowing.html', busca: 'typeof' });
+  eq(verificarEstrutura(comRef('ts', ref.u)).filter((p) => p.msg.includes(ref.u)), []);
+});
 test('módulo fora das etapas', () => ok(verificarEstrutura(semEtapa('m03')).some((p) => /etapa/.test(p.msg))));
 test('módulo em duas etapas', () => {
   const c = structuredClone(CONTEUDO);

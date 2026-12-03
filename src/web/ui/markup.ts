@@ -6,6 +6,9 @@ export const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (
 
 // ───────────────────────── Realce de sintaxe ─────────────────────────
 const KW = new Set('const let var function return if else for while do switch case break continue new class extends super this import from export default async await try catch finally throw typeof instanceof in of null undefined true false yield delete void static get set'.split(' '));
+// TypeScript: as palavras dos tipos, que o editor também pinta. Depois de ponto (`ex.type`) ou antes de `:`/`?:`
+// (`{ type: 'x' }`, `type?: string`), é propriedade.
+const KW_TS = new Set('type interface enum implements namespace declare abstract private protected public readonly override keyof infer is asserts unique as satisfies'.split(' '));
 const TOKEN = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\b\d[\d_.]*n?\b|\b[A-Za-z_$][\w$]*\b)/gm;
 
 export function highlight(src: string, lang = 'js'): string {
@@ -13,15 +16,17 @@ export function highlight(src: string, lang = 'js'): string {
   if (lang === 'text' || lang === 'json' || lang === 'sql') return lang === 'sql' ? highlightSQL(src) : esc(src);
   if (lang === 'css') return highlightCSS(src);
   if (lang === 'html') return highlightHTML(src);
+  const ts = lang === 'ts';
   let out = '', last = 0;
   src.replace(TOKEN, (m: string, _g: string, offset: number) => {
     out += esc(src.slice(last, offset));
     last = offset + m.length;
     const after = src.slice(last).match(/^\s*\(/);
+    const palavraTs = ts && KW_TS.has(m) && src[offset - 1] !== '.' && !/^\s*\??:/.test(src.slice(last));
     if (m.startsWith('//') || m.startsWith('/*')) out += `<span class="tk-c">${esc(m)}</span>`;
     else if (/^['"`]/.test(m)) out += `<span class="tk-s">${esc(m)}</span>`;
     else if (/^\d/.test(m)) out += `<span class="tk-n">${esc(m)}</span>`;
-    else if (KW.has(m)) out += `<span class="tk-k">${esc(m)}</span>`;
+    else if (KW.has(m) || palavraTs) out += `<span class="tk-k">${esc(m)}</span>`;
     else if (after) out += `<span class="tk-f">${esc(m)}</span>`;
     else out += esc(m);
     return m;

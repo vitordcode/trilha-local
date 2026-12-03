@@ -19,6 +19,25 @@ test('quiz e lacuna não precisam de nada', () => {
 });
 test('exemplo com tela precisa da tela', () => eq(capacidadesDe({ ...exemploBase, tela: [{ nome: 'index.html', codigo: '<p>' }] }).join(), 'tela'));
 
+// O desafio TS confere os tipos no tsc antes de rodar no Node. Exemplo e saída TS só rodam no Node na página
+// (os tipos deles o verificador confere), e a lacuna não roda nada.
+const desafioTs: Exercise = { ...desafio, lang: 'ts' };
+test('desafio TS precisa de node e tsc', () => eq(capacidadesDe(desafioTs), ['node', 'tsc']));
+test('exemplo, saída e lacuna TS não pedem o tsc', () => {
+  eq(capacidadesDe({ ...exemplo, lang: 'ts' } as Exercise), ['node']);
+  eq(capacidadesDe({ id: 's', type: 'saida', lang: 'ts', code: '1', answer: '1', ...apoio }), ['node']);
+  eq(capacidadesDe({ ...lacuna, lang: 'ts' } as Exercise), []);
+});
+test('faltamPara: servidor sem o tsc deixa o desafio TS só com o aviso', () => {
+  eq(faltamPara(desafioTs, ['node', 'tela']), ['tsc']);
+  eq(faltamPara(desafioTs, capacidadesDoServidor({ node: 'v24.22.0' })), ['tsc']);
+  eq(faltamPara(desafioTs, ['node', 'tsc', 'tela']), []);
+  eq(faltamPara(desafioTs, null), []);
+  // o desafio JS não muda
+  eq(faltamPara(desafio, ['node', 'tela']), []);
+  ok(avisoFalta(['tsc']).includes('o TypeScript'), avisoFalta(['tsc']));
+});
+
 // O cartão só monta o executor (a prévia, os testes) quando nada falta; null é o servidor que ainda não respondeu.
 const tela: Exercise = { id: 't', type: 'tela', prompt: 'p', tests: '', arquivos: [{ nome: 'index.html', starter: '', solucao: '' }], ...apoio };
 const exemploTela: Exercise = { ...exemploBase, tela: [{ nome: 'index.html', codigo: '<p>' }] };

@@ -2,6 +2,7 @@ import { test, afterEach } from 'node:test';
 import { deepStrictEqual as eq, ok, rejects } from 'node:assert/strict';
 import { defaultState, setSettings } from '../src/engine/index.ts';
 import type { Progress } from '../src/engine/index.ts';
+import { execLang } from '../src/formats/types.ts';
 import { exec, getProgress, health, putProgress, runTests } from '../src/web/api.ts';
 import { criarPersistencia, LS_V2 } from '../src/web/persistencia.ts';
 import type { Sync } from '../src/web/persistencia.ts';
@@ -75,6 +76,35 @@ test('runTests manda os arquivos de apoio junto do código e dos testes', async 
   ]);
   eq(JSON.parse(String(chamadas[0]!.init.body)), { code: 'código', tests: 'testes', files: { 'tarefas.js': 'export const lista = [];' } });
   eq(JSON.parse(String(chamadas[1]!.init.body)), { code: 'código', tests: 'testes' });
+});
+
+test("runTests manda lang 'ts' no desafio TypeScript, e o JS segue sem lang", async () => {
+  const chamadas = servidor();
+  await runTests('código', 'testes', { 'tarefas.ts': 'export interface Tarefa { id: number }' }, 'ts');
+  await runTests('código', 'testes', undefined, 'ts');
+  await runTests('código', 'testes', { 'tarefas.js': 'export const lista = [];' });
+  eq(chamadas.map((c) => JSON.parse(String(c.init.body))), [
+    { code: 'código', tests: 'testes', files: { 'tarefas.ts': 'export interface Tarefa { id: number }' }, lang: 'ts' },
+    { code: 'código', tests: 'testes', lang: 'ts' },
+    { code: 'código', tests: 'testes', files: { 'tarefas.js': 'export const lista = [];' } },
+  ]);
+});
+
+test("exec manda lang 'ts' para o exemplo e a saída TypeScript", async () => {
+  const chamadas = servidor();
+  await exec({ code: 'const n: number = 1;\nconsole.log(n);', lang: 'ts' });
+  eq(JSON.parse(String(chamadas[0]!.init.body)), { code: 'const n: number = 1;\nconsole.log(n);', lang: 'ts' });
+});
+
+// O ExecBox (exemplo e saída) escolhe o lang do /api/exec com execLang.
+test("execLang: TS vai como 'ts'; o JS continua como antes", () => {
+  eq(execLang('const n: number = 1;', 'ts'), 'ts');
+  eq(execLang("const fs = require('node:fs');", 'ts'), 'ts');
+  eq(execLang('console.log(1)'), 'mjs');
+  eq(execLang("const fs = require('node:fs');"), 'cjs');
+  eq(execLang("import fs from 'node:fs';\nconst x = require('y');"), 'mjs');
+  eq(execLang('console.log(1)', 'cjs'), 'cjs');
+  eq(execLang('a { color: red }', 'css'), 'mjs');
 });
 
 test('servidor que não responde: a leitura do progresso falha quando o tempo acaba', async () => {

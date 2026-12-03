@@ -8,7 +8,8 @@ export interface DesafioEx extends ExBase {
   solution: string;
   /**
    * Arquivos de apoio, só de leitura: gravados ao lado do código do aluno (seu-codigo.js), que importa com
-   * `import { x } from './tarefas.js'`. Os testes também importam. Nome relativo, sem `..`.
+   * `import { x } from './tarefas.js'`. Os testes também importam. Nome relativo, sem `..`. No desafio TS
+   * (`lang: 'ts'`), o aluno escreve seu-codigo.ts e importa `./tarefas.ts`.
    */
   files?: Record<string, string>;
 }

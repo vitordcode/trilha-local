@@ -34,7 +34,11 @@ export function Logs({ logs }: { logs: string[] | undefined }) {
   return <div><span className="label">console.log</span><div className="logs">{logs.slice(0, 60).join('\n')}</div></div>;
 }
 
-/** Resultado de um executor de testes: falha fatal, erros, x/y testes passando, lista e console.log. */
+/**
+ * Resultado de um executor de testes: falha fatal, erros, x/y testes passando, lista e console.log. Um erro de uma
+ * linha fica ao lado do nome do teste; um de várias ("Tipos (tsc)" com um erro do tsc por linha) vai embaixo dele,
+ * uma linha para cada. No fatal, o stderr aparece em "Erros" (num desafio TS, ele começa pela seção "Tipos (tsc):").
+ */
 export function Resultados({ res }: { res: ChallengeResult }) {
   const resultados = res.results ?? [];
   const certos = resultados.filter((t) => t.pass).length;
@@ -48,7 +52,12 @@ export function Resultados({ res }: { res: ChallengeResult }) {
           <p className={`status ${todos ? 'ok' : 'bad'}`}>{certos}/{resultados.length} testes passando.</p>
           <div className="results">
             {resultados.map((t, i) => (
-              <div key={i} className={t.pass ? 'pass' : 'fail'}>{t.pass ? '✓' : '✗'} {t.name}{t.pass ? '' : ` — ${t.error ?? ''}`}</div>
+              <div key={i} className={t.pass ? 'pass' : 'fail'}>
+                {t.pass ? '✓' : '✗'} {t.name}
+                {!t.pass && (t.error?.includes('\n')
+                  ? <div className="erros">{t.error.split('\n').map((linha, k) => <div key={k}>{linha}</div>)}</div>
+                  : ` — ${t.error ?? ''}`)}
+              </div>
             ))}
           </div>
         </>
@@ -106,7 +115,10 @@ export function ConsolePrevia({ linhas }: { linhas: LinhaConsole[] }) {
   );
 }
 
-/** Roda o código do exemplo (ou do prever saída) no Node da máquina, com os argumentos, o ambiente e os arquivos dele. */
+/**
+ * Roda o código do exemplo (ou do prever saída) no Node da máquina, com os argumentos, o ambiente e os arquivos dele.
+ * O TS vai com `lang: 'ts'` e roda no Node apagando os tipos (os tipos dele o verificador já conferiu).
+ */
 export function ExecBox({ ex, label, nota }: { ex: ExemploNode | SaidaEx; label: string; nota?: string }) {
   const { node } = useTrilha();
   const [rodando, setRodando] = useState(false);

@@ -9,6 +9,8 @@ export function capacidadesDe(ex: Exercise): Capability[] {
     if (ex.tela) return ['tela'];
     if (ex.noExec) return [];
   }
+  // o desafio TS confere os tipos no tsc antes de rodar no Node (exemplo e saída TS, na página, só rodam no Node)
+  if (ex.type === 'desafio' && ex.lang === 'ts') return ['node', 'tsc'];
   return FORMAT_DEFS[ex.type].requires ?? [];
 }
 

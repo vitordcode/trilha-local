@@ -1,7 +1,8 @@
 // Desafio: editor com o rascunho, testes no Node, dica do Claude (prompt para copiar), restaurar o
 // código inicial e ver os testes. Rodar o código inicial sem mudança não conta como erro; a solução de
-// referência aparece a partir de 3 erros. Com arquivos de apoio, o editor vira a aba seu-codigo.js e cada arquivo
-// ganha uma aba só de leitura, no visual das abas da tela.
+// referência aparece a partir de 3 erros. Com arquivos de apoio, o editor vira a aba seu-codigo.js (seu-codigo.ts
+// no desafio TypeScript) e cada arquivo ganha uma aba só de leitura, no visual das abas da tela. No desafio TS, o
+// editor e os blocos de código ficam em modo TypeScript, e o primeiro resultado é "Tipos (tsc)".
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { IDX } from '../../content/index.ts';
@@ -18,14 +19,16 @@ import type { DesafioEx } from './schema.ts';
 
 type Ex = DesafioEx & Apoio;
 
-/** Nome do arquivo do aluno nas abas (o que os arquivos de apoio veem ao lado deles). */
-const SEU_CODIGO = 'seu-codigo.js';
+/** Nome do arquivo do aluno nas abas (o que os arquivos de apoio veem ao lado deles e o que os erros mostram). */
+const arquivoDoAluno = (ex: Ex): string => (ex.lang === 'ts' ? 'seu-codigo.ts' : 'seu-codigo.js');
+/** Realce de um arquivo de apoio, pela extensão: `tarefas.ts` em TypeScript, o resto em JavaScript. */
+const langDoArquivo = (nome: string): 'ts' | 'js' => (/\.ts$/.test(nome) ? 'ts' : 'js');
 
 function promptDica(ex: Ex, codigo: string): string {
   const hit = IDX.exercises.get(ex.id);
   const tec = hit ? IDX.tec.get(hit.module.tecnologia)?.nome ?? hit.module.tecnologia : 'desenvolvimento web';
   const apoio = Object.entries(ex.files ?? {})
-    .map(([nome, conteudo]) => `\n\nArquivo de apoio ${nome} (somente leitura, na mesma pasta de ${SEU_CODIGO}):\n${conteudo}`)
+    .map(([nome, conteudo]) => `\n\nArquivo de apoio ${nome} (somente leitura, na mesma pasta de ${arquivoDoAluno(ex)}):\n${conteudo}`)
     .join('');
   return `Você é um mentor de desenvolvimento web ajudando um desenvolvedor fullstack brasileiro que está estudando ${tec} a fundo. Responda em português do Brasil.
 
@@ -43,11 +46,11 @@ Dê UMA dica curta (no máximo 5 frases) que aponte o próximo passo ou o erro p
 }
 
 // Uma aba para o código do aluno e uma, só de leitura, para cada arquivo de apoio. As setas, Home e End trocam de aba.
-function AbasDeApoio({ files, editor, onRun }: { files: Record<string, string>; editor: ReactNode; onRun(): void }) {
+function AbasDeApoio({ aluno, files, editor, onRun }: { aluno: string; files: Record<string, string>; editor: ReactNode; onRun(): void }) {
   const [aba, setAba] = useState(0);
   const base = useId();
   const apoio = Object.entries(files);
-  const nomes = [SEU_CODIGO, ...apoio.map(([nome]) => nome)];
+  const nomes = [aluno, ...apoio.map(([nome]) => nome)];
 
   function tecla(e: KeyboardEvent<HTMLButtonElement>) {
     const n = nomes.length;
@@ -87,7 +90,7 @@ function AbasDeApoio({ files, editor, onRun }: { files: Record<string, string>; 
       {apoio.map(([nome, conteudo], i) => painel(i + 1, (
         <>
           <p className="muted small">Arquivo de apoio, na mesma pasta do seu código: dá para ler e importar (<code>'./{nome}'</code>), não para mudar.</p>
-          <EditorLazy value={conteudo} onChange={() => {}} onRun={onRun} minRows={10} ariaLabel={`Arquivo ${nome}`} readOnly />
+          <EditorLazy value={conteudo} onChange={() => {}} onRun={onRun} minRows={10} ariaLabel={`Arquivo ${nome}`} lang={langDoArquivo(nome)} readOnly />
         </>
       )))}
     </>
@@ -103,6 +106,9 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
   const [res, setRes] = useState<ChallengeResult | null>(null);
   const [revelado, setRevelado] = useState(false);
   const [dica, setDica] = useState<string | null>(null);
+  const ts = ex.lang === 'ts';
+  const lang = ts ? 'ts' : 'js';
+  const aluno = arquivoDoAluno(ex);
 
   // O rascunho do disco pode chegar depois de montar (a abertura ainda lia o servidor): vale se o aluno não mexeu.
   useEffect(() => {
@@ -132,7 +138,7 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
     let r: ChallengeResult;
     let semServidor = false;
     try {
-      r = await runTests(code, ex.tests, ex.files);
+      r = await runTests(code, ex.tests, ex.files, ts ? 'ts' : undefined);
     } catch (err) {
       // falha ao falar com o servidor não é erro do aluno
       r = { fatal: `Não consegui falar com o servidor local (${err instanceof Error ? err.message : String(err)}). Ele está rodando?`, logs: [] };
@@ -160,13 +166,13 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
     <>
       {ex.files && Object.keys(ex.files).length ? (
         <AbasDeApoio
-          files={ex.files} onRun={rodar}
-          editor={<EditorLazy value={codigo} onChange={mudar} onRun={rodar} minRows={10} ariaLabel={`Arquivo ${SEU_CODIGO}`} />}
+          aluno={aluno} files={ex.files} onRun={rodar}
+          editor={<EditorLazy value={codigo} onChange={mudar} onRun={rodar} minRows={10} ariaLabel={`Arquivo ${aluno}`} lang={lang} />}
         />
       ) : (
         <>
           <span className="label">Seu código</span>
-          <EditorLazy value={codigo} onChange={mudar} onRun={rodar} minRows={10} ariaLabel="Seu código" />
+          <EditorLazy value={codigo} onChange={mudar} onRun={rodar} minRows={10} ariaLabel="Seu código" lang={lang} />
         </>
       )}
       <div className="row">
@@ -177,7 +183,7 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
       </div>
       <details>
         <summary className="muted small" style={{ cursor: 'pointer' }}>Ver os testes</summary>
-        <CodeBlock code={ex.tests} />
+        <CodeBlock code={ex.tests} lang={lang} />
       </details>
       <div className="fb" aria-live="polite">
         {rodando && <p className="muted small">Rodando testes…</p>}
@@ -185,7 +191,7 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
         {revelado && <Revelada />}
         {!solved && missed >= 3 && ex.solution && <div className="row"><button className="btn ghost" onClick={revelar}>Ver resposta</button></div>}
       </div>
-      {revelado && <div className="explain"><span className="label">Solução de referência</span><CodeBlock code={ex.solution} /></div>}
+      {revelado && <div className="explain"><span className="label">Solução de referência</span><CodeBlock code={ex.solution} lang={lang} /></div>}
       {dica !== null && <PromptModal title="Pedir dica ao Claude" prompt={dica} onClose={() => setDica(null)} />}
     </>
   );

@@ -34,7 +34,8 @@ function Node({ ex }: { ex: ExemploNode }) {
     <>
       <CodeBlock code={ex.code} lang={ex.lang} />
       {ex.output && <div><span className="label">Saída no terminal</span><div className="logs">{ex.output}</div></div>}
-      {!ex.noExec && <ExecBox ex={ex} label="Executar no Node" nota="Altere à vontade no Playground." />}
+      {/* o Playground roda só JavaScript (ESM ou CommonJS): o convite fica de fora no exemplo TS */}
+      {!ex.noExec && <ExecBox ex={ex} label="Executar no Node" nota={ex.lang === 'ts' ? undefined : 'Altere à vontade no Playground.'} />}
     </>
   );
 }

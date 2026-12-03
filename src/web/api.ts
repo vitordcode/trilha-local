@@ -38,13 +38,16 @@ export function putProgress(state: Progress, opts: { keepalive?: boolean } = {})
   return api('/api/progress', { method: 'PUT', body, keepalive }, opts.keepalive ? undefined : LIMITE_MS);
 }
 
-/** `files`: os arquivos de apoio do desafio, gravados ao lado do código do aluno. */
-export const runTests = (code: string, tests: string, files?: Record<string, string>): Promise<ChallengeResult> =>
-  api('/api/run', { method: 'POST', body: JSON.stringify({ code, tests, files }) });
+/**
+ * `files`: os arquivos de apoio do desafio, gravados ao lado do código do aluno. `lang: 'ts'`: o desafio TypeScript
+ * (o tsc confere os tipos, e o primeiro resultado é "Tipos (tsc)"); sem ele, JS.
+ */
+export const runTests = (code: string, tests: string, files?: Record<string, string>, lang?: 'js' | 'ts'): Promise<ChallengeResult> =>
+  api('/api/run', { method: 'POST', body: JSON.stringify({ code, tests, files, lang }) });
 
 export const exec = (i: {
   code: string;
-  lang?: 'mjs' | 'cjs';
+  lang?: 'mjs' | 'cjs' | 'ts';
   args?: string[];
   env?: Record<string, string>;
   files?: Record<string, string>;

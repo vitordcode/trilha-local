@@ -10,6 +10,8 @@ export const css = (caminho: string, titulo: string, lang?: string): Atalho => m
 export const webdev = (caminho: string, titulo: string): Atalho => (busca) => ({ t: `web.dev · ${titulo}`, u: `https://web.dev/${caminho}`, busca });
 export const learn = (caminho: string, titulo: string): Atalho => (busca) => ({ t: `Node.js Learn · ${titulo}`, u: `https://nodejs.org/en/learn/${caminho}`, busca });
 export const express = (caminho: string, titulo: string): Atalho => (busca) => ({ t: `Express 5 · ${titulo}`, u: `https://expressjs.com/${caminho}`, busca });
+/** O handbook do TypeScript: `tsdoc('2/narrowing.html', 'Narrowing')`. */
+export const tsdoc = (caminho: string, titulo: string): Atalho => (busca) => ({ t: `TypeScript · ${titulo}`, u: `https://www.typescriptlang.org/docs/handbook/${caminho}`, busca });
 
 export const R = {
   process: node('process', 'process'), util: node('util', 'util'), modules: node('modules', 'Módulos CommonJS'), esm: node('esm', 'Módulos ESM'),
@@ -36,4 +38,7 @@ export const R = {
   exRouting: express('pt-br/5x/guide/routing', 'Roteamento'), exErrors: express('pt-br/5x/guide/error-handling', 'Tratamento de erros'), exWriting: express('pt-br/5x/guide/writing-middleware', 'Escrevendo middlewares'),
   exUsing: express('pt-br/5x/guide/using-middleware', 'Usando middlewares'), exMigrate: express('pt-br/guide/migrating-5', 'Migrando para o Express 5'), exApi: express('en/5x/api', 'Referência da API (inglês)'),
   zod: (busca?: string): Ref => ({ t: 'Zod · documentação', u: 'https://zod.dev', busca }),
+  tsTipos: tsdoc('2/everyday-types.html', 'Everyday Types'), tsNarrowing: tsdoc('2/narrowing.html', 'Narrowing'),
+  tsObjetos: tsdoc('2/objects.html', 'Object Types'), tsFuncoes: tsdoc('2/functions.html', 'More on Functions'),
+  tsGenerics: tsdoc('2/generics.html', 'Generics'), tsUtilitarios: tsdoc('utility-types.html', 'Utility Types'),
 };

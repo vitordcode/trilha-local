@@ -165,12 +165,14 @@ export default defineModule({
 
 | `type` | Campos principais |
 |---|---|
-| `exemplo` | `code`, `output` (saída mostrada); opcionais `argv`, `env`, `files`, `lang: 'cjs'`, `outputVaries: true` quando a saída muda de máquina para máquina. Exemplo de página: `tela` (lista de `{ nome, codigo }`, com `.html`, `.css` e `.js`) no lugar de `code` |
+| `exemplo` | `code`, `output` (saída mostrada); opcionais `argv`, `env`, `files`, `lang: 'cjs'` ou `'ts'`, `outputVaries: true` quando a saída muda de máquina para máquina. Exemplo de página: `tela` (lista de `{ nome, codigo }`, com `.html`, `.css` e `.js`) no lugar de `code` |
 | `quiz` | `q`, `options`, `answer` (índice), `explain` |
-| `lacuna` | `code` com `{{0}}`, `{{1}}`…; `answers` (lista de respostas aceitas por lacuna); `lang: 'css'` ou `'html'` para lacunas de página (no CSS, o código é uma folha inteira, com seletor e bloco) |
-| `saida` | `code`, `answer`; opcionais `run`, `files`, `argv`, `env`, `lang: 'cjs'` |
-| `desafio` | `prompt`, `starter`, `tests`, `solution`; `runtime: 'node'` se precisar do Node real |
+| `lacuna` | `code` com `{{0}}`, `{{1}}`…; `answers` (lista de respostas aceitas por lacuna); `lang: 'css'` ou `'html'` para lacunas de página (no CSS, o código é uma folha inteira, com seletor e bloco); `lang: 'ts'` para TypeScript |
+| `saida` | `code`, `answer`; opcionais `run`, `files`, `argv`, `env`, `lang: 'cjs'` ou `'ts'` |
+| `desafio` | `prompt`, `starter`, `tests`, `solution`; `runtime: 'node'` se precisar do Node real; `lang: 'ts'` para TypeScript (o aluno escreve `seu-codigo.ts`) |
 | `tela` | `prompt`, `arquivos` (cada um com `nome`, `starter`, `solucao` e, opcional, `somenteLeitura`), `tests` (rodam no navegador) |
+
+Com `lang: 'ts'`, o `tsc` do projeto confere os tipos e depois o Node roda o código apagando os tipos (type stripping): só sintaxe que dá para apagar (nada de `enum`, `namespace` ou parameter properties) e imports com a extensão `.ts`. No desafio, a conferência acontece a cada execução e vira o primeiro resultado, "Tipos (tsc)", com um erro por linha; os testes de tipo usam `Expect<Equal<…>>` e `// @ts-expect-error`, com a mensagem em português num comentário logo acima. No exemplo, na saída e na lacuna (preenchida), quem confere é o verificador: o código precisa compilar.
 
 ### Uma etapa nova
 
