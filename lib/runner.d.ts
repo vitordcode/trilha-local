@@ -35,5 +35,7 @@ export function runScript(i: {
   files?: Record<string, string>;
 }): Promise<ScriptResult>;
 export const RUNS_DIR: string;
+/** Troca as posições `arquivo:linha[:coluna]` do desafio.mjs juntado pelas do arquivo de quem escreveu (cru ou como URL com %). */
+export function nomearLinhas(stderr: string, file: string, trechos: Array<[string, number, number]>): string;
 /** Apaga as pastas de execução mais velhas que `idadeMs` (padrão 60 s): sobras de um servidor que caiu no meio. */
 export function limparSobras(idadeMs?: number): Promise<void>;

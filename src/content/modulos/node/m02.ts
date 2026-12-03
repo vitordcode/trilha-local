@@ -105,7 +105,7 @@ test('preserva this', async () => {
     {
       id: 'm02-l2', title: 'Promises e async/await na prática', minutes: 30,
       theory: c`
-Uma Promise está **pendente**, **resolvida** ou **rejeitada**, e muda de estado uma vez só. ´async/await´ é só uma forma mais legível de encadear ´.then()´.
+Uma Promise está **pendente**, **cumprida** (resolvida) ou **rejeitada**, e muda de estado uma vez só. ´async/await´ é só uma forma mais legível de encadear ´.then()´.
 
 | Combinador | Resolve quando | Rejeita quando |
 |---|---|---|

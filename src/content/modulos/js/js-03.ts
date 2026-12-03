@@ -512,6 +512,7 @@ export function pendentes() {
 export function porCategoria() {
   return Object.groupBy(tarefas, (t) => t.categoria);
 }`,
+          // importa o arquivo juntado (desafio.mjs) só para conferir os exports do código do aluno
           tests: c`import * as $modulo from './desafio.mjs';
 import { tarefas as $tarefas } from './tarefas.js';
 

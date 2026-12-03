@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { access, mkdir, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { limparSobras, runChallenge, runScript, RUNS_DIR } from '../lib/runner.js';
+import { pathToFileURL } from 'node:url';
+import { limparSobras, nomearLinhas, runChallenge, runScript, RUNS_DIR } from '../lib/runner.js';
 
 const existe = (p: string) => access(p).then(() => true, () => false);
 const passou = (r: Awaited<ReturnType<typeof runChallenge>>) => !r.fatal && !!r.results?.length && r.results.every((t) => t.pass);
@@ -130,8 +131,8 @@ test('erro em tempo de execução aponta a linha do código do aluno', async () 
   // o resumo é a linha do erro, não a linha de código ecoada (que também tem "Error")
   eq(r.fatal, 'Error: x', JSON.stringify(r));
   ok(/Error: x/.test(r.stderr ?? ''), r.stderr);
-  ok(/seu-codigo\.mjs:3\b/.test(r.stderr ?? ''), r.stderr);
-  ok(!/seu-codigo\.mjs:(?!3\b)\d/.test(r.stderr ?? ''), r.stderr);
+  ok(/seu-codigo\.js:3\b/.test(r.stderr ?? ''), r.stderr);
+  ok(!/seu-codigo\.js:(?!3\b)\d/.test(r.stderr ?? ''), r.stderr);
 });
 
 test('o fatal é a linha do erro, não um console.error de antes nem a linha de código', async () => {
@@ -171,11 +172,11 @@ test('a sleep dos testes é global: o aluno pode declarar a própria, e os teste
 
 test('nome declarado de novo: fatal em português, com a linha do código do aluno', async () => {
   const casos: [string, string, string, RegExp][] = [
-    ['export const a = 1;\nconst ok = 1;', "test('t', () => eq(a, 1));", 'O nome ok já existe nos desafios (é uma das funções dos testes): dê outro nome à sua variável ou função.', /seu-codigo\.mjs:2\b/],
-    ['function test() {}', "test('t', () => {});", 'O nome test já existe nos desafios (é uma das funções dos testes): dê outro nome à sua variável ou função.', /seu-codigo\.mjs:1\b/],
-    ["import { eq } from 'node:assert';\nexport const a = 1;", "test('t', () => ok(a));", 'O nome eq já existe nos desafios (é uma das funções dos testes): dê outro nome à sua variável ou função.', /seu-codigo\.mjs:1\b/],
-    ['export const a = 1;\n\nlet throws = 0;', "test('t', () => eq(a, 1));", 'O nome throws já existe nos desafios (é uma das funções dos testes): dê outro nome à sua variável ou função.', /seu-codigo\.mjs:3\b/],
-    ['const __deep = 1;', "test('t', () => {});", 'O nome __deep é reservado pela trilha nos desafios: dê outro nome à sua variável ou função.', /seu-codigo\.mjs:1\b/],
+    ['export const a = 1;\nconst ok = 1;', "test('t', () => eq(a, 1));", 'O nome ok já existe nos desafios (é uma das funções dos testes): dê outro nome à sua variável ou função.', /seu-codigo\.js:2\b/],
+    ['function test() {}', "test('t', () => {});", 'O nome test já existe nos desafios (é uma das funções dos testes): dê outro nome à sua variável ou função.', /seu-codigo\.js:1\b/],
+    ["import { eq } from 'node:assert';\nexport const a = 1;", "test('t', () => ok(a));", 'O nome eq já existe nos desafios (é uma das funções dos testes): dê outro nome à sua variável ou função.', /seu-codigo\.js:1\b/],
+    ['export const a = 1;\n\nlet throws = 0;', "test('t', () => eq(a, 1));", 'O nome throws já existe nos desafios (é uma das funções dos testes): dê outro nome à sua variável ou função.', /seu-codigo\.js:3\b/],
+    ['const __deep = 1;', "test('t', () => {});", 'O nome __deep é reservado pela trilha nos desafios: dê outro nome à sua variável ou função.', /seu-codigo\.js:1\b/],
     // o nome é dos testes do desafio: a segunda declaração (a que o Node aponta) está nos testes
     ['const lampada = 1;', "const lampada = 2;\ntest('t', () => ok(true));", 'O nome lampada também é declarado nos testes deste desafio: dê outro nome à sua variável ou função.', /testes\.mjs:1\b/],
   ];
@@ -225,7 +226,7 @@ test('import default de um arquivo que só tem exports nomeados: resumo em portu
     const r = await runChallenge({ code, tests: "test('t', () => {});", files });
     eq(r.fatal, fatal, JSON.stringify(r));
     ok((r.stderr ?? '').includes("SyntaxError: The requested module './"), r.stderr);
-    ok(/^seu-codigo\.mjs:1\b/.test(r.stderr ?? ''), r.stderr);
+    ok(/^seu-codigo\.js:1\b/.test(r.stderr ?? ''), r.stderr);
     semCaminhoDaExecucao(r);
   }
   // o import está num arquivo de apoio: o caminho e o resumo partem da pasta dele
@@ -267,7 +268,7 @@ test('import sem a extensão, com o .js na pasta: resumo diz que o ESM precisa d
   for (const [code, files, fatal] of casos) {
     const r = await runChallenge({ code, tests: "test('t', () => {});", files });
     eq(r.fatal, fatal, JSON.stringify(r));
-    ok(/Error \[ERR_MODULE_NOT_FOUND\]: Cannot find module '\.\/[\w/]+' imported from seu-codigo\.mjs/.test(r.stderr ?? ''), r.stderr);
+    ok(/Error \[ERR_MODULE_NOT_FOUND\]: Cannot find module '\.\/[\w/]+' imported from seu-codigo\.js/.test(r.stderr ?? ''), r.stderr);
     ok((r.stderr ?? '').includes('Did you mean to import'), r.stderr);
     semCaminhoDaExecucao(r);
   }
@@ -289,18 +290,18 @@ test('import de um arquivo que não existe: resumo com o caminho como foi escrit
   for (const [code, files, fatal] of casos) {
     const r = await runChallenge({ code, tests: "test('t', () => {});", files });
     eq(r.fatal, fatal, JSON.stringify(r));
-    ok(/Cannot find module '\.\.?\/[\w/.]+' imported from seu-codigo\.mjs/.test(r.stderr ?? ''), r.stderr);
+    ok(/Cannot find module '\.\.?\/[\w/.]+' imported from seu-codigo\.js/.test(r.stderr ?? ''), r.stderr);
     semCaminhoDaExecucao(r);
   }
   // um pacote que não existe fica com a mensagem do Node
   const pacote = await runChallenge({ code: "import x from 'pacote-que-nao-existe';", tests: "test('t', () => {});" });
-  eq(pacote.fatal, "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'pacote-que-nao-existe' imported from seu-codigo.mjs", JSON.stringify(pacote));
+  eq(pacote.fatal, "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'pacote-que-nao-existe' imported from seu-codigo.js", JSON.stringify(pacote));
 });
 
 test('nenhum caminho da pasta da execução no stderr, no fatal nem nas mensagens dos testes', async () => {
   // um import() que falha dentro de um teste: a mensagem do teste fica com o caminho relativo
   const teste = await runChallenge({ code: 'export const a = 1;', tests: "test('import()', async () => { await import('./nada.js'); });" });
-  eq(teste.results?.[0]?.error, "Cannot find module './nada.js' imported from seu-codigo.mjs", JSON.stringify(teste));
+  eq(teste.results?.[0]?.error, "Cannot find module './nada.js' imported from seu-codigo.js", JSON.stringify(teste));
   semCaminhoDaExecucao(teste);
   // um erro com pilha num arquivo de apoio
   const pilha = await runChallenge({ code: "import { quebra } from './lib/q.js';\nquebra();", tests: "test('t', () => {});", files: { 'lib/q.js': "export function quebra() { throw new Error('quebrou'); }\n" } });
@@ -320,12 +321,12 @@ test('o mesmo texto de um erro de import num throw ou num console.error fica com
   const texto = "SyntaxError: The requested module './tarefas.js' does not provide an export named 'default'";
   const casos: [string, string][] = [
     [`throw new SyntaxError(${JSON.stringify(texto.slice('SyntaxError: '.length))});`, texto],
-    [`console.error(${JSON.stringify('seu-codigo.mjs:1\n' + texto)});\nprocess.exit(1);`, texto],
+    [`console.error(${JSON.stringify('seu-codigo.js:1\n' + texto)});\nprocess.exit(1);`, texto],
     // o formato inteiro do Node (posição, linha do import e ^), mas sem a versão do Node no fim
-    [`console.error(${JSON.stringify("seu-codigo.mjs:1\nimport tarefas from './tarefas.js';\n       ^^^^^^^\n" + texto)});\nprocess.exit(1);`, texto],
+    [`console.error(${JSON.stringify("seu-codigo.js:1\nimport tarefas from './tarefas.js';\n       ^^^^^^^\n" + texto)});\nprocess.exit(1);`, texto],
     [`console.error(${JSON.stringify("./tarefas.js:1\nimport x\n^\n" + texto)});\nprocess.exit(1);`, texto],
-    [`console.error(${JSON.stringify("Error [ERR_MODULE_NOT_FOUND]: Cannot find module './tarefas' imported from seu-codigo.mjs\n  code: 'ERR_MODULE_NOT_FOUND',")});\nprocess.exit(1);`, "Error [ERR_MODULE_NOT_FOUND]: Cannot find module './tarefas' imported from seu-codigo.mjs"],
-    ["const e = new Error(\"Cannot find module './tarefas' imported from seu-codigo.mjs\");\nthrow e;", "Error: Cannot find module './tarefas' imported from seu-codigo.mjs"],
+    [`console.error(${JSON.stringify("Error [ERR_MODULE_NOT_FOUND]: Cannot find module './tarefas' imported from seu-codigo.js\n  code: 'ERR_MODULE_NOT_FOUND',")});\nprocess.exit(1);`, "Error [ERR_MODULE_NOT_FOUND]: Cannot find module './tarefas' imported from seu-codigo.js"],
+    ["const e = new Error(\"Cannot find module './tarefas' imported from seu-codigo.js\");\nthrow e;", "Error: Cannot find module './tarefas' imported from seu-codigo.js"],
   ];
   for (const [code, fatal] of casos) {
     const r = await runChallenge({ code, tests: "test('t', () => {});", files: TAREFAS });
@@ -383,4 +384,13 @@ test('limparSobras apaga só as execuções antigas: as recentes podem ser de ou
     await rm(velha, { recursive: true, force: true });
     await rm(nova, { recursive: true, force: true });
   }
+});
+
+test('nomearLinhas remapeia as linhas também quando o caminho da pasta precisa de percent-encoding', () => {
+  const file = '/tmp/pasta com espaço/ação/desafio.mjs';
+  const url = pathToFileURL(file).href;
+  ok(url.includes('%20') && url.includes('%C3%A7'), url);
+  const trechos: [string, number, number][] = [['seu-codigo.js', 20, 40]];
+  eq(nomearLinhas(`${url}:23\nthrow x\n^`, file, trechos), 'seu-codigo.js:3\nthrow x\n^');
+  eq(nomearLinhas(`at f (${url}:25:7)\nat g (${file}:26:9)`, file, trechos), 'at f (seu-codigo.js:5:7)\nat g (seu-codigo.js:6:9)');
 });
