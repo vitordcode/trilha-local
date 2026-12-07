@@ -144,6 +144,16 @@ test('console.log vai para logs', comNavegador, async () => {
   eq(r.stderr, 'ops');
 });
 
+// Como o console do navegador (e os avisos do React, que vêm com %s): o texto recebe os argumentos seguintes.
+test('console com %s, %d, %o e %c: os argumentos entram no texto', comNavegador, async () => {
+  const r = await rodar([html('<p>oi</p>'), {
+    nome: 'app.js',
+    codigo: "console.log('%s tem %d anos e %i gatos', 'Ana', 30.7, '2', 'sobra');\nconsole.log('%o e %O', { a: 1 }, [2]);\nconsole.warn('%cestilo', 'color: red');\nconsole.error('Faltou %s.%s', 'a key', '');\nconsole.log('100% certo', 'x');\nconsole.log('%s', 'só um', '%s fica');",
+  }], `test('nada', () => {});`);
+  eq(r.logs, ['Ana tem 30 anos e 2 gatos sobra', '{"a":1} e [2]', 'estilo', '100% certo x', 'só um %s fica']);
+  eq(r.stderr, 'Faltou a key.');
+});
+
 test('erro da Testing Library vem curto, sem o DOM da página', comNavegador, async () => {
   const r = await rodar([html(FORM)], `test('acha o campo', () => screen.getByLabelText('Nada'));`);
   const erro = r.results?.[0]?.error ?? '';
@@ -331,6 +341,61 @@ document.querySelector('#cancela').addEventListener('submit', (e) => e.preventDe
       await userEvent.type(screen.getByLabelText('Nota'), 'oi');
       await userEvent.click(screen.getByRole('button', { name: 'Anotar' }));
       eq(envios(), [{ titulo: 'Lavar' }]);
+    });
+  `);
+  ok(passaram(r), JSON.stringify(r));
+});
+
+// O harness escuta o submit na fase de captura e decide no fim do despacho: um stopPropagation() (ou
+// stopImmediatePropagation()) do código da página não esconde o envio, que o navegador faria do mesmo jeito; o
+// preventDefault() continua valendo. A decisão sai antes de o requestSubmit() voltar.
+test('stopPropagation() do aluno não esconde o envio', comNavegador, async () => {
+  const r = await rodar([
+    html(`
+      <form id="para"><label for="t">Título</label><input id="t" name="titulo"><button>Salvar</button></form>
+      <form id="imediato"><label for="n">Nota</label><input id="n" name="nota"><button>Anotar</button></form>
+      <form id="cancela"><label for="c">Cor</label><input id="c" name="cor"><button>Pintar</button></form>
+    `),
+    {
+      nome: 'app.js',
+      codigo: `document.querySelector('#para').addEventListener('submit', (e) => e.stopPropagation());
+document.querySelector('#imediato').addEventListener('submit', (e) => e.stopImmediatePropagation());
+document.querySelector('#cancela').addEventListener('submit', (e) => { e.stopPropagation(); e.preventDefault(); });
+document.addEventListener('submit', () => console.log('chegou ao document'));`,
+    },
+  ], `
+    test('stopPropagation: 1 envio', async () => {
+      await userEvent.type(screen.getByLabelText('Título'), 'Lavar');
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+      eq(envios(), [{ titulo: 'Lavar' }]);
+    });
+    test('requestSubmit com stopPropagation: já conta quando volta', () => {
+      $('#para').requestSubmit();
+      eq(envios().length, 2);
+    });
+    test('stopImmediatePropagation: também conta', async () => {
+      await userEvent.type(screen.getByLabelText('Nota'), 'oi');
+      await userEvent.click(screen.getByRole('button', { name: 'Anotar' }));
+      eq(envios()[2], { nota: 'oi' });
+    });
+    test('stopPropagation e preventDefault: não conta', async () => {
+      await userEvent.type(screen.getByLabelText('Cor'), 'azul');
+      await userEvent.click(screen.getByRole('button', { name: 'Pintar' }));
+      eq(envios().length, 3);
+    });
+    test('a página continua a mesma', () => eq($('#t').value, 'Lavar'));
+  `);
+  ok(passaram(r), JSON.stringify(r));
+  eq(r.logs.filter((l) => l === 'chegou ao document'), []);
+});
+
+// Num formulário de um campo só, sem botão, o Enter do userEvent dispara um submit sintético (isTrusted false), como
+// o envio implícito do navegador: conta como envio.
+test('Enter num formulário de um campo só conta como envio', comNavegador, async () => {
+  const r = await rodar([html('<form><label for="b">Busca</label><input id="b" name="q"></form>')], `
+    test('enter envia', async () => {
+      await userEvent.type(screen.getByLabelText('Busca'), 'gatos{Enter}');
+      eq(envios(), [{ q: 'gatos' }]);
     });
   `);
   ok(passaram(r), JSON.stringify(r));

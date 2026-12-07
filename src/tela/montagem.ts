@@ -1,0 +1,72 @@
+// A tela React passa pela montagem do servidor (lib/tela/build.js) antes do iframe: os arquivos do aluno viram um JS
+// e um CSS, que entram no documento de sempre (montarDocumento) ao lado do corpo (.html), com o import map do React
+// local. Funções puras: a página usa com o buildTela da api.ts, e o verificador, com o construirTela direto.
+import type { ChallengeResult } from '../../lib/runner.d.ts';
+import type { PedidoBuild, ResultadoBuild } from '../../lib/tela/build.d.ts';
+import type { ArquivoTela } from './documento.ts';
+
+/** O IMPORT_MAP de lib/tela/build.js, que é do servidor e não entra no navegador (um teste confere que são iguais). */
+export const IMPORT_MAP_TELA: Record<string, string> = {
+  react: '/sandbox/vendor/react.js',
+  'react-dom': '/sandbox/vendor/react-dom.js',
+  'react-dom/client': '/sandbox/vendor/react-dom-client.js',
+  'react/jsx-runtime': '/sandbox/vendor/react-jsx-runtime.js',
+  'react/jsx-dev-runtime': '/sandbox/vendor/react-jsx-dev-runtime.js',
+};
+
+export interface OpcoesMontagem { entrada?: string; tailwind?: boolean }
+/** Os arquivos para montarDocumento, ou o resultado que a execução mostra no lugar dos testes. */
+export type Montagem = { arquivos: ArquivoTela[] } | { falha: ChallengeResult };
+
+/** A entrada da montagem: a do exercício; senão main.tsx, se existir; senão main.jsx (os nomes do template do Vite). */
+export const entradaDe = (arquivos: ArquivoTela[], entrada?: string): string =>
+  entrada ?? (arquivos.some((a) => a.nome === 'main.tsx') ? 'main.tsx' : 'main.jsx');
+
+/** O corpo (.html) do aluno, o CSS e o JS da montagem, nessa ordem; sem CSS, sem <style> vazio. */
+export function arquivosMontados(htmls: ArquivoTela[], r: ResultadoBuild): ArquivoTela[] {
+  return [...htmls, ...(r.css ? [{ nome: 'montagem.css', codigo: r.css }] : []), { nome: 'montagem.js', codigo: r.js }];
+}
+
+// Erro de montagem é do código do aluno (import errado, JSX sem fechar): conta como erro. Cada erro já vem com o
+// arquivo e a linha ("App.jsx:4:10 — <explicação> (<original>)"); com mais de um, eles vão para "Erros".
+function falhaDaMontagem(erros: string[]): ChallengeResult {
+  if (erros.length === 1) return { fatal: `o projeto não montou: ${erros[0]}`, logs: [] };
+  return { fatal: `o projeto não montou (${erros.length} erros):`, stderr: erros.join('\n'), logs: [] };
+}
+
+// O servidor que não respondeu, que caiu (HTTP 500) ou que não tem a rota: a falha é da trilha, não do aluno.
+function falhaDoServidor(err: unknown): ChallengeResult {
+  const motivo = err instanceof Error ? err.message : String(err);
+  return {
+    fatal: `Não consegui montar o projeto no servidor local (${motivo}). Ele está rodando? Se a trilha acabou de ser atualizada, pare o npm run dev e rode de novo.`,
+    infra: true,
+    logs: [],
+  };
+}
+
+/**
+ * Monta no servidor todos os arquivos (o Tailwind procura as classes no .html também) e devolve os arquivos do
+ * documento, ou a falha: erro de montagem (do aluno) ou do servidor (`infra`). Cancelada pelo `signal`, o erro sobe.
+ */
+export async function montar(
+  arquivos: ArquivoTela[],
+  o: OpcoesMontagem,
+  build: (p: PedidoBuild, signal?: AbortSignal) => Promise<ResultadoBuild>,
+  signal?: AbortSignal,
+): Promise<Montagem> {
+  const pedido: PedidoBuild = { arquivos, entrada: entradaDe(arquivos, o.entrada), ...(o.tailwind ? { tailwind: true } : {}) };
+  let r: ResultadoBuild;
+  try {
+    r = await build(pedido, signal);
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    return { falha: falhaDoServidor(err) };
+  }
+  if (r.erros.length) return { falha: falhaDaMontagem(r.erros) };
+  return { arquivos: arquivosMontados(arquivos.filter((a) => a.nome.toLowerCase().endsWith('.html')), r) };
+}
+
+/** A falha como linhas de erro no console da prévia: o fatal e cada linha de "Erros". */
+export function linhasDaFalha(f: ChallengeResult): { nivel: 'erro'; texto: string }[] {
+  return [f.fatal, ...(f.stderr ? f.stderr.split('\n') : [])].filter((t): t is string => !!t).map((texto) => ({ nivel: 'erro', texto }));
+}

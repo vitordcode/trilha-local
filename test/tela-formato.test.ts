@@ -7,6 +7,7 @@ import type { TelaEx } from '../src/formats/tela/schema.ts';
 import { verify } from '../src/formats/tela/verify.ts';
 import type { VerifyCtx } from '../src/formats/types.ts';
 import type { ArquivoTela } from '../src/tela/documento.ts';
+import { IMPORT_MAP_TELA } from '../src/tela/montagem.ts';
 
 const ex: TelaEx = { id: 't', type: 'tela', prompt: 'p', tests: 't', arquivos: [
   { nome: 'index.html', starter: '<p>', solucao: '<p>ok</p>' }, { nome: 'base.css', starter: 'b', solucao: 'b', somenteLeitura: true } ] };
@@ -40,7 +41,7 @@ function ctxFalso(): VerifyCtx & { chamadas: ArquivoTela[][] } {
   const nao = () => { throw new Error('não devia rodar no Node'); };
   return {
     chamadas,
-    runChallenge: nao, runScript: nao, checkSyntax: nao, checkTypes: nao,
+    runChallenge: nao, runScript: nao, checkSyntax: nao, checkTypes: nao, buildTela: nao,
     async runTela({ arquivos }): Promise<ChallengeResult> {
       chamadas.push(arquivos);
       const html = arquivos.filter((a) => a.nome.endsWith('.html')).map((a) => a.codigo).join('');
@@ -91,4 +92,59 @@ test('arquivo sem extensão conhecida é problema', async () => {
 test('somente leitura diferente é problema', async () => {
   const p = await verify(com([ex.arquivos[0]!, { nome: 'base.css', starter: 'b', solucao: 'c', somenteLeitura: true }]), ctxFalso());
   ok(p.some((m) => m.includes('base.css') && m.includes('somente leitura')), p.join('\n'));
+});
+
+// Tela React: monta no servidor (buildTela) e roda o resultado com o import map. buildTela falso: "quebra" no App.jsx
+// é erro de montagem; o JS montado leva o App.jsx, e o runTela falso passa quando ele tem "ok".
+function ctxReact(): VerifyCtx & { pedidos: unknown[]; rodadas: { arquivos: ArquivoTela[]; importMap?: Record<string, string> }[] } {
+  const pedidos: unknown[] = [];
+  const rodadas: { arquivos: ArquivoTela[]; importMap?: Record<string, string> }[] = [];
+  const nao = () => { throw new Error('não devia rodar no Node'); };
+  return {
+    pedidos, rodadas,
+    runChallenge: nao, runScript: nao, checkSyntax: nao, checkTypes: nao,
+    async buildTela(p) {
+      pedidos.push(p);
+      const app = p.arquivos.find((a) => a.nome === 'App.jsx')!.codigo;
+      return app.includes('quebra') ? { js: '', css: '', erros: ['App.jsx:2:5 — erro de sintaxe (Unexpected token)'] } : { js: app, css: '', erros: [] };
+    },
+    async runTela({ arquivos, importMap }) {
+      rodadas.push({ arquivos, importMap });
+      const pass = arquivos.some((a) => a.nome.endsWith('.js') && a.codigo.includes('ok'));
+      return { results: [{ name: 'tem ok', pass, ...(pass ? {} : { error: 'esperado ok' }) }], logs: [] };
+    },
+  };
+}
+const react = (app: { starter: string; solucao: string }, extra: Partial<TelaEx> = {}): TelaEx => ({
+  id: 'r', type: 'tela', prompt: 'p', tests: 't', stack: 'react', ...extra,
+  arquivos: [
+    { nome: 'index.html', starter: '<div id="root"></div>', solucao: '<div id="root"></div>', somenteLeitura: true },
+    { nome: 'main.jsx', starter: 'm', solucao: 'm', somenteLeitura: true },
+    { nome: 'App.jsx', ...app },
+  ],
+});
+test('tela React: monta a solução e o inicial e roda com o import map', async () => {
+  const ctx = ctxReact();
+  eq(await verify(react({ starter: 'App()', solucao: 'App() ok' }, { tailwind: true }), ctx), []);
+  eq(ctx.pedidos.map((p) => (p as { entrada: string; tailwind?: boolean }).entrada + ' ' + (p as { tailwind?: boolean }).tailwind), ['main.jsx true', 'main.jsx true']);
+  eq(ctx.rodadas.length, 2);
+  ok(ctx.rodadas.every((r) => r.importMap === IMPORT_MAP_TELA), JSON.stringify(ctx.rodadas));
+});
+test('tela React: solução que não monta é problema, com o erro da montagem', async () => {
+  const ctx = ctxReact();
+  const p = await verify(react({ starter: 'App()', solucao: 'quebra' }), ctx);
+  ok(p.some((m) => m.includes('a solução') && m.includes('o projeto não montou: App.jsx:2:5')), p.join('\n'));
+});
+test('tela React: código inicial que não monta vale como código que falha', async () => {
+  eq(await verify(react({ starter: 'quebra', solucao: 'App() ok' }), ctxReact()), []);
+});
+test('tela React aceita .jsx, .ts e .tsx; a de HTML, não', async () => {
+  const comArquivo = (t: TelaEx) => ({ ...t, arquivos: [...t.arquivos, { nome: 'Item.tsx', starter: 'x', solucao: 'x' }] });
+  eq(await verify(comArquivo(react({ starter: 'App()', solucao: 'App() ok' })), ctxReact()), []);
+  const p = await verify(comArquivo(com(ex.arquivos.map((a) => ({ ...a, solucao: a.nome === 'index.html' ? '<p>ok</p>' : a.solucao })))), ctxFalso());
+  ok(p.some((m) => m.includes('Item.tsx')), p.join('\n'));
+});
+test('tailwind numa tela de HTML é problema: a montagem é das telas React', async () => {
+  const p = await verify({ ...com([{ nome: 'index.html', starter: '<p>', solucao: '<p>ok</p>' }]), tailwind: true }, ctxFalso());
+  ok(p.some((m) => m.includes('tailwind') && m.includes("stack: 'react'")), p.join('\n'));
 });

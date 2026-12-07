@@ -18,9 +18,15 @@ export interface ExemploNode extends ExemploBase {
   files?: Record<string, string>;
 }
 
-/** Exemplo de página: os arquivos (.html, .css, .js) para ler e a prévia deles, só de leitura. */
+/**
+ * Exemplo de página: os arquivos (.html, .css, .js) para ler e a prévia deles, só de leitura. Com `stack: 'react'`,
+ * `entrada` e `tailwind`, como na tela: o projeto passa pela montagem do servidor antes da prévia.
+ */
 export interface ExemploTela extends ExemploBase {
   tela: ArquivoTela[];
+  stack?: 'html' | 'react';
+  entrada?: string;
+  tailwind?: boolean;
   code?: undefined;
 }
 

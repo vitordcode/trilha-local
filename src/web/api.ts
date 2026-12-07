@@ -1,9 +1,19 @@
-// Cliente do servidor local. Quando a resposta não é ok, lança Error com o `erro` que o servidor mandou.
+// Cliente do servidor local. Quando a resposta não é ok, lança ErroHttp com o `erro` que o servidor mandou.
 import type { ChallengeResult, ScriptResult } from '../../lib/runner.js';
+import type { PedidoBuild, ResultadoBuild } from '../../lib/tela/build.d.ts';
 import type { Capability } from '../formats/types.ts';
 import type { Progress } from '../engine/index.ts';
 
 export type { ChallengeResult, ScriptResult };
+
+/** A resposta que não foi ok: a mensagem do servidor e o status HTTP. */
+export class ErroHttp extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 export interface Health { ok: boolean; node: string; platform: string; dataFile: string; capacidades: Capability[] }
 
 // O navegador recusa `keepalive` com corpo acima de 64 KiB; aí o PUT sai sem ele
@@ -16,7 +26,8 @@ const KEEPALIVE_MAX = 60 * 1024;
 const LIMITE_MS = 10_000;
 
 async function api<T>(path: string, init: RequestInit = {}, limiteMs?: number): Promise<T> {
-  const signal = limiteMs ? AbortSignal.timeout(limiteMs) : undefined;
+  const sinais = [init.signal, limiteMs ? AbortSignal.timeout(limiteMs) : undefined].filter((s) => s instanceof AbortSignal);
+  const signal = sinais.length > 1 ? AbortSignal.any(sinais) : sinais[0];
   const res = await fetch(path, { ...init, signal, headers: { 'content-type': 'application/json', 'x-trilha': '1' } });
   // Resposta ok com corpo que não chegou inteiro (o tempo acabou no meio dele) é falha: um `{}` aqui viraria
   // "sem progresso no disco" na abertura. Num erro HTTP, o corpo só serve para a mensagem.
@@ -24,7 +35,7 @@ async function api<T>(path: string, init: RequestInit = {}, limiteMs?: number): 
     if (res.ok) throw err;
     return {};
   });
-  if (!res.ok) throw new Error((data as { erro?: string }).erro || 'HTTP ' + res.status);
+  if (!res.ok) throw new ErroHttp((data as { erro?: string }).erro || 'HTTP ' + res.status, res.status);
   return data as T;
 }
 
@@ -44,6 +55,20 @@ export function putProgress(state: Progress, opts: { keepalive?: boolean } = {})
  */
 export const runTests = (code: string, tests: string, files?: Record<string, string>, lang?: 'js' | 'ts'): Promise<ChallengeResult> =>
   api('/api/run', { method: 'POST', body: JSON.stringify({ code, tests, files, lang }) });
+
+/**
+ * Monta a tela React no servidor (POST /api/tela/build). Sem limite de tempo aqui: o servidor tem os dele (Tailwind e
+ * tsc). O 422 é o pedido que o servidor recusou pelo conteúdo (os arquivos passam de 300 KB, por exemplo): vira um erro
+ * de montagem, que é do aluno. As outras falhas (rede, HTTP 500) lançam.
+ */
+export async function buildTela(p: PedidoBuild, signal?: AbortSignal): Promise<ResultadoBuild> {
+  try {
+    return await api<ResultadoBuild>('/api/tela/build', { method: 'POST', body: JSON.stringify(p), signal });
+  } catch (err) {
+    if (err instanceof ErroHttp && err.status === 422) return { js: '', css: '', erros: [err.message] };
+    throw err;
+  }
+}
 
 export const exec = (i: {
   code: string;

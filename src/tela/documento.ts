@@ -1,5 +1,6 @@
 // Monta o documento que roda dentro do iframe isolado da tela (função pura: navegador e verificador usam a mesma).
 // O aluno escreve o corpo (.html), os estilos (.css) e os scripts (.js); o esqueleto, a CSP e o harness são nossos.
+// Numa tela React, o .css e o .js que chegam aqui já são os da montagem no servidor (montagem.ts).
 
 export interface ArquivoTela { nome: string; codigo: string }
 
@@ -13,10 +14,10 @@ export const TELA_LIMITE_MS = 8000;
 export const TELA_ESGOTADO = 'Os testes passaram de 8 s. Tem um laço infinito ou uma espera que nunca termina?';
 
 const extensao = (nome: string) => nome.slice(nome.lastIndexOf('.') + 1).toLowerCase();
-/** A linguagem de um arquivo pela extensão, para o editor e o realce: html, css ou (o resto) js. */
-export const langDe = (nome: string): 'html' | 'css' | 'js' => {
+/** A linguagem de um arquivo pela extensão, para o editor e o realce: html, css, jsx, ts, tsx ou (o resto) js. */
+export const langDe = (nome: string): 'html' | 'css' | 'js' | 'jsx' | 'ts' | 'tsx' => {
   const ext = extensao(nome);
-  return ext === 'html' || ext === 'css' ? ext : 'js';
+  return ext === 'html' || ext === 'css' || ext === 'jsx' || ext === 'ts' || ext === 'tsx' ? ext : 'js';
 };
 /** O pedido `{ tipo: 'largura', px }` do harness vale com px inteiro de TELA_LARGURA_MIN a TELA_LARGURA_MAX. */
 export const larguraValida = (px: unknown): px is number =>
@@ -30,21 +31,34 @@ const escaparScript = (s: string) => s.replace(/<\/(script)/gi, '<\\/$1').replac
 const escaparEstilo = (s: string) => s.replace(/<\/(style)/gi, '<\\/$1');
 const atributo = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-export function montarDocumento(i: { arquivos: ArquivoTela[]; origem: string; token: string; tests?: string }): string {
+/**
+ * `importMap` (tela React): especificador → caminho na origem da trilha (o IMPORT_MAP de lib/tela/build.js). Com ele,
+ * o documento ganha o <script type="importmap"> antes de qualquer módulo e o harness entra no modo React.
+ */
+export function montarDocumento(i: { arquivos: ArquivoTela[]; origem: string; token: string; tests?: string; importMap?: Record<string, string> }): string {
   const de = (ext: string) => i.arquivos.filter((a) => extensao(a.nome) === ext).map((a) => a.codigo);
   const origem = atributo(i.origem);
   // Scripts de fora só da pasta /sandbox/ da trilha (a CSP casa o caminho), não de qualquer rota da origem.
   const csp = `default-src 'none'; script-src 'unsafe-inline' ${origem}/sandbox/; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'`;
   const modo = i.tests === undefined ? 'previa' : 'teste';
+  const react = i.importMap !== undefined;
+  // JSON num <script>: com `<` escapado, nenhum `</script` ou `<!--` sai do lugar.
+  const mapa = react
+    ? JSON.stringify({ imports: Object.fromEntries(Object.entries(i.importMap!).map(([nome, caminho]) => [nome, i.origem + caminho])) }).replace(/</g, '\\u003c')
+    : '';
   // Os scripts do aluno e os testes vão no <head>, depois dos estilos: módulo é adiado, então roda depois de o
   // <body> inteiro ser lido, na ordem. No fim do <body>, um <!--, <textarea>, <title> ou <style> que o aluno
   // deixou aberto engoliria os scripts, e os testes nem rodariam.
+  // No React, o import map vem antes de qualquer script (o harness importa o react também). Nos testes, um módulo
+  // nosso roda antes do código do aluno e entrega o `act` ao harness: a primeira renderização já acontece dentro dele.
   const head = [
     `<meta http-equiv="Content-Security-Policy" content="${csp}">`,
     '<meta charset="utf-8">',
+    ...(react ? [`<script type="importmap">${mapa}</script>`] : []),
     `<script src="${origem}/sandbox/testing-library.js"></script>`,
-    `<script src="${origem}/sandbox/harness.js" data-token="${atributo(i.token)}" data-modo="${modo}"></script>`,
+    `<script src="${origem}/sandbox/harness.js" data-token="${atributo(i.token)}" data-modo="${modo}"${react ? ' data-react' : ''}></script>`,
     ...de('css').map((c) => `<style>\n${escaparEstilo(c)}\n</style>`),
+    ...(react && i.tests !== undefined ? ["<script type=\"module\">import { act } from 'react';\n__trilha.comecarReact(act);</script>"] : []),
     ...de('js').map((c) => `<script type="module">\n${escaparScript(c)}\n</script>`),
     ...(i.tests === undefined ? [] : [`<script type="module">__trilha.rodar(async () => {\n${escaparScript(i.tests)}\n});</script>`]),
   ];

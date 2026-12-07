@@ -33,7 +33,11 @@ const foraDaTela = (el: Element) => {
  * Com `signal` abortado, larga o timer e o ouvinte, devolve a largura e resolve com um fatal que quem chama ignora;
  * o foco fica onde está.
  */
-export function rodarTela(iframe: HTMLIFrameElement, i: { arquivos: ArquivoTela[]; tests: string }, opts: { signal?: AbortSignal } = {}): Promise<ChallengeResult> {
+export function rodarTela(
+  iframe: HTMLIFrameElement,
+  i: { arquivos: ArquivoTela[]; tests: string; importMap?: Record<string, string> },
+  opts: { signal?: AbortSignal } = {},
+): Promise<ChallengeResult> {
   const { signal } = opts;
   if (signal?.aborted) return Promise.resolve({ fatal: CANCELADA, logs: [] });
   const token = crypto.randomUUID();
@@ -80,7 +84,7 @@ export function rodarTela(iframe: HTMLIFrameElement, i: { arquivos: ArquivoTela[
     signal?.addEventListener('abort', cancelar, { once: true });
     addEventListener('message', ouvir);
     iframe.addEventListener('load', focar);
-    iframe.srcdoc = montarDocumento({ arquivos: i.arquivos, origem: location.origin, token, tests: i.tests });
+    iframe.srcdoc = montarDocumento({ arquivos: i.arquivos, origem: location.origin, token, tests: i.tests, importMap: i.importMap });
     focar();
   });
 }
@@ -88,13 +92,14 @@ export function rodarTela(iframe: HTMLIFrameElement, i: { arquivos: ArquivoTela[
 /**
  * Mostra a prévia no iframe e repassa cada linha do console para onLog. Se o harness não avisar 'pronto' em
  * TELA_LIMITE_MS (laço infinito no carregamento), manda um erro para onLog e chama onTravou, para a View tirar o
- * iframe da página. A função devolvida desliga o ouvinte e esse aviso.
+ * iframe da página. A função devolvida desliga o ouvinte e esse aviso. `importMap`: a tela React já montada.
  */
 export function mostrarPrevia(
   iframe: HTMLIFrameElement,
   arquivos: ArquivoTela[],
   onLog: (l: { nivel: 'log' | 'erro'; texto: string }) => void,
   onTravou?: () => void,
+  importMap?: Record<string, string>,
 ): () => void {
   const token = crypto.randomUUID();
   const timer = setTimeout(() => {
@@ -108,7 +113,7 @@ export function mostrarPrevia(
     onLog({ nivel: d.nivel === 'erro' ? 'erro' : 'log', texto: d.texto });
   };
   addEventListener('message', ouvir);
-  iframe.srcdoc = montarDocumento({ arquivos, origem: location.origin, token });
+  iframe.srcdoc = montarDocumento({ arquivos, origem: location.origin, token, importMap });
   return () => {
     clearTimeout(timer);
     removeEventListener('message', ouvir);

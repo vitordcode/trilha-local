@@ -1,14 +1,17 @@
 // Exemplo resolvido, e o botão "Entendi". De Node: o código, a saída esperada e "Executar no Node". De página:
-// os arquivos (.html, .css, .js) e a prévia deles, só de leitura, com o console embaixo.
+// os arquivos (.html, .css, .js; no React, também .jsx e .tsx) e a prévia deles, só de leitura, com o console embaixo.
 import { useEffect, useRef, useState } from 'react';
 import type { Apoio } from '../../content/schema.ts';
-import { langDe, type ArquivoTela } from '../../tela/documento.ts';
+import { langDe } from '../../tela/documento.ts';
 import { mostrarPrevia } from '../../tela/host.ts';
 import type { Largura } from '../../tela/larguras.ts';
+import { IMPORT_MAP_TELA, linhasDaFalha, montar } from '../../tela/montagem.ts';
+import { buildTela } from '../../web/api.ts';
 import { BotoesLargura, ConsolePrevia, ExecBox, usePalcoLargura, type LinhaConsole } from '../../web/exercise/partes.tsx';
 import type { FormatViewProps } from '../../web/exercise/types.ts';
 import { CodeBlock } from '../../web/ui/CodeBlock.tsx';
-import type { ExemploEx, ExemploNode } from './schema.ts';
+import { montada } from '../tela/schema.ts';
+import type { ExemploEx, ExemploNode, ExemploTela } from './schema.ts';
 
 const MAX_LINHAS = 60;
 
@@ -22,7 +25,7 @@ export function View({ ex, solved, onSolve }: FormatViewProps<ExemploEx & Apoio>
 
   return (
     <>
-      {ex.tela ? <Pagina arquivos={ex.tela} /> : <Node ex={ex} />}
+      {ex.tela ? <Pagina ex={ex} /> : <Node ex={ex} />}
       {!solved && !entendeu && <div className="row"><button className="btn primary" onClick={entendi}>Entendi</button></div>}
       <div className="fb" aria-live="polite">{entendeu && <p className="status ok">Ótimo. Siga para o próximo.</p>}</div>
     </>
@@ -43,8 +46,10 @@ function Node({ ex }: { ex: ExemploNode }) {
 // A prévia segue a da tela (src/formats/tela/View.tsx), sem editor e sem testes: carrega na largura do cartão
 // ("Ajustar"), os mesmos botões de largura da tela mudam a largura do iframe (sem recarregar a página), e ela só
 // recarrega no botão. Cada carga monta um iframe NOVO (key); se a página travar, o iframe sai antes de o próximo
-// entrar (regra do host.ts).
-function Pagina({ arquivos }: { arquivos: ArquivoTela[] }) {
+// entrar (regra do host.ts). O de React monta no servidor a cada carga, como a prévia da tela; com erro na montagem,
+// a prévia fica com o corpo da página e o erro vai para o console.
+function Pagina({ ex }: { ex: ExemploTela }) {
+  const arquivos = ex.tela;
   // key do iframe; null quando a prévia travou e o iframe saiu da página
   const [previa, setPrevia] = useState<number | null>(0);
   const proximoId = useRef(0);
@@ -60,12 +65,23 @@ function Pagina({ arquivos }: { arquivos: ArquivoTela[] }) {
     const el = iframe.current;
     if (previa === null || !el) return;
     const travou = () => setPrevia((agora) => (agora === previa ? null : agora));
+    const onLog = (l: LinhaConsole) => setLinhas((ls) => [...ls, l].slice(-MAX_LINHAS));
+    const ac = new AbortController();
     let desligar: (() => void) | undefined;
-    const t = setTimeout(() => {
-      desligar = mostrarPrevia(el, arquivos, (l) => setLinhas((ls) => [...ls, l].slice(-MAX_LINHAS)), travou);
+    const t = setTimeout(async () => {
+      if (!montada(ex)) {
+        desligar = mostrarPrevia(el, arquivos, onLog, travou);
+        return;
+      }
+      const m = await montar(arquivos, { entrada: ex.entrada, tailwind: ex.tailwind }, buildTela, ac.signal).catch(() => null);
+      if (!m || ac.signal.aborted) return;
+      if ('falha' in m) setLinhas(linhasDaFalha(m.falha));
+      const doc = 'falha' in m ? arquivos.filter((a) => a.nome.endsWith('.html')) : m.arquivos;
+      desligar = mostrarPrevia(el, doc, onLog, travou, IMPORT_MAP_TELA);
     }, 0);
     return () => {
       clearTimeout(t);
+      ac.abort();
       desligar?.();
     };
   }, [previa]);

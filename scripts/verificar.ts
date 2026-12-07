@@ -1,7 +1,8 @@
 // Confere todo o conteúdo da trilha usando o mesmo executor do servidor:
 // - estrutura (níveis, refs nas fontes da tecnologia, dicas, ids, etapas)
 // - execução por formato (desafios, exemplos, prever saída, lacunas, quiz e telas)
-// As telas rodam num Chromium sem cabeça (playwright-core), aberto só quando aparece a primeira e fechado no fim.
+// As telas rodam num Chromium sem cabeça (playwright-core), aberto só quando aparece a primeira e fechado no fim; as
+// React montam antes, neste processo (construirTela).
 // Uso: npm run verificar                          (tudo)
 //      npm run verificar -- m03                   (só um módulo)
 //      npm run verificar -- --sem-navegador       (pula as telas, sem abrir o Chromium)
@@ -12,6 +13,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { transform } from 'lightningcss';
 import { checkTypes, runChallenge, runScript } from '../lib/runner.js';
+import { construirTela } from '../lib/tela/build.js';
 import { CONTEUDO } from '../src/content/index.ts';
 import type { VerifyCtx } from '../src/formats/types.ts';
 import { idsDoModulo, verificarEstrutura } from '../src/verificador/estrutura.ts';
@@ -72,7 +74,8 @@ async function runTela(i: Parameters<VerifyCtx['runTela']>[0]) {
   return nav.runTela(i);
 }
 
-const ctx: VerifyCtx = { runChallenge, runScript, checkSyntax, checkTypes: (code, files) => checkTypes({ code, files }), runTela };
+// buildTela: a montagem das telas React direto, sem o servidor (o /api/tela/build chama a mesma função)
+const ctx: VerifyCtx = { runChallenge, runScript, checkSyntax, checkTypes: (code, files) => checkTypes({ code, files }), runTela, buildTela: construirTela };
 
 if (only !== undefined && !idsDoModulo(CONTEUDO, only)) {
   const escritos = CONTEUDO.modulos.filter((m) => !m.planned).map((m) => m.id);

@@ -1,4 +1,5 @@
 import type { ChallengeResult, ScriptResult } from '../../lib/runner.d.ts';
+import type { PedidoBuild, ResultadoBuild } from '../../lib/tela/build.d.ts';
 import type { ArquivoTela } from '../tela/documento.ts';
 
 export type Capability = 'node' | 'tsc' | 'tela' | 'build' | 'vitest' | 'oficina';
@@ -36,6 +37,11 @@ export interface VerifyCtx {
   checkSyntax(code: string, lang: 'mjs' | 'cjs' | 'css' | 'ts'): Promise<string | null>;
   /** null quando o código TS compila no tsc (com os arquivos de apoio); senão, os erros (lib/runner.js). */
   checkTypes(code: string, files?: Record<string, string>): Promise<string | null>;
-  /** Roda a tela num Chromium sem cabeça, a 1024 × 600 (scripts/tela-playwright.ts). */
-  runTela(i: { arquivos: ArquivoTela[]; tests: string }): Promise<ChallengeResult>;
+  /**
+   * Roda a tela num Chromium sem cabeça, a 1024 × 600 (scripts/tela-playwright.ts). Com `importMap`, a tela React já
+   * montada (montagem.ts), com o React local.
+   */
+  runTela(i: { arquivos: ArquivoTela[]; tests: string; importMap?: Record<string, string> }): Promise<ChallengeResult>;
+  /** Monta a tela React como o POST /api/tela/build, chamando o construirTela de lib/tela/build.js direto. */
+  buildTela(p: PedidoBuild): Promise<ResultadoBuild>;
 }

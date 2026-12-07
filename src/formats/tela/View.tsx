@@ -3,6 +3,10 @@
 // Cada execução e cada atualização da prévia monta um iframe NOVO (key que muda), irmão do anterior no mesmo pai:
 // um laço infinito deixa o iframe velho travado, e ele precisa sair da página antes de o próximo entrar (host.ts).
 // Rascunho, "intocado", `ocupado`, dica e "Ver resposta" seguem o desafio; a geração e a trava ficam em execucao.ts.
+// Tela React (stack: 'react'): a prévia e os testes montam o projeto no servidor primeiro (montagem.ts, com o
+// buildTela da api.ts), e o iframe recebe o JS e o CSS montados, com o import map do React local. O erro de montagem
+// vai para o console da prévia e, nos testes, é o resultado: conta como erro do aluno, a não ser que a falha seja do
+// servidor (infra, como no desafio).
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { IDX } from '../../content/index.ts';
@@ -10,7 +14,8 @@ import type { Apoio } from '../../content/schema.ts';
 import { langDe, TELA_ESGOTADO, TELA_LARGURA_TESTE, type ArquivoTela } from '../../tela/documento.ts';
 import { mostrarPrevia, rodarTela } from '../../tela/host.ts';
 import type { Largura } from '../../tela/larguras.ts';
-import { health } from '../../web/api.ts';
+import { IMPORT_MAP_TELA, linhasDaFalha, montar } from '../../tela/montagem.ts';
+import { buildTela, health } from '../../web/api.ts';
 import type { ChallengeResult } from '../../web/api.ts';
 import { BotoesLargura, ConsolePrevia, Resultados, Revelada, usePalcoLargura, type LinhaConsole } from '../../web/exercise/partes.tsx';
 import type { FormatViewProps } from '../../web/exercise/types.ts';
@@ -18,20 +23,25 @@ import { CodeBlock } from '../../web/ui/CodeBlock.tsx';
 import { EditorLazy } from '../../web/ui/EditorLazy.tsx';
 import { LockIcon } from '../../web/ui/Icons.tsx';
 import { PromptModal } from '../../web/ui/PromptModal.tsx';
+import { desfecho } from '../desafio/desfecho.ts';
 import { criarExecucoes } from './execucao.ts';
 import { gravarRascunho, lerRascunho } from './rascunho.ts';
-import type { TelaEx } from './schema.ts';
+import { montada, type TelaEx } from './schema.ts';
 
 type Ex = TelaEx & Apoio;
 type Codigos = Record<string, string>;
-type PalcoTeste = { id: number; modo: 'teste'; arquivos: ArquivoTela[]; g: number; signal: AbortSignal; intocado: boolean };
-type Palco = { id: number; modo: 'previa'; arquivos: ArquivoTela[] } | PalcoTeste;
+// importMap: a tela React, com os arquivos já montados
+type Documento = { arquivos: ArquivoTela[]; importMap?: Record<string, string> };
+type PalcoTeste = Documento & { id: number; modo: 'teste'; g: number; signal: AbortSignal; intocado: boolean };
+type Palco = (Documento & { id: number; modo: 'previa' }) | PalcoTeste;
 
 /** A prévia se atualiza este tempo depois da última tecla. */
 const ATRASO_PREVIA_MS = 400;
 const MAX_LINHAS = 60;
 
 const arquivosDe = (ex: Ex, codigos: Codigos): ArquivoTela[] => ex.arquivos.map((a) => ({ nome: a.nome, codigo: codigos[a.nome] ?? a.starter }));
+// Na tela React sem montagem (ainda montando, ou com erro), a prévia mostra só o corpo da página.
+const soCorpo = (arquivos: ArquivoTela[]): Documento => ({ arquivos: arquivos.filter((a) => a.nome.endsWith('.html')), importMap: IMPORT_MAP_TELA });
 
 // O mesmo texto do desafio, com um bloco por arquivo.
 function promptDica(ex: Ex, codigos: Codigos): string {
@@ -62,11 +72,19 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
   const [aba, setAba] = useState(0);
   const base = useId();
 
-  // O que está no lugar da prévia: a prévia, a página dos testes ou nada (iframe travado tirado da página).
-  const [palco, setPalco] = useState<Palco | null>(() => ({ id: 0, modo: 'previa', arquivos: arquivosDe(ex, codigos) }));
+  const react = montada(ex);
+  const opcoesMontagem = { entrada: ex.entrada, tailwind: ex.tailwind };
+  // O que está no lugar da prévia: a prévia, a página dos testes ou nada (iframe travado tirado da página). Na tela
+  // React, só o corpo até a primeira montagem chegar (o efeito de montar pede).
+  const [palco, setPalco] = useState<Palco | null>(() => {
+    const arquivos = arquivosDe(ex, codigos);
+    return { id: 0, modo: 'previa', ...(react ? soCorpo(arquivos) : { arquivos }) };
+  });
   const proximoId = useRef(0);
   const iframe = useRef<HTMLIFrameElement>(null);
   const timerPrevia = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // A montagem da prévia em curso (tela React): editar, rodar os testes ou sair a cancela.
+  const montagemPrevia = useRef<AbortController | null>(null);
   const [linhas, setLinhas] = useState<LinhaConsole[]>([]);
   const [largura, setLargura] = useState<Largura>('ajustar');
 
@@ -91,7 +109,15 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
     agendarPrevia();
   }, [draft]);
 
-  useEffect(() => () => clearTimeout(timerPrevia.current), []);
+  useEffect(() => () => {
+    clearTimeout(timerPrevia.current);
+    montagemPrevia.current?.abort();
+  }, []);
+
+  // A primeira prévia da tela React depende da montagem no servidor.
+  useEffect(() => {
+    if (react) atualizarPrevia();
+  }, []);
 
   // Liga o iframe recém-montado: a prévia (com o console) ou os testes. A limpeza solta o ouvinte e cancela a execução.
   // As duas ligações ficam para a próxima tarefa: ao montar, o StrictMode roda o efeito, limpa e roda de novo na hora,
@@ -103,10 +129,10 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
     const el = iframe.current;
     if (palco.modo === 'previa') {
       if (!el) return;
-      const arquivos = palco.arquivos;
+      const { arquivos, importMap } = palco;
       let desligar: (() => void) | undefined;
       const t = setTimeout(() => {
-        desligar = mostrarPrevia(el, arquivos, (l) => setLinhas((ls) => [...ls, l].slice(-MAX_LINHAS)), () => setPalco(null));
+        desligar = mostrarPrevia(el, arquivos, (l) => setLinhas((ls) => [...ls, l].slice(-MAX_LINHAS)), () => setPalco(null), importMap);
       }, 0);
       return () => {
         clearTimeout(t);
@@ -122,7 +148,7 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
     const t = setTimeout(() => void (async () => {
       try {
         if (!el) return;
-        const r = await rodarTela(el, { arquivos: p.arquivos, tests: ex.tests }, { signal });
+        const r = await rodarTela(el, { arquivos: p.arquivos, tests: ex.tests, importMap: p.importMap }, { signal });
         if (!signal.aborted && execucoes.valido(p.g)) concluir(p, r);
       } finally {
         // Na limpeza do React a trava fica: no StrictMode o efeito roda de novo e a mesma execução continua, e ao
@@ -143,12 +169,28 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
 
   function atualizarPrevia() {
     clearTimeout(timerPrevia.current);
-    setLinhas([]);
-    setPalco({ id: ++proximoId.current, modo: 'previa', arquivos: arquivosDe(ex, atual.current) });
+    montagemPrevia.current?.abort();
+    const arquivos = arquivosDe(ex, atual.current);
+    if (!react) {
+      setLinhas([]);
+      setPalco({ id: ++proximoId.current, modo: 'previa', arquivos });
+      return;
+    }
+    // A prévia que está na tela (e o console dela) fica até a montagem nova chegar. Com erro, o corpo sozinho e o
+    // erro no console.
+    const ac = new AbortController();
+    montagemPrevia.current = ac;
+    montar(arquivos, opcoesMontagem, buildTela, ac.signal).then((m) => {
+      if (ac.signal.aborted) return;
+      montagemPrevia.current = null;
+      setLinhas('falha' in m ? linhasDaFalha(m.falha) : []);
+      setPalco({ id: ++proximoId.current, modo: 'previa', ...('falha' in m ? soCorpo(arquivos) : { arquivos: m.arquivos, importMap: IMPORT_MAP_TELA }) });
+    }, () => {}); // cancelada: outra montagem (ou os testes) assumiu
   }
 
   function agendarPrevia() {
     clearTimeout(timerPrevia.current);
+    montagemPrevia.current?.abort();
     timerPrevia.current = setTimeout(atualizarPrevia, ATRASO_PREVIA_MS);
   }
 
@@ -175,6 +217,7 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
     setRes(null);
     setCancelada(false);
     clearTimeout(timerPrevia.current);
+    montagemPrevia.current?.abort();
     const codigosAgora = atual.current;
     const intocado = ex.arquivos.every((a) => (codigosAgora[a.nome] ?? a.starter).trim() === a.starter.trim());
     // até o iframe dos testes entrar, a trava é solta aqui; depois, pelo efeito dele
@@ -184,30 +227,40 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
         // sem o servidor, os scripts do iframe (/sandbox/*) não carregam: avisa já, e não conta como erro do aluno
         await health();
       } catch (err) {
-        if (execucoes.valido(run.g)) setRes({ fatal: `Não consegui falar com o servidor local (${err instanceof Error ? err.message : String(err)}). Ele está rodando?`, logs: [] });
+        if (execucoes.valido(run.g)) terminar({ fatal: `Não consegui falar com o servidor local (${err instanceof Error ? err.message : String(err)}). Ele está rodando?`, infra: true, logs: [] }, intocado);
         return;
       }
       // mudou o código enquanto conferia o servidor: não roda
       if (!execucoes.valido(run.g)) return;
+      let doc: Documento = { arquivos: arquivosDe(ex, codigosAgora) };
+      if (react) {
+        // a montagem vem antes do iframe; mudar o código no meio a cancela (run.signal)
+        const m = await montar(doc.arquivos, opcoesMontagem, buildTela, run.signal).catch(() => null);
+        if (!m || !execucoes.valido(run.g)) return;
+        if ('falha' in m) return terminar(m.falha, intocado);
+        doc = { arquivos: m.arquivos, importMap: IMPORT_MAP_TELA };
+      }
       setLinhas([]);
-      setPalco({ id: ++proximoId.current, modo: 'teste', arquivos: arquivosDe(ex, codigosAgora), g: run.g, signal: run.signal, intocado });
+      setPalco({ id: ++proximoId.current, modo: 'teste', ...doc, g: run.g, signal: run.signal, intocado });
       montou = true;
     } finally {
       if (!montou) soltar(run.g);
     }
   }
 
+  // O resultado e o que ele vale para o progresso (desfecho, como no desafio): a falha da trilha (infra) e o código
+  // inicial sem mudança não contam erro.
+  function terminar(r: ChallengeResult, intocado: boolean) {
+    setRes(r);
+    const d = desfecho(r, intocado);
+    if (d === 'resolveu') onSolve();
+    else if (d === 'errou') onMiss();
+  }
+
   function concluir(p: PalcoTeste, r: ChallengeResult) {
     // laço infinito: o iframe travado sai da página; a prévia volta na próxima edição
     if (r.fatal === TELA_ESGOTADO) setPalco((agora) => (agora?.id === p.id ? null : agora));
-    setRes(r);
-    const total = r.results?.length ?? 0;
-    if (!r.fatal && total > 0 && r.results!.every((t) => t.pass)) {
-      onSolve();
-      return;
-    }
-    if (p.intocado) return;
-    onMiss();
+    terminar(r, p.intocado);
   }
 
   function escolherLargura(l: Largura) {

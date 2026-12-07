@@ -21,7 +21,7 @@ export function highlight(src: string, lang = 'js'): string {
   if (lang === 'text' || lang === 'json' || lang === 'sql') return lang === 'sql' ? highlightSQL(src) : esc(src);
   if (lang === 'css') return highlightCSS(src);
   if (lang === 'html') return highlightHTML(src);
-  const ts = lang === 'ts';
+  const ts = lang === 'ts' || lang === 'tsx';
   let out = '', last = 0;
   src.replace(TOKEN, (m: string, _g: string, offset: number) => {
     out += esc(src.slice(last, offset));

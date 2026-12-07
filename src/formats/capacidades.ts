@@ -1,14 +1,17 @@
 import type { Exercise } from '../content/schema.ts';
 import { FORMAT_DEFS } from './defs.ts';
+import { montada } from './tela/schema.ts';
 import type { Capability } from './types.ts';
 
 /** O que o servidor local precisa saber fazer para este exercício funcionar. */
 export function capacidadesDe(ex: Exercise): Capability[] {
   if (ex.type === 'exemplo') {
-    // a prévia de um exemplo de página roda na tela; o resto é exemplo de Node
-    if (ex.tela) return ['tela'];
+    // a prévia de um exemplo de página roda na tela (e o React passa antes pela montagem); o resto é exemplo de Node
+    if (ex.tela) return montada(ex) ? ['tela', 'build'] : ['tela'];
     if (ex.noExec) return [];
   }
+  // a tela React (ou com Tailwind) passa pela montagem do servidor: um servidor de antes da Etapa 4 não a tem
+  if (ex.type === 'tela' && montada(ex)) return ['tela', 'build'];
   const base = FORMAT_DEFS[ex.type].requires ?? [];
   // TS que roda no Node (desafio, exemplo, saída) pede também o tsc. O typescript é dependência do projeto: um
   // servidor com tsc é um servidor atual, e um de antes da Etapa 3 rodaria o TS como .mjs, com um SyntaxError e

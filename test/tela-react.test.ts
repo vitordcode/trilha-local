@@ -1,0 +1,253 @@
+// Telas React de verdade: montagem no servidor (construirTela) e o documento com o import map num Chromium sem cabeça,
+// pelo mesmo caminho do verificador. Sem o Chromium, os testes de navegador são pulados, como em tela.test.ts.
+import { test, after } from 'node:test';
+import { deepStrictEqual as eq, ok } from 'node:assert/strict';
+import { construirTela } from '../lib/tela/build.js';
+import { abrirNavegador } from '../scripts/tela-playwright.ts';
+import { verify as verificarExemplo } from '../src/formats/exemplo/verify.ts';
+import type { ExemploEx } from '../src/formats/exemplo/schema.ts';
+import type { TelaEx } from '../src/formats/tela/schema.ts';
+import { verify as verificarTela } from '../src/formats/tela/verify.ts';
+import type { VerifyCtx } from '../src/formats/types.ts';
+import type { ArquivoTela } from '../src/tela/documento.ts';
+import { IMPORT_MAP_TELA, montar } from '../src/tela/montagem.ts';
+
+const nav = await abrirNavegador();
+const comNavegador = { skip: !nav && 'Chromium não instalado' };
+after(() => nav?.fechar());
+
+const nao = () => { throw new Error('não devia rodar aqui'); };
+const ctx: VerifyCtx = {
+  runChallenge: nao, runScript: nao, checkSyntax: nao, checkTypes: nao,
+  buildTela: construirTela,
+  runTela: (i) => (nav ? nav.runTela(i) : nao()),
+};
+
+// O main.jsx do template do Vite, sem tirar nem pôr.
+const MAIN = `import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import App from './App.jsx'
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
+`;
+const ROOT = '<div id="root"></div>';
+const CSS = 'body { font-family: sans-serif; }';
+const projeto = (app: string, css = CSS): ArquivoTela[] => [
+  { nome: 'index.html', codigo: ROOT },
+  { nome: 'main.jsx', codigo: MAIN },
+  { nome: 'App.jsx', codigo: app },
+  { nome: 'index.css', codigo: css },
+];
+async function rodar(arquivos: ArquivoTela[], tests: string, opcoes: { tailwind?: boolean } = {}) {
+  const m = await montar(arquivos, opcoes, construirTela);
+  if ('falha' in m) throw new Error(`não montou: ${m.falha.fatal}\n${m.falha.stderr ?? ''}`);
+  return nav!.runTela({ arquivos: m.arquivos, tests, importMap: IMPORT_MAP_TELA });
+}
+const passaram = (r: { fatal?: string; results?: { pass: boolean }[] }) => !r.fatal && !!r.results?.length && r.results.every((c) => c.pass);
+
+const CONTADOR = `import { useState } from 'react';
+
+export default function App() {
+  const [contador, setContador] = useState(0);
+  return (
+    <main>
+      <h1>Contador</h1>
+      <p>{contador}</p>
+      <button onClick={() => setContador(contador + 1)}>Somar</button>
+    </main>
+  );
+}
+`;
+// O código inicial: o número muda numa variável comum, e a tela não renderiza de novo.
+const CONTADOR_INICIAL = `export default function App() {
+  let contador = 0;
+  return (
+    <main>
+      <h1>Contador</h1>
+      <p>{contador}</p>
+      <button onClick={() => { contador = contador + 1; }}>Somar</button>
+    </main>
+  );
+}
+`;
+const CONTADOR_TESTES = `
+test('começa em 0', () => { ok(screen.getByText('0')); });
+test('um clique mostra 1', async () => {
+  const botao = screen.getByRole('button', { name: 'Somar' });
+  await userEvent.click(botao);
+  ok(screen.getByText('1'));
+});
+test('mais dois cliques mostram 3', async () => {
+  const botao = screen.getByRole('button', { name: 'Somar' });
+  await userEvent.click(botao);
+  await userEvent.click(botao);
+  ok(screen.getByText('3'));
+});
+`;
+const telaContador: TelaEx = {
+  id: 'r', type: 'tela', prompt: 'p', stack: 'react', tests: CONTADOR_TESTES,
+  arquivos: [
+    { nome: 'index.html', starter: ROOT, solucao: ROOT, somenteLeitura: true },
+    { nome: 'main.jsx', starter: MAIN, solucao: MAIN, somenteLeitura: true },
+    { nome: 'App.jsx', starter: CONTADOR_INICIAL, solucao: CONTADOR },
+    { nome: 'index.css', starter: CSS, solucao: CSS },
+  ],
+};
+
+test('contador com useState: a solução passa e o código inicial falha (verificador)', comNavegador, async () => {
+  eq(await verificarTela(telaContador, ctx), []);
+  const inicial = await rodar(projeto(CONTADOR_INICIAL), CONTADOR_TESTES);
+  eq(inicial.results?.map((t) => t.pass), [true, false, false], JSON.stringify(inicial));
+});
+
+// Review Focus 3: depois do await userEvent.click, o getByText já vê o estado novo, sem aviso de act. A prova de 50
+// seguidas está no relatório da Tarefa 2; aqui ficam 5, para o npm test seguir rápido.
+test('Review Focus 3: clique e getByText veem o valor novo, 5 vezes seguidas, sem aviso no console', comNavegador, async () => {
+  for (let i = 0; i < 5; i++) {
+    const r = await rodar(projeto(CONTADOR), CONTADOR_TESTES);
+    eq([r.fatal, r.stderr, passaram(r)], [undefined, undefined, true], JSON.stringify(r));
+  }
+});
+
+// A primeira renderização acontece dentro do act: os efeitos do mount (e o que eles mudam) já valem no primeiro teste.
+// Um timer que muda o estado fora do act segue o caminho normal, sem aviso.
+test('efeitos do mount já aplicados no primeiro teste; timer fora do act sem aviso', comNavegador, async () => {
+  const r = await rodar(projeto(`import { useEffect, useState } from 'react';
+
+export default function App() {
+  const [estado, setEstado] = useState('carregando');
+  const [tiques, setTiques] = useState(0);
+  useEffect(() => { setEstado('pronto'); }, []);
+  useEffect(() => {
+    const id = setInterval(() => setTiques((t) => t + 1), 20);
+    return () => clearInterval(id);
+  }, []);
+  return <><p>{estado}</p><p>{tiques > 2 ? 'andou' : 'parado'}</p></>;
+}
+`), `
+test('pronto já no começo', () => ok(screen.getByText('pronto')));
+test('o timer anda', async () => { await esperar(() => ok(screen.getByText('andou'))); await sleep(60); });
+`);
+  eq([r.fatal, r.stderr, passaram(r)], [undefined, undefined, true], JSON.stringify(r));
+});
+
+// Review Focus 4: o aviso do React vai para "Erros" (stderr), formatado, e os testes rodam assim mesmo.
+test('Review Focus 4: lista sem key põe o aviso do React no stderr, e os testes rodam', comNavegador, async () => {
+  const r = await rodar(projeto(`export default function App() {
+  const itens = ['Lavar', 'Secar'];
+  return <ul>{itens.map((t) => <li>{t}</li>)}</ul>;
+}
+`), `test('dois itens', () => eq($$('li').length, 2));`);
+  eq([r.fatal, r.results], [undefined, [{ name: 'dois itens', pass: true }]], JSON.stringify(r));
+  ok(r.stderr?.includes('Each child in a list should have a unique "key" prop.'), r.stderr);
+  ok(r.stderr?.includes('Check the render method of `App`.') && !r.stderr.includes('%s'), r.stderr);
+});
+
+// Review Focus 2: o componente que lança ao renderizar não trava a página: o erro vai para "Erros" e os testes rodam
+// (e falham, porque a tela ficou vazia). Num clique, o mesmo: o teste segue e o erro aparece.
+test('Review Focus 2: erro ao renderizar vai para o stderr, sem travar a página', comNavegador, async () => {
+  const r = await rodar(projeto(`export default function App() {
+  const tarefas = undefined;
+  return <ul>{tarefas.map((t) => <li key={t}>{t}</li>)}</ul>;
+}
+`), `test('tem a lista', () => ok($('ul'), 'a lista não apareceu'));`);
+  eq([r.fatal, r.results], [undefined, [{ name: 'tem a lista', pass: false, error: 'a lista não apareceu' }]], JSON.stringify(r));
+  ok(r.stderr?.includes('TypeError') && r.stderr.includes("reading 'map'"), r.stderr);
+
+  const clique = await rodar(projeto(`import { useState } from 'react';
+
+export default function App() {
+  const [quebrou, setQuebrou] = useState(false);
+  if (quebrou) throw new Error('quebrou no clique');
+  return <button onClick={() => setQuebrou(true)}>Quebrar</button>;
+}
+`), `
+test('clica', async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Quebrar' }));
+  ok(!$('button'), 'o botão continuou na tela');
+});
+test('o teste seguinte roda', () => ok(true));
+`);
+  ok(passaram(clique), JSON.stringify(clique));
+  ok(clique.stderr?.includes('Error: quebrou no clique'), clique.stderr);
+});
+
+// Review Focus 5: o md: do Tailwind 4 (48rem = 768 px) responde ao largura() dos testes.
+test('Review Focus 5: md:flex responde a largura(800)', comNavegador, async () => {
+  const r = await rodar(projeto(`export default function App() {
+  return <nav className="md:flex gap-4"><a href="#a">A</a><a href="#b">B</a></nav>;
+}
+`, '@import "tailwindcss";'), `
+test('bloco até 768 px, flex a partir dele', async () => {
+  const nav = $('nav');
+  await largura(700);
+  eq(css(nav, 'display'), 'block');
+  await largura(800);
+  eq(css(nav, 'display'), 'flex');
+});
+`, { tailwind: true });
+  eq([r.fatal, r.stderr, passaram(r)], [undefined, undefined, true], JSON.stringify(r));
+});
+
+// O onSubmit do React com preventDefault não é envio (o navegador não enviaria); um form sem onSubmit é.
+test('<form onSubmit> do React com preventDefault não aparece em envios()', comNavegador, async () => {
+  const r = await rodar(projeto(`import { useState } from 'react';
+
+export default function App() {
+  const [nome, setNome] = useState('');
+  const [salvo, setSalvo] = useState('');
+  function salvar(e) {
+    e.preventDefault();
+    setSalvo(nome);
+  }
+  return (
+    <>
+      <form onSubmit={salvar}>
+        <label htmlFor="nome">Nome</label>
+        <input id="nome" value={nome} onChange={(e) => setNome(e.target.value)} />
+        <button>Salvar</button>
+        {salvo && <p>Salvo: {salvo}</p>}
+      </form>
+      <form>
+        <input name="q" aria-label="Busca" defaultValue="tarefas" />
+        <button>Buscar</button>
+      </form>
+    </>
+  );
+}
+`), `
+test('salva sem enviar', async () => {
+  await userEvent.type(screen.getByLabelText('Nome'), 'Ana');
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  ok(screen.getByText('Salvo: Ana'));
+  eq(envios(), []);
+});
+test('o form sem onSubmit envia', async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+  eq(envios(), [{ q: 'tarefas' }]);
+});
+`);
+  eq([r.fatal, r.stderr, passaram(r)], [undefined, undefined, true], JSON.stringify(r));
+});
+
+const exemplo = (app: string): ExemploEx => ({ id: 'e', type: 'exemplo', stack: 'react', tela: projeto(app) });
+test('exemplo React: monta e carrega sem erro no console; com aviso do React, é problema', comNavegador, async () => {
+  eq(await verificarExemplo(exemplo(CONTADOR), ctx), []);
+  const p = await verificarExemplo(exemplo('export default function App() {\n  return <ul>{[1, 2].map((n) => <li>{n}</li>)}</ul>;\n}\n'), ctx);
+  ok(p.some((m) => m.includes('erros no console') && m.includes('unique "key" prop')), p.join('\n'));
+});
+
+// Sem navegador: a solução que não monta para antes do iframe, com o erro do rolldown em português e a posição.
+test('tela React cuja solução não monta: problema com arquivo e linha, sem abrir o navegador', async () => {
+  const quebrada: TelaEx = { ...telaContador, arquivos: telaContador.arquivos.map((a) => (a.nome === 'App.jsx' ? { ...a, solucao: 'export default function App() {\n  return <main><p>oi</main>;\n}\n' } : a)) };
+  const semNavegador: VerifyCtx = { ...ctx, runTela: async () => ({ results: [{ name: 'x', pass: false }], logs: [] }) };
+  const p = await verificarTela(quebrada, semNavegador);
+  ok(p.some((m) => m.includes('o projeto não montou') && /App\.jsx:2:\d+/.test(m)), p.join('\n'));
+  const e = await verificarExemplo({ ...exemplo('export default function App( {'), id: 'e2' }, semNavegador);
+  ok(e.some((m) => m.includes('não montou') && m.includes('App.jsx:1:')), e.join('\n'));
+});

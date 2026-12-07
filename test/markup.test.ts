@@ -39,6 +39,9 @@ test('realce ts marca type, interface, keyof, as e satisfies; o js não', () => 
   eq(kw(highlight('function chaves<T>(o: T): (keyof T)[] { return [] as (keyof T)[]; }\ntype Par = [string, keyof Tarefa];', 'ts')),
     ['function', 'keyof', 'return', 'as', 'keyof', 'type', 'keyof']);
   ok(md('```ts\ntype N = number;\n```').startsWith('<pre class="code"><span class="tk-k">type</span>'));
+  // o .tsx da tela React tem o realce do TS; o .jsx, o do JS
+  eq(kw(highlight(src, 'tsx')), kw(highlight(src, 'ts')));
+  eq(kw(highlight(src, 'jsx')), ['const', 'const']);
 });
 
 // "Ver os testes" numera as linhas: o número N tem de ser a linha que o erro chama de testes.mjs:N ou testes.ts:N

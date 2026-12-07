@@ -124,7 +124,7 @@ test('m06 continua isento', () => {
 
 // Execução: lacunas de CSS e HTML e o exemplo com prévia, num m01 só com eles e um ctx falso.
 const nao = () => { throw new Error('não devia rodar'); };
-const ctxFalso = (c: Partial<VerifyCtx>): VerifyCtx => ({ runChallenge: nao, runScript: nao, checkSyntax: nao, checkTypes: nao, runTela: nao, ...c });
+const ctxFalso = (c: Partial<VerifyCtx>): VerifyCtx => ({ runChallenge: nao, runScript: nao, checkSyntax: nao, checkTypes: nao, buildTela: nao, runTela: nao, ...c });
 function soCom(...exercises: Exercise[]): Conteudo {
   const c = structuredClone(CONTEUDO);
   const m = escrito(c, 'm01');
@@ -257,7 +257,7 @@ function comTela(): { c: Conteudo; ctx: VerifyCtx; telas: () => number } {
   let telas = 0;
   const nao = () => { throw new Error('não devia rodar no Node'); };
   const ctx: VerifyCtx = {
-    runChallenge: nao, runScript: nao, checkSyntax: nao, checkTypes: nao,
+    runChallenge: nao, runScript: nao, checkSyntax: nao, checkTypes: nao, buildTela: nao,
     async runTela({ arquivos }) {
       telas++;
       const pass = arquivos[0]!.codigo.includes('ok');

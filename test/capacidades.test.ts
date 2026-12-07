@@ -74,6 +74,21 @@ test('o aviso diz o que fazer: reiniciar o npm run dev ou instalar o que falta',
   ok(aviso.includes('a prévia de páginas'), aviso);
   ok(aviso.includes('`npm run dev`') && aviso.includes('`npm install`'), aviso);
 });
+// Tela e exemplo de página com React (ou Tailwind) passam pela montagem do servidor: um servidor de antes da Etapa 4
+// não a anuncia, e o cartão pede o reinício em vez de mostrar um iframe que não monta.
+test('tela e exemplo React ou Tailwind pedem a tela e a montagem', () => {
+  const telaReact: Exercise = { ...tela, stack: 'react' };
+  eq(capacidadesDe(telaReact), ['tela', 'build']);
+  eq(capacidadesDe({ ...telaReact, tailwind: true }), ['tela', 'build']);
+  eq(capacidadesDe({ ...tela, tailwind: true }), ['tela', 'build']);
+  eq(capacidadesDe({ ...exemploTela, stack: 'react' } as Exercise), ['tela', 'build']);
+  eq(capacidadesDe({ ...exemploTela, tailwind: true } as Exercise), ['tela', 'build']);
+  // as de HTML seguem só com a tela
+  eq(capacidadesDe({ ...tela, stack: 'html' }), ['tela']);
+  eq(capacidadesDe(exemploTela), ['tela']);
+  eq(faltamPara(telaReact, ['node', 'tsc', 'tela']), ['build']);
+  eq(faltamPara(tela, ['node', 'tsc', 'tela']), []);
+});
 test('o aviso diz o nome da montagem de React e Tailwind', () => {
   const aviso = avisoFalta(['tela', 'build']);
   ok(aviso.includes('a prévia de páginas, a montagem de React e Tailwind'), aviso);
