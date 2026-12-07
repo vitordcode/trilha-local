@@ -9,7 +9,7 @@ import { execLang } from '../../formats/types.ts';
 import { enquadrar, LARGURAS, type Enquadro, type Largura } from '../../tela/larguras.ts';
 import { exec } from '../api.ts';
 import type { ChallengeResult, ScriptResult } from '../api.ts';
-import { erroDoResultado } from './resultado.ts';
+import { erroDoResultado, textoDoFatal } from './resultado.ts';
 import { useTrilha } from '../store.tsx';
 
 /** Referências: título, link e, se houver, o termo para procurar com Ctrl+F na página. */
@@ -38,7 +38,8 @@ export function Logs({ logs }: { logs: string[] | undefined }) {
 /**
  * Resultado de um executor de testes: falha fatal, erros, x/y testes passando, lista e console.log. O erro de um teste
  * fica ao lado do nome; só o de "Tipos (tsc)" vai embaixo dele, um erro do tsc por linha (erroDoResultado). No fatal, o
- * stderr aparece em "Erros" (num desafio TS, ele começa pela seção "Tipos (tsc):").
+ * stderr aparece em "Erros" (num desafio TS, ele começa pela seção "Tipos (tsc):"), e o "Seu código não rodou:" só vem
+ * quando a falha é do código (textoDoFatal).
  */
 export function Resultados({ res }: { res: ChallengeResult }) {
   const resultados = res.results ?? [];
@@ -46,7 +47,7 @@ export function Resultados({ res }: { res: ChallengeResult }) {
   const todos = certos > 0 && certos === resultados.length;
   return (
     <>
-      {res.fatal && <p className="status bad">Seu código não rodou: {res.fatal}</p>}
+      {res.fatal && <p className="status bad">{textoDoFatal(res)}</p>}
       {res.stderr && res.stderr !== res.fatal && <div><span className="label">Erros</span><div className="logs">{res.stderr.slice(0, 4000)}</div></div>}
       {!res.fatal && (
         <>

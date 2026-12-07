@@ -10,8 +10,10 @@ export function capacidadesDe(ex: Exercise): Capability[] {
     if (ex.tela) return montada(ex) ? ['tela', 'build'] : ['tela'];
     if (ex.noExec) return [];
   }
-  // a tela React (ou com Tailwind) passa pela montagem do servidor: um servidor de antes da Etapa 4 não a tem
-  if (ex.type === 'tela' && montada(ex)) return ['tela', 'build'];
+  // a tela React (ou com Tailwind) passa pela montagem do servidor: um servidor de antes da Etapa 4 não a tem. Com
+  // tipos, os testes passam também pelo tsc: sem ele (o executável nativo que o npm install não trouxe), o cartão
+  // mostra o aviso logo de cara, como no desafio TS, em vez de um fatal só ao rodar os testes
+  if (ex.type === 'tela' && montada(ex)) return ex.tipos ? ['tela', 'build', 'tsc'] : ['tela', 'build'];
   const base = FORMAT_DEFS[ex.type].requires ?? [];
   // TS que roda no Node (desafio, exemplo, saída) pede também o tsc. O typescript é dependência do projeto: um
   // servidor com tsc é um servidor atual, e um de antes da Etapa 3 rodaria o TS como .mjs, com um SyntaxError e

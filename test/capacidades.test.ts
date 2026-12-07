@@ -89,6 +89,18 @@ test('tela e exemplo React ou Tailwind pedem a tela e a montagem', () => {
   eq(faltamPara(telaReact, ['node', 'tsc', 'tela']), ['build']);
   eq(faltamPara(tela, ['node', 'tsc', 'tela']), []);
 });
+// A tela com tipos: true passa os .ts e .tsx pelo tsc do servidor. Sem o tsc (o executável nativo que faltou no
+// npm install), o cartão mostra o aviso logo de cara, como no desafio TS, em vez de um fatal só ao rodar os testes.
+test('tela React com tipos pede também o tsc', () => {
+  const telaTipos: Exercise = { ...tela, stack: 'react', tipos: true, arquivos: [{ nome: 'main.tsx', starter: '', solucao: '' }] };
+  eq(capacidadesDe(telaTipos), ['tela', 'build', 'tsc']);
+  eq(faltamPara(telaTipos, ['node', 'tela', 'build']), ['tsc']);
+  eq(faltamPara(telaTipos, ['node', 'tela', 'build', 'tsc']), []);
+  ok(avisoFalta(faltamPara(telaTipos, ['node', 'tela', 'build'])).includes('o TypeScript'));
+  // sem tipos, nada muda
+  eq(capacidadesDe({ ...telaTipos, tipos: false }), ['tela', 'build']);
+  eq(capacidadesDe({ ...tela, stack: 'react' }), ['tela', 'build']);
+});
 test('o aviso diz o nome da montagem de React e Tailwind', () => {
   const aviso = avisoFalta(['tela', 'build']);
   ok(aviso.includes('a prévia de páginas, a montagem de React e Tailwind'), aviso);

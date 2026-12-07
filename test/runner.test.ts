@@ -756,8 +756,8 @@ test('checkTypes: null no código certo e os erros mapeados no errado', async ()
 });
 
 test('explicarErroTs: explicação para os erros mais comuns, e nada para os outros', () => {
-  // 2353, 2769, 2786 e 7031 vieram com as telas React (test/tela-tipos.test.ts, no texto real do tsc)
-  for (const codigo of [2322, 2345, 2339, 2741, 2367, 2531, 18047, 18048, 7006, 2578, 1294, 2307, 2304, 2554, 2344, 2835, 1484, 1064, 2552, 2551, 2355, 2366, 2693, 2488, 18046, 2571, 7053, 2536, 2749, 2305, 1361, 2677, 2353, 2769, 2786, 7031]) {
+  // 2353, 2769, 2786, 7031, 2561, 2739 e 2740 vieram com as telas React (test/tela-tipos.test.ts, no texto real do tsc)
+  for (const codigo of [2322, 2345, 2339, 2741, 2367, 2531, 18047, 18048, 7006, 2578, 1294, 2307, 2304, 2554, 2344, 2835, 1484, 1064, 2552, 2551, 2355, 2366, 2693, 2488, 18046, 2571, 7053, 2536, 2749, 2305, 1361, 2677, 2353, 2769, 2786, 7031, 2561, 2739, 2740]) {
     ok(explicarErroTs(codigo), `sem explicação para TS${codigo}`);
   }
   eq(explicarErroTs(1005), undefined);

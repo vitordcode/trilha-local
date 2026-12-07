@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { deepStrictEqual as eq } from 'node:assert/strict';
 import { TIPOS } from '../lib/tipos-tsc.js';
-import { erroDoResultado } from '../src/web/exercise/resultado.ts';
+import { erroDoResultado, textoDoFatal } from '../src/web/exercise/resultado.ts';
 
 // O que a lista de resultados (Resultados, em partes.tsx) mostra depois do nome de cada teste.
 
@@ -25,4 +25,20 @@ test('só o "Tipos (tsc)" põe os erros embaixo do nome, um por linha', () => {
   eq(erroDoResultado({ name: TIPOS, pass: true }), { aoLado: '' });
   // um teste do aluno com o mesmo jeito de erro, mas outro nome, fica como os outros
   eq(erroDoResultado({ name: 'Tipos', pass: false, error: 'a\nb' }), { aoLado: ' — a\nb' });
+});
+
+// O fatal do código do aluno vem com "Seu código não rodou:"; o da trilha (infra: o servidor que não respondeu, a
+// montagem que caiu, o tsc que falta ou passou do tempo, o Tailwind que passou do tempo) vem como está: a frase já diz
+// o que houve, e o prefixo culparia o código.
+test('textoDoFatal: o prefixo "Seu código não rodou:" só no fatal do aluno', () => {
+  eq(textoDoFatal({ fatal: 'ReferenceError: x is not defined', logs: [] }), 'Seu código não rodou: ReferenceError: x is not defined');
+  eq(textoDoFatal({ fatal: 'o projeto não montou: App.tsx:4:1 — erro de sintaxe: …', logs: [] }), 'Seu código não rodou: o projeto não montou: App.tsx:4:1 — erro de sintaxe: …');
+  for (const fatal of [
+    'O TypeScript (tsc) não está instalado: rode npm install na pasta da trilha.',
+    'Tempo esgotado (10 s) na conferência de tipos: o tsc não terminou. Tente de novo.',
+    'Tempo esgotado (10 s) na montagem do CSS: o Tailwind não terminou. Tente de novo.',
+    'Não consegui montar o projeto no servidor local (HTTP 500). Ele está rodando? Se a trilha acabou de ser atualizada, pare o npm run dev e rode de novo.',
+    'Não consegui falar com o servidor local (Failed to fetch). Ele está rodando?',
+  ]) eq(textoDoFatal({ fatal, infra: true, logs: [] }), fatal);
+  eq(textoDoFatal({ results: [], logs: [] }), undefined);
 });

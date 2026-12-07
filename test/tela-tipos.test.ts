@@ -191,6 +191,86 @@ test('um objeto no meio do JSX: TS2322 com ReactNode', async () => {
   eq(explicarErroReact({ codigo: 2322, mensagem: "Type 'Tarefa[]' is not assignable to type 'ReactNode'. Type 'Tarefa' is not assignable to type 'ReactNode'." }), explicarErroReact({ codigo: 2322, mensagem: "Type 'Tarefa' is not assignable to type 'ReactNode'." }));
 });
 
+// ── Fix round 1: os enganos clássicos, cada um com a explicação dele (texto real do tsc 7.0.2) ──
+const HTML_ATRIBUTO = 'essa tag não tem um atributo com esse nome: no JSX, os atributos usam os nomes do DOM, em camelCase (como className, htmlFor e onClick), e não os do HTML; confira o nome, e veja o que o tsc sugere, quando sugere (Did you mean …?)';
+const FUNCAO_NO_JSX = 'uma função não aparece na tela: para mostrar o que ela devolve, chame-a entre as chaves, com os parênteses (e os argumentos); se ela é um componente, use-a como tag, entre < e />';
+const ORIGEM_NEVER = 'quase sempre ele vem de um array criado vazio sem tipo, como o de useState([]), que vira never[]: diga o tipo dos itens, como em useState<Tarefa[]>([]). No default de um switch que confere todos os casos, ele quer dizer que sobrou um valor sem case';
+const pt = (onde: string, explicacao: string, codigo: number, mensagem: string) => `${onde} — ${explicacao} (TS${codigo}: ${mensagem})`;
+const comTag = (jsx: string) => `export default function App() {\n  return ${jsx};\n}\n`;
+
+test('um atributo que a tag do HTML não tem (class, for, onclick, um nome inventado, o viewbox do SVG): a explicação do nome, não a do valor', async () => {
+  const casos: [string, string, string, string][] = [
+    ['<div class="caixa">oi</div>', 'App.tsx:2:15', 'class', "Type '{ class: string; children: string; }' is not assignable to type 'DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>'. Property 'class' does not exist on type 'DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>'. Did you mean 'className'?"],
+    ['<label for="nome">Nome</label>', 'App.tsx:2:17', 'for', "Type '{ for: string; children: string; }' is not assignable to type 'DetailedHTMLProps<LabelHTMLAttributes<HTMLLabelElement>, HTMLLabelElement>'. Property 'for' does not exist on type 'DetailedHTMLProps<LabelHTMLAttributes<HTMLLabelElement>, HTMLLabelElement>'. Did you mean 'htmlFor'?"],
+    ['<button onclick={() => {}}>ok</button>', 'App.tsx:2:18', 'onclick', "Type '{ onclick: () => void; children: string; }' is not assignable to type 'DetailedHTMLProps<ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>'. Property 'onclick' does not exist on type 'DetailedHTMLProps<ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>'. Did you mean 'onClick'?"],
+    ['<input valor="x" />', 'App.tsx:2:17', 'valor', "Type '{ valor: string; }' is not assignable to type 'DetailedHTMLProps<InputHTMLAttributes<HTMLInputElement>, HTMLInputElement>'. Property 'valor' does not exist on type 'DetailedHTMLProps<InputHTMLAttributes<HTMLInputElement>, HTMLInputElement>'."],
+    ['<svg viewbox="0 0 10 10" />', 'App.tsx:2:15', 'viewbox', "Type '{ viewbox: string; }' is not assignable to type 'SVGProps<SVGSVGElement>'. Property 'viewbox' does not exist on type 'SVGProps<SVGSVGElement>'. Did you mean 'viewBox'?"],
+  ];
+  for (const [jsx, onde, , mensagem] of casos) eq(await tiposDe(tipar(comTag(jsx))), [pt(onde, HTML_ATRIBUTO, 2322, mensagem)], jsx);
+  // a explicação não entrega a resposta: o nome certo só vem quando o próprio tsc sugere (o value do <input valor>, não)
+  ok(!/\bvalue\b/.test(HTML_ATRIBUTO));
+  // o valor errado num atributo que existe continua com a explicação do valor
+  eq(await tiposDe(tipar(comTag('<img src={42} alt="" />'))), [linha('App.tsx:2:15', 2322, "Type 'number' is not assignable to type 'string'.", 'atributo')]);
+  ok(/valor dessa prop/.test(explicarErroReact({ codigo: 2322, mensagem: "Type 'number' is not assignable to type 'string'." }, 'atributo') ?? ''));
+});
+
+test('uma função no meio do JSX (sem chamar, ou um componente sem a tag): a explicação da função, não a do objeto', async () => {
+  const casos: [string, string, string][] = [
+    ['export default function App() {\n  const mostrar = () => <b>oi</b>;\n  return <p>{mostrar}</p>;\n}\n', 'App.tsx:3:14', "Type '() => React.JSX.Element' is not assignable to type 'ReactNode'."],
+    ["function saudacao() {\n  return 'oi';\n}\nexport default function App() {\n  return <p>{saudacao}</p>;\n}\n", 'App.tsx:5:14', "Type '() => string' is not assignable to type 'ReactNode'."],
+    ["import Item from './components/Item';\nexport default function App() {\n  return <ul>{Item}</ul>;\n}\n", 'App.tsx:3:15', "Type '({ tarefa }: ItemProps) => Element' is not assignable to type 'ReactNode'."],
+    ["export default function App() {\n  const nome = 'ana';\n  return <p>{nome.toUpperCase}</p>;\n}\n", 'App.tsx:3:14', "Type '() => string' is not assignable to type 'ReactNode'."],
+    ['export default function App() {\n  const somar = (a: number, b: number) => a + b;\n  return <p>{somar}</p>;\n}\n', 'App.tsx:3:14', "Type '(a: number, b: number) => number' is not assignable to type 'ReactNode'."],
+  ];
+  for (const [app, onde, mensagem] of casos) eq(await tiposDe(tipar(app)), [pt(onde, FUNCAO_NO_JSX, 2322, mensagem)], app);
+  // a função opcional (a prop de callback com ?): a mensagem desce até a função, e a explicação vem dela
+  const opcional = 'function Cartao({ aoClicar }: { aoClicar?: () => void }) {\n  return <p>{aoClicar}</p>;\n}\nexport default function App() {\n  return <Cartao />;\n}\n';
+  eq(await tiposDe(tipar(opcional)), [pt('App.tsx:2:13', FUNCAO_NO_JSX, 2322, "Type '(() => void) | undefined' is not assignable to type 'ReactNode'. Type '() => void' is not assignable to type 'ReactNode'.")]);
+  // o objeto continua com a explicação do objeto, mesmo num tipo que começa por parêntese
+  const OBJETO = 'esse valor não pode aparecer no JSX, porque um objeto não vira texto na tela: mostre um campo dele (como {tarefa.titulo}), ou transforme a lista em elementos com map';
+  const mista = "export default function App() {\n  const itens = ['a', { titulo: 'b' }];\n  return <ul>{itens}</ul>;\n}\n";
+  eq(await tiposDe(tipar(mista)), [pt('App.tsx:3:14', OBJETO, 2322, "Type '(string | { titulo: string; })[]' is not assignable to type 'ReactNode'. Type '(string | { titulo: string; })[]' is not assignable to type 'Iterable<ReactNode>'. The types returned by '[Symbol.iterator]().next(...)' are incompatible between these types. Type 'IteratorResult<string | { titulo: string; }, undefined>' is not assignable to type 'IteratorResult<ReactNode, any>'. Type 'IteratorYieldResult<string | { titulo: string; }>' is not assignable to type 'IteratorResult<ReactNode, any>'. Type 'IteratorYieldResult<string | { titulo: string; }>' is not assignable to type 'IteratorYieldResult<ReactNode>'. Type 'string | { titulo: string; }' is not assignable to type 'ReactNode'. Type '{ titulo: string; }' is not assignable to type 'ReactNode'.")]);
+  ok(/tarefa\.titulo/.test(explicarErroReact({ codigo: 2322, mensagem: "Type '{ titulo: string; }' is not assignable to type 'ReactNode'." }) ?? ''));
+});
+
+test('o never: o campo de um item de useState([]) (TS2339) e o default de um switch completo, cada causa na explicação', async () => {
+  const map = "import { useState } from 'react';\nexport default function App() {\n  const [tarefas] = useState([]);\n  return <ul>{tarefas.map((t) => <li key={t.id}>{t.titulo}</li>)}</ul>;\n}\n";
+  eq(await tiposDe(tipar(map)), [
+    pt('App.tsx:4:45', `o valor é do tipo never, que não tem campos: ${ORIGEM_NEVER}`, 2339, "Property 'id' does not exist on type 'never'."),
+    pt('App.tsx:4:52', `o valor é do tipo never, que não tem campos: ${ORIGEM_NEVER}`, 2339, "Property 'titulo' does not exist on type 'never'."),
+  ]);
+  const sw = "type S = 'a' | 'b';\nfunction rotulo(s: S): string {\n  switch (s) {\n    case 'a': return 'A';\n    default: { const nunca: never = s; return nunca; }\n  }\n}\nexport default function App() {\n  return <p>{rotulo('a')}</p>;\n}\n";
+  eq(await tiposDe(tipar(sw)), [pt('App.tsx:5:22', `nada cabe no tipo never: ${ORIGEM_NEVER}`, 2322, `Type '"b"' is not assignable to type 'never'.`)]);
+  // um 2339 qualquer continua com a explicação de sempre
+  eq(explicarErroReact({ codigo: 2339, mensagem: "Property 'nome' does not exist on type 'Tarefa'." }), explicarErroTs(2339));
+});
+
+test('TS2561 (o campo com o nome quase certo) e TS2739/TS2740 (faltam vários campos, ou várias props)', async () => {
+  const T2561 = 'o objeto tem um campo que o tipo não declara, e o nome parece um erro de digitação: confira o nome que o tsc sugere (Did you mean to write …?)';
+  const T2739 = 'faltam propriedades obrigatórias no objeto: a mensagem do tsc lista quais';
+  const T2740 = 'faltam propriedades obrigatórias no objeto: a mensagem do tsc lista as primeiras e conta as outras (and … more)';
+  const PROPS = 'faltam props obrigatórias do componente: passe-as na tag (a mensagem do tsc lista quais), ou, se alguma pode faltar, deixe-a opcional na interface das props (nome?: tipo)';
+  eq(explicarErroTs(2561), T2561);
+  eq(explicarErroTs(2739), T2739);
+  eq(explicarErroTs(2740), T2740);
+  eq(await tiposDe(tipar(comTag("<p style={{ colour: 'red' }}>oi</p>"))), [
+    pt('App.tsx:2:22', T2561, 2561, "Object literal may only specify known properties, but 'colour' does not exist in type 'Properties<string | number, string & {}>'. Did you mean to write 'color'?"),
+  ]);
+  const objeto = "import type { Tarefa } from './components/Item';\nexport const t: Tarefa = { titlo: 'a' };\nexport default function App() {\n  return <p>{t.titulo}</p>;\n}\n";
+  eq(await tiposDe(tipar(objeto)), [pt('App.tsx:2:28', T2561, 2561, "Object literal may only specify known properties, but 'titlo' does not exist in type 'Tarefa'. Did you mean to write 'titulo'?")]);
+  const cartao = arq('components/Cartao.tsx', 'export interface CartaoProps { titulo: string; texto: string }\nexport default function Cartao({ titulo, texto }: CartaoProps) {\n  return <section><h2>{titulo}</h2><p>{texto}</p></section>;\n}\n');
+  const semProps = "import Cartao, { type CartaoProps } from './components/Cartao';\nexport const vazio: CartaoProps = {};\nexport default function App() {\n  return <main><Cartao /></main>;\n}\n";
+  eq(await tiposDe(tipar(semProps, [cartao])), [
+    pt('App.tsx:2:14', T2739, 2739, "Type '{}' is missing the following properties from type 'CartaoProps': titulo, texto"),
+    pt('App.tsx:4:17', PROPS, 2739, "Type '{}' is missing the following properties from type 'CartaoProps': titulo, texto"),
+  ]);
+  const grande = "interface P { a: number; b: number; c: number; d: number; e: number; f: number }\nexport const g: P = {};\nfunction Grande(p: P) {\n  return <p>{p.a}</p>;\n}\nexport default function App() {\n  return <Grande />;\n}\n";
+  eq(await tiposDe(tipar(grande)), [
+    pt('App.tsx:2:14', T2740, 2740, "Type '{}' is missing the following properties from type 'P': a, b, c, d, and 2 more."),
+    pt('App.tsx:7:11', PROPS, 2740, "Type '{}' is missing the following properties from type 'P': a, b, c, d, and 2 more."),
+  ]);
+});
+
 test('o evento com o tipo errado no onChange: TS2322 no nome da prop, com o resto da mensagem do tsc junto', async () => {
   const app = "import { useState } from 'react';\n\nexport default function App() {\n  const [texto, setTexto] = useState('');\n  return <input value={texto} onChange={(e: string) => setTexto(e)} />;\n}\n";
   eq(await tiposDe(tipar(app)), [linha('App.tsx:5:31', 2322, "Type '(e: string) => void' is not assignable to type 'ChangeEventHandler<HTMLInputElement, HTMLInputElement>'. Types of parameters 'e' and 'event' are incompatible. Type 'ChangeEvent<HTMLInputElement, HTMLInputElement>' is not assignable to type 'string'.", 'atributo')]);
@@ -316,6 +396,14 @@ test('import type, export type, import() nos tipos e import x = require() de for
     eq((await tipar(CERTO, [arq('components/solto.ts', solto)])).erros, [
       recusa('components/solto.ts', solto, "'../../../lib/runner.js'", "o import de '../../../lib/runner.js'", SAI, '../../../lib/runner.js'),
     ]);
+    // o import() com um template sem ${} (o tsc o segue como um texto): o erro com a posição da crase
+    const template = 'export const m = import(`../../../lib/runner.js`);\nexport type R = Awaited<typeof m>;\n';
+    eq((await tipar(CERTO, [arq('components/solto.ts', template)])).erros, [
+      recusa('components/solto.ts', template, '`../../../lib/runner.js`', "o import de '../../../lib/runner.js'", SAI, '../../../lib/runner.js'),
+    ]);
+    // com ${}, o caminho só existe quando o código roda: o tsc não segue, e não há o que conferir antes
+    const montado = "const pasta = 'x';\nexport const m = import(`./${pasta}.js`);\n";
+    eq((await tipar(CERTO, [arq('components/solto.ts', montado)])).erros, []);
   });
 });
 
