@@ -109,14 +109,14 @@ test('Origin null é recusado', async () => {
 
 test('health lista as capacidades', async () => {
   const h = (await (await fetch(`${base}/api/health`)).json()) as { capacidades: string[] };
-  eq(h.capacidades, ['node', 'tsc', 'tela']);
+  eq(h.capacidades, ['node', 'tsc', 'tela', 'build']);
 });
 
 test('sem o tsc instalado, health não lista tsc', async () => {
   const outro = await subir({ TRILHA_DATA: path.join(dir, 'sem-tsc.json'), TRILHA_TSC: path.join(dir, 'nao-existe', 'tsc') });
   try {
     const h = (await (await fetch(`${outro.base}/api/health`)).json()) as { capacidades: string[] };
-    eq(h.capacidades, ['node', 'tela']);
+    eq(h.capacidades, ['node', 'tela', 'build']);
   } finally {
     outro.child.kill();
   }
@@ -140,6 +140,50 @@ test('/api/exec com lang ts roda main.ts', async () => {
   eq(r.status, 200);
   const s = (await r.json()) as { stdout: string; exitCode: number };
   eq([s.exitCode, s.stdout], [0, 'ts\n']);
+});
+
+function montar(corpo: unknown, cabecalhos: Record<string, string> = { 'x-trilha': '1' }) {
+  return fetch(`${base}/api/tela/build`, { method: 'POST', headers: { 'content-type': 'application/json', ...cabecalhos }, body: JSON.stringify(corpo) });
+}
+const PEDIDO = {
+  arquivos: [
+    { nome: 'main.jsx', codigo: "import { createRoot } from 'react-dom/client';\nimport App from './App';\ncreateRoot(document.getElementById('root')).render(<App />);\n" },
+    { nome: 'App.jsx', codigo: 'export default function App() { return <p>oi</p>; }\n' },
+  ],
+  entrada: 'main.jsx',
+};
+
+test('POST /api/tela/build sem x-trilha → 403', async () => {
+  eq((await montar(PEDIDO, {})).status, 403);
+});
+
+test('POST /api/tela/build com o pedido fora da forma → 422 em português', async () => {
+  const semArquivos = await montar({ entrada: 'main.jsx' });
+  eq(semArquivos.status, 422);
+  eq(((await semArquivos.json()) as { erro: string }).erro, 'Envie arquivos como uma lista de { nome, codigo }.');
+  const nome = await montar({ ...PEDIDO, arquivos: [{ nome: '../x.jsx', codigo: '' }], entrada: '../x.jsx' });
+  eq(nome.status, 422);
+  ok(((await nome.json()) as { erro: string }).erro.startsWith('Nome de arquivo inválido: ../x.jsx.'));
+  eq((await montar({ ...PEDIDO, tipos: 'sim' })).status, 422);
+});
+
+test('POST /api/tela/build monta: 200 com o js, e o erro de montagem também é 200', async () => {
+  const r = await montar(PEDIDO);
+  eq(r.status, 200);
+  const ok200 = (await r.json()) as { js: string; css: string; erros: string[] };
+  eq([ok200.erros, ok200.css], [[], '']);
+  ok(ok200.js.includes('from "react-dom/client"'), ok200.js);
+  const ruim = await montar({ ...PEDIDO, arquivos: [{ nome: 'main.jsx', codigo: "import _ from 'lodash';\n" }] });
+  eq(ruim.status, 200);
+  eq(((await ruim.json()) as { erros: string[] }).erros, ["main.jsx:1:15 — o import de 'lodash' não é permitido: só dá para importar os seus arquivos e o react (Could not resolve 'lodash' in main.jsx)"]);
+});
+
+test('/sandbox/vendor/react.js com CORS aberto', async () => {
+  const r = await fetch(`${base}/sandbox/vendor/react.js`);
+  eq(r.status, 200);
+  eq(r.headers.get('access-control-allow-origin'), '*');
+  eq(r.headers.get('content-type'), 'text/javascript; charset=utf-8');
+  ok((await r.text()).includes('useState'));
 });
 
 test('/sandbox/harness.js com CORS aberto', async () => {

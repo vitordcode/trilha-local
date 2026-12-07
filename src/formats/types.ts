@@ -1,7 +1,7 @@
 import type { ChallengeResult, ScriptResult } from '../../lib/runner.d.ts';
 import type { ArquivoTela } from '../tela/documento.ts';
 
-export type Capability = 'node' | 'tsc' | 'tela' | 'vitest' | 'oficina';
+export type Capability = 'node' | 'tsc' | 'tela' | 'build' | 'vitest' | 'oficina';
 
 export interface ExBase {
   id: string;

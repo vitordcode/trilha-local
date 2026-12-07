@@ -33,7 +33,8 @@ export function faltamPara(ex: Exercise, capacidades: readonly Capability[] | nu
 }
 
 const NOME_CAPACIDADE: Record<Capability, string> = {
-  node: 'o Node', tela: 'a prévia de páginas', tsc: 'o TypeScript', vitest: 'o Vitest', oficina: 'as oficinas',
+  node: 'o Node', tela: 'a prévia de páginas', build: 'a montagem de React e Tailwind', tsc: 'o TypeScript', vitest: 'o Vitest',
+  oficina: 'as oficinas',
 };
 
 /** O aviso do cartão quando falta capacidade, com o que fazer. */

@@ -7,6 +7,7 @@ import { constants as fsConstants, createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import { limparSobras, runChallenge, runScript, tscDisponivel } from './lib/runner.js';
+import { buildDisponivel, construirTela, problemaNoPedido } from './lib/tela/build.js';
 import { arquivoSandbox } from './lib/tela/sandbox.js';
 
 // 22.18 é a primeira versão que roda .ts sem flag (o conteúdo e o verificador são TypeScript).
@@ -189,8 +190,8 @@ async function handle(req, res) {
     case 'GET /api/health':
       return sendJson(res, 200, {
         ok: true, node: process.version, platform: process.platform, dataFile: path.relative(ROOT, DATA_FILE),
-        // tsc: os desafios em TypeScript (o typescript do node_modules)
-        capacidades: ['node', ...(tscDisponivel() ? ['tsc'] : []), 'tela'],
+        // tsc: os desafios em TypeScript (o typescript do node_modules); build: as telas React e Tailwind
+        capacidades: ['node', ...(tscDisponivel() ? ['tsc'] : []), 'tela', ...(buildDisponivel() ? ['build'] : [])],
       });
     case 'GET /api/progress':
       return sendJson(res, 200, { state: await loadProgress() });
@@ -208,6 +209,13 @@ async function handle(req, res) {
       if (files !== undefined && !textos) throw new HttpError(422, 'Envie files como { nome: conteúdo }');
       if (lang !== undefined && lang !== 'js' && lang !== 'ts') throw new HttpError(422, "Envie lang 'js' ou 'ts'");
       return sendJson(res, 200, await limited(() => runChallenge({ code, tests, files, lang })));
+    }
+    case 'POST /api/tela/build': {
+      const pedido = await readJson(req);
+      const problema = problemaNoPedido(pedido);
+      if (problema) throw new HttpError(422, problema);
+      const { arquivos, entrada, tailwind, tipos } = pedido;
+      return sendJson(res, 200, await limited(() => construirTela({ arquivos: arquivos.map(({ nome, codigo }) => ({ nome, codigo })), entrada, tailwind, tipos })));
     }
     case 'POST /api/exec': {
       const { code, lang, args, env, files } = await readJson(req);

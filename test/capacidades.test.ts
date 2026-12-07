@@ -74,3 +74,7 @@ test('o aviso diz o que fazer: reiniciar o npm run dev ou instalar o que falta',
   ok(aviso.includes('a prévia de páginas'), aviso);
   ok(aviso.includes('`npm run dev`') && aviso.includes('`npm install`'), aviso);
 });
+test('o aviso diz o nome da montagem de React e Tailwind', () => {
+  const aviso = avisoFalta(['tela', 'build']);
+  ok(aviso.includes('a prévia de páginas, a montagem de React e Tailwind'), aviso);
+});

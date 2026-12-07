@@ -66,6 +66,10 @@ export function explicarErroTs(codigo: number): string | undefined;
 /** O tsc do projeto está instalado (node_modules/typescript, com o executável nativo @typescript/typescript-<plataforma>-<arquitetura>)? */
 export function tscDisponivel(): boolean;
 export const RUNS_DIR: string;
+/** Roda `fn` numa pasta de execução nova em .runs/ (com a subpasta .tmp), apagada no fim, mesmo com erro. */
+export function withRunDir<T>(fn: (dir: string) => Promise<T>): Promise<T>;
+/** Grava os pares [nome, conteúdo] em `dir`, criando as subpastas; um nome que sairia de `dir` lança um erro. */
+export function gravarNaPasta(dir: string, arquivos: Iterable<[string, string]>): Promise<void>;
 /**
  * Troca as posições `arquivo:linha[:coluna]` do desafio juntado pelas do arquivo de quem escreveu (cru ou como URL
  * com %). O que fica fora dos `trechos` vira `fora` (padrão trilha.mjs).
