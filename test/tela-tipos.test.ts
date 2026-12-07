@@ -10,7 +10,7 @@ import path from 'node:path';
 import type { ChallengeResult } from '../lib/runner.d.ts';
 import { RUNS_DIR, explicarErroTs } from '../lib/runner.js';
 import { construirTela, type ArquivoBuild, type PedidoBuild, type ResultadoBuild } from '../lib/tela/build.js';
-import { conferirTsx, explicarErroReact } from '../lib/tela/tipos.js';
+import { conferirTsx, explicarErroReact, tiposNoTsc } from '../lib/tela/tipos.js';
 import { TIPOS } from '../lib/tipos-tsc.js';
 import { desfecho } from '../src/formats/desafio/desfecho.ts';
 import { comTipos, montar } from '../src/tela/montagem.ts';
@@ -242,17 +242,153 @@ test('uma tela com tipos sem nenhum .ts ou .tsx: tipos vazio, sem chamar o tsc',
   });
 });
 
-test('o tsc que falta, que quebra ou que passa de 10 s: infra (falha da trilha), sem js e sem tipos', async () => {
+test('o tsc que falta, que quebra ou que passa do tempo: infra (falha da trilha), sem js e sem tipos', async () => {
   await comTsc(path.join(tmpdir(), 'nao-existe-' + randomUUID(), 'tsc'), async () => {
     eq(await tipar(CERTO), { js: '', css: '', erros: [], infra: 'O TypeScript (tsc) não está instalado: rode npm install na pasta da trilha.' });
   });
   await comTsc(path.join(import.meta.dirname, 'fixtures', 'tsc-quebrado.ts'), async () => {
     eq(await tipar(CERTO), { js: '', css: '', erros: [], infra: 'Não consegui conferir os tipos com o tsc: Error: o tsc quebrou' });
   });
+  // TRILHA_LIMITE_TSC_MS (lido a cada conferência) troca os 10 s, como o TRILHA_LIMITE_TAILWIND_MS
   await comTsc(path.join(import.meta.dirname, 'fixtures', 'tsc-lento.ts'), async () => {
-    const t0 = performance.now();
-    eq(await tipar(CERTO), { js: '', css: '', erros: [], infra: 'Tempo esgotado (10 s) na conferência de tipos: o tsc não terminou. Tente de novo.' });
-    ok(performance.now() - t0 < 13_000);
+    process.env.TRILHA_LIMITE_TSC_MS = '150';
+    try {
+      const t0 = performance.now();
+      eq(await tipar(CERTO), { js: '', css: '', erros: [], infra: 'Tempo esgotado (150 ms) na conferência de tipos: o tsc não terminou. Tente de novo.' });
+      ok(performance.now() - t0 < 1000, `${performance.now() - t0} ms`);
+    } finally {
+      delete process.env.TRILHA_LIMITE_TSC_MS;
+    }
+  });
+  // e o limite volta a ser o normal
+  eq(await tiposDe(tipar(CERTO)), []);
+});
+
+// ── Só os arquivos do exercício e os tipos do React ──
+// O rolldown apaga o import type sem resolver, e o tsc o seguiria até um arquivo de fora. Duas camadas, como o
+// Tailwind na montagem: antes do tsc, cada referência que só ele segue passa pelas regras dos imports da montagem (o
+// erro sai com a posição); depois, tudo o que o tsc leu tem de estar na pasta da execução, nos tipos do React
+// (@types/react, @types/react-dom e o csstype) ou nas libs do TypeScript. Senão, nenhuma linha do tsc chega ao aluno.
+const ROOT = path.resolve(import.meta.dirname, '..');
+const SO_REACT = 'só dá para importar os seus arquivos e o react';
+const LEU_DE_FORA = "A conferência de tipos parou: o tsc leu um arquivo de fora do exercício. Os tipos só podem vir dos seus arquivos e do react: confira os import type, os import('…') dentro dos tipos e os /// <reference>.";
+// "App.tsx:L:C" do começo de `trecho` (o texto entre aspas, com a aspa) no código
+function onde(nome: string, codigo: string, trecho: string): string {
+  const i = codigo.indexOf(trecho);
+  ok(i >= 0, trecho);
+  const antes = codigo.slice(0, i);
+  return `${nome}:${antes.split('\n').length}:${i - antes.lastIndexOf('\n')}`;
+}
+const recusa = (nome: string, codigo: string, trecho: string, oQue: string, porque: string, especificador: string) =>
+  `${onde(nome, codigo, trecho)} — ${oQue} ${porque} (Could not resolve '${especificador}' in ${nome})`;
+const SAI = `sai da pasta do exercício: ${SO_REACT}`;
+const NAO_PERMITIDO = `não é permitido: ${SO_REACT}`;
+const comApp = (linha: string) => `${linha}\nexport default function App() {\n  return <p>oi</p>;\n}\n`;
+
+test('import type, export type, import() nos tipos e import x = require() de fora: o erro da montagem, com a posição, sem rodar o tsc', async () => {
+  const casos: [string, string][] = [
+    ["import type { ResultadoBuild } from '../../lib/tela/build.js';", '../../lib/tela/build.js'],
+    ["import type { ResultadoBuild } from '../../lib/tela/build.d.ts';", '../../lib/tela/build.d.ts'],
+    ["import type { VerifyCtx } from '../../src/formats/types.ts';", '../../src/formats/types.ts'],
+    ["import type { ResultadoBuild } from '../../../../lib/tela/build.js';", '../../../../lib/tela/build.js'],
+    ["import { type ResultadoBuild } from '../../lib/tela/build.js';", '../../lib/tela/build.js'],
+    ["export type { ResultadoBuild } from '../../lib/tela/build.js';", '../../lib/tela/build.js'],
+    ["export type * from '../../lib/tela/build.js';", '../../lib/tela/build.js'],
+    ["type T = import('../../lib/runner.js').ChallengeResult;", '../../lib/runner.js'],
+    ["type T = typeof import('../../lib/runner-ts.js');", '../../lib/runner-ts.js'],
+    ["import type R = require('../../lib/runner.js');", '../../lib/runner.js'],
+    ["declare module '../../lib/runner.js' { interface ChallengeResult { x: 1 } }", '../../lib/runner.js'],
+  ];
+  // sem um tsc instalado: a recusa vem antes dele
+  await comTsc(path.join(tmpdir(), 'nao-existe-' + randomUUID(), 'tsc'), async () => {
+    for (const [linha, especificador] of casos) {
+      const app = comApp(linha);
+      eq(await tipar(app), { js: '', css: '', erros: [recusa('App.tsx', app, `'${especificador}'`, `o import de '${especificador}'`, SAI, especificador)] }, linha);
+    }
+    // o caminho absoluto e um pacote que não é o React
+    const absoluto = `${ROOT}/lib/tela/build.js`;
+    for (const especificador of [absoluto, 'csstype', '@types/react']) {
+      const app = comApp(`import type { X } from '${especificador}';`);
+      eq((await tipar(app)).erros, [recusa('App.tsx', app, `'${especificador}'`, `o import de '${especificador}'`, NAO_PERMITIDO, especificador)], especificador);
+    }
+    // num arquivo que a montagem nem alcança (o tsc confere todos os .ts e .tsx da pasta), e numa pasta
+    const solto = "import type { ChallengeResult } from '../../../lib/runner.js';\nexport type R = ChallengeResult;\n";
+    eq((await tipar(CERTO, [arq('components/solto.ts', solto)])).erros, [
+      recusa('components/solto.ts', solto, "'../../../lib/runner.js'", "o import de '../../../lib/runner.js'", SAI, '../../../lib/runner.js'),
+    ]);
+  });
+});
+
+test('/// <reference path> e <reference types>, e o @jsxImportSource: as mesmas regras; <reference lib> vale', async () => {
+  await comTsc(path.join(tmpdir(), 'nao-existe-' + randomUUID(), 'tsc'), async () => {
+    const path1 = '/// <reference path="../../lib/tela/build.d.ts" />';
+    let app = comApp(path1);
+    eq((await tipar(app)).erros, [recusa('App.tsx', app, '"../../lib/tela/build.d.ts"', `o ${path1}`, SAI, '../../lib/tela/build.d.ts')]);
+    const absoluto = `/// <reference path="${ROOT}/lib/tela/build.d.ts" />`;
+    app = comApp(absoluto);
+    eq((await tipar(app)).erros, [recusa('App.tsx', app, `"${ROOT}/lib/tela/build.d.ts"`, `o ${absoluto}`, NAO_PERMITIDO, `${ROOT}/lib/tela/build.d.ts`)]);
+    const node = '/// <reference types="node" />';
+    app = comApp(node);
+    eq((await tipar(app)).erros, [recusa('App.tsx', app, '"node"', `o ${node}`, NAO_PERMITIDO, 'node')]);
+    // o path sem ./ também conta a partir da pasta do arquivo
+    const semPonto = '/// <reference path="nao-existe.d.ts" />';
+    app = comApp(semPonto);
+    eq((await tipar(app)).erros, [`${onde('App.tsx', app, '"nao-existe.d.ts"')} — o ${semPonto} não achou o arquivo: confira o nome e a pasta, contando a partir da pasta de App.tsx (Could not resolve './nao-existe.d.ts' in App.tsx)`]);
+    // um .tsx sem JSX (a montagem não gera o import do runtime) com outro @jsxImportSource
+    const pragma = '/** @jsxImportSource preact */\nexport const n = 1;\n';
+    eq((await tipar(CERTO, [arq('extra.tsx', pragma)])).erros, [
+      recusa('extra.tsx', pragma, 'preact', 'o @jsxImportSource preact', NAO_PERMITIDO, 'preact/jsx-runtime'),
+    ]);
+  });
+  // o que vale: os tipos do React, os arquivos do aluno e as libs do TypeScript
+  const valem = [
+    "import type { ReactNode } from 'react';\nexport const r: ReactNode = null;",
+    "import type { Root } from 'react-dom/client';\nexport let raiz: Root | undefined;",
+    "import type { Tarefa } from './components/Item';\nexport const t: Tarefa = { titulo: 'a' };",
+    "export type T = import('./components/Item').Tarefa;",
+    '/// <reference lib="es2024" />',
+    '/// <reference types="react" />',
+    '/// <reference path="components/Item.tsx" />',
+    '/** @jsxImportSource react */',
+  ];
+  for (const linha of valem) eq(await tiposDe(tipar(comApp(linha))), [], linha);
+});
+
+test('depois do tsc: o que ele leu fora da pasta, dos tipos do React e das libs do TypeScript para tudo, sem nenhuma linha do tsc', async () => {
+  // tiposNoTsc é a conferência sem a primeira camada: o tsc segue as referências, e só a lista do que ele leu barra
+  const deFora = [
+    "import type { ResultadoBuild } from '../../lib/tela/build.js';\nexport const r: ResultadoBuild = 1;",
+    "import type { ResultadoBuild } from '../../lib/tela/build.d.ts';\nexport const r: ResultadoBuild = 1;",
+    "import type { VerifyCtx } from '../../src/formats/types.ts';\nexport const r: VerifyCtx = 1;",
+    `import type { ResultadoBuild } from '${ROOT}/lib/tela/build.js';\nexport const r: ResultadoBuild = 1;`,
+    "type T = import('../../lib/runner.js').ChallengeResult;\nexport const r: T = 1;",
+    '/// <reference path="../../lib/tela/build.d.ts" />\nexport const r: number = 1;',
+    '/// <reference types="node" />\nexport const r: NodeJS.Process = 1;',
+    // sem a barreira, o tsc diria "Property 'x' is missing in type '{ logs: never[]; }' but required in type 'ChallengeResult'"
+    "import type { ChallengeResult } from '../../lib/runner.js';\ndeclare module '../../lib/runner.js' { interface ChallengeResult { x: 1 } }\nexport const r: ChallengeResult = { logs: [] };",
+  ];
+  const nome = `Fora${process.pid}${Date.now()}.tsx`;
+  for (const app of deFora) {
+    const r = await tiposNoTsc([arq(nome, app)]);
+    eq(r, { erros: [LEU_DE_FORA] }, app);
+    // nem caminho da máquina, nem texto dos tipos de fora
+    ok(!JSON.stringify(r).includes(ROOT) && !/ResultadoBuild|ChallengeResult|VerifyCtx|NodeJS/.test(JSON.stringify(r)), JSON.stringify(r));
+  }
+  // o declare module '…' sozinho não lê nada: o tsc 7.0.2 só aumenta um módulo que já está no programa (TS2664)
+  const aumento = "declare module '../../lib/runner.js' { interface ChallengeResult { x: 1 } }\nexport {};";
+  eq(await tiposNoTsc([arq(nome, aumento)]), { tipos: [`${nome}:1:16 — TS2664: Invalid module name in augmentation, module '../../lib/runner.js' cannot be found.`] });
+  // o projeto com o React (react, react-dom/client, csstype) e as libs do TypeScript passa
+  eq(await tiposNoTsc(projeto(CERTO)), { tipos: [] });
+  // e nada sobra em .runs/
+  for (const pasta of await readdir(RUNS_DIR).catch(() => [])) {
+    const dentro = await readdir(path.join(RUNS_DIR, pasta), { recursive: true }).catch((): string[] => []);
+    ok(!dentro.includes(nome), `sobrou ${pasta}`);
+  }
+});
+
+test('a saída do tsc que passa do limite de leitura: a lista do que ele leu pode ter ficado de fora, então para tudo', async () => {
+  await comTsc(path.join(import.meta.dirname, 'fixtures', 'tsc-falante.ts'), async () => {
+    eq(await tipar(CERTO), { js: '', css: '', erros: ['A conferência de tipos parou: o tsc achou erros demais para a trilha mostrar (a saída dele passou de 200 KB). Corrija os primeiros erros do arquivo e rode de novo.'] });
   });
 });
 

@@ -124,6 +124,29 @@ test('m06 continua isento', () => {
   eq(verificarEstrutura(CONTEUDO).filter((p) => p.id === 'm06'), []);
 });
 
+// lang 'jsx' e 'tsx': a lacuna confere o trecho com o React, e o quiz só colore o código. O desafio, a saída e o
+// exemplo rodariam o código como JS, e a tela não usa o lang (cada arquivo vale pela extensão).
+test('lang jsx ou tsx só numa lacuna ou num quiz', () => {
+  const c = structuredClone(CONTEUDO);
+  const todos = c.modulos.flatMap((m) => (m.planned ? [] : m.lessons.flatMap((l) => l.exercises)));
+  const um = (tipo: Exercise['type']) => todos.find((e) => e.type === tipo)!;
+  const marcados: [Exercise, 'jsx' | 'tsx'][] = [
+    [um('desafio'), 'jsx'], [um('saida'), 'tsx'], [um('exemplo'), 'jsx'], [um('tela'), 'tsx'], [um('lacuna'), 'jsx'], [um('quiz'), 'tsx'],
+  ];
+  for (const [ex, lang] of marcados) ex.lang = lang;
+  const problemas = verificarEstrutura(c);
+  const de = (ex: Exercise) => problemas.filter((p) => p.id === ex.id).map((p) => p.msg);
+  eq(de(um('desafio')), ["lang 'jsx' só vale numa lacuna ou num quiz: num exercício desafio, o código rodaria como JS"]);
+  eq(de(um('saida')), ["lang 'tsx' só vale numa lacuna ou num quiz: num exercício saida, o código rodaria como JS"]);
+  eq(de(um('exemplo')), ["lang 'jsx' só vale numa lacuna ou num quiz: num exercício exemplo, o código rodaria como JS"]);
+  eq(de(um('tela')), ["lang 'tsx' só vale numa lacuna ou num quiz: numa tela, cada arquivo vale pela extensão (.jsx, .tsx)"]);
+  eq(de(um('lacuna')), []);
+  eq(de(um('quiz')), []);
+  // os outros lang continuam valendo onde já valiam
+  um('desafio').lang = 'ts';
+  eq(verificarEstrutura(c).filter((p) => p.id === um('desafio').id), []);
+});
+
 // Execução: lacunas de CSS e HTML e o exemplo com prévia, num m01 só com eles e um ctx falso.
 const nao = () => { throw new Error('não devia rodar'); };
 const ctxFalso = (c: Partial<VerifyCtx>): VerifyCtx => ({ runChallenge: nao, runScript: nao, checkSyntax: nao, checkTypes: nao, buildTela: nao, runTela: nao, ...c });

@@ -14,7 +14,11 @@ export interface ResultadoBuild {
   js: string;
   /** O CSS importado pelo JS, na ordem em que os módulos rodam; com tailwind, já compilado. '' quando há erros. */
   css: string;
-  /** "App.jsx:4:10 — <explicação em português> (<mensagem original>)"; [] quando montou. Erros do código do aluno. */
+  /**
+   * "App.jsx:4:10 — <explicação em português> (<mensagem original>)"; [] quando montou. Erros do código do aluno. Com
+   * `tipos`, também a referência de tipo que sai do exercício (import type, import() nos tipos, /// <reference>…), ou
+   * o aviso de que o tsc leu um arquivo de fora: aí nenhuma linha do tsc vem.
+   */
   erros: string[];
   /**
    * Só com `tipos`, e só quando montou: as linhas de "Tipos (tsc)", como no desafio TS ("App.tsx:4:15 — <explicação>

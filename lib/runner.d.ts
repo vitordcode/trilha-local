@@ -73,10 +73,19 @@ export function gravarNaPasta(dir: string, arquivos: Iterable<[string, string]>)
 /** Um erro do tsc, lido da saída `arquivo(L,C): error TSnnnn: mensagem` (as linhas de detalhe entram na mensagem). */
 export interface ErroTsc { arquivo: string | null; linha: number; coluna: number; codigo: number; mensagem: string }
 /**
- * Roda o tsc do projeto em `dir` (com o tsconfig.json de lá), até 10 s. Devolve os erros, ou um `fatal` em português
- * quando o tsc não conseguiu conferir (passou do tempo, quebrou, ou deu um erro sem arquivo): nenhum deles é do aluno.
+ * Roda o tsc do projeto em `dir` (com o tsconfig.json de lá), até LIMITE_TSC_MS (TRILHA_LIMITE_TSC_MS nos testes).
+ * Devolve os erros, ou um `fatal` em português quando o tsc não conseguiu conferir (passou do tempo, quebrou, ou deu
+ * um erro sem arquivo): nenhum deles é do aluno. Com `listarArquivos`, também `lidos`, o caminho absoluto de cada
+ * arquivo que o tsc leu (--listFiles), e `cortada`, quando a saída passou do limite e a lista pode estar incompleta.
  */
-export function rodarTsc(dir: string): Promise<{ erros: ErroTsc[]; fatal?: undefined } | { fatal: string; erros?: undefined }>;
+export function rodarTsc(dir: string, opcoes?: { listarArquivos?: boolean }): Promise<
+  | { erros: ErroTsc[]; lidos?: string[]; cortada?: boolean; fatal?: undefined }
+  | { fatal: string; erros?: undefined; lidos?: undefined; cortada?: undefined }
+>;
+/** O tempo limite do tsc em produção: 10 s. */
+export const LIMITE_TSC_MS: number;
+/** A mensagem do tsc que passou de `ms`: "Tempo esgotado (10 s) na conferência de tipos: …". */
+export function tscEsgotado(ms: number): string;
 /** Os caminhos absolutos da pasta da execução (`dir`) viram './…', os de .runs/, '../…', e os do projeto, relativos a ele. */
 export function caminhosRelativos(texto: string, dir: string): string;
 /**

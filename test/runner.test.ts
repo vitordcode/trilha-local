@@ -5,7 +5,7 @@ import { access, mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { checkTypes, explicarErroTs, limparSobras, nomearLinhas, runChallenge, runScript, RUNS_DIR, tscDisponivel } from '../lib/runner.js';
+import { checkTypes, explicarErroTs, LIMITE_TSC_MS, limparSobras, nomearLinhas, runChallenge, runScript, RUNS_DIR, tscDisponivel, tscEsgotado } from '../lib/runner.js';
 
 const existe = (p: string) => access(p).then(() => true, () => false);
 const passou = (r: Awaited<ReturnType<typeof runChallenge>>) => !r.fatal && !!r.results?.length && r.results.every((t) => t.pass);
@@ -876,12 +876,20 @@ test('tsc que quebra sem listar erros: fatal em português com o motivo, com inf
   });
 });
 
-test('tsc que passa de 10 s: fatal em português, com infra, sem travar', async () => {
+// O limite é de 10 s; TRILHA_LIMITE_TSC_MS (lido a cada execução do tsc) troca o tempo no teste.
+test('tsc que passa do tempo limite: fatal em português, com infra, sem travar', async () => {
+  eq(LIMITE_TSC_MS, 10_000);
+  eq(tscEsgotado(LIMITE_TSC_MS), 'Tempo esgotado (10 s) na conferência de tipos: o tsc não terminou. Tente de novo.');
   await comTsc(path.join(import.meta.dirname, 'fixtures', 'tsc-lento.ts'), async () => {
-    const t0 = performance.now();
-    const r = await rodarTs('export const x = 1;', "test('x', () => eq(x, 1));");
-    eq(r, { fatal: 'Tempo esgotado (10 s) na conferência de tipos: o tsc não terminou. Tente de novo.', infra: true, logs: [] });
-    ok(performance.now() - t0 < 13_000);
+    process.env.TRILHA_LIMITE_TSC_MS = '150';
+    try {
+      const t0 = performance.now();
+      const r = await rodarTs('export const x = 1;', "test('x', () => eq(x, 1));");
+      eq(r, { fatal: 'Tempo esgotado (150 ms) na conferência de tipos: o tsc não terminou. Tente de novo.', infra: true, logs: [] });
+      ok(performance.now() - t0 < 1000, `${performance.now() - t0} ms`);
+    } finally {
+      delete process.env.TRILHA_LIMITE_TSC_MS;
+    }
   });
 });
 

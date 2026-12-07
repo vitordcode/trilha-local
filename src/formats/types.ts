@@ -10,7 +10,8 @@ export interface ExBase {
   explain?: string;
   /**
    * Linguagem do código: 'cjs' (CommonJS no Node), 'ts' (TypeScript: o tsc confere os tipos e o Node roda apagando
-   * os tipos), 'css' e 'html' (lacuna e leitura de HTML/CSS), ou 'jsx' e 'tsx' (lacuna de React). Sem ela, JS.
+   * os tipos), 'css' e 'html' (lacuna e leitura de HTML/CSS), ou 'jsx' e 'tsx' (lacuna de React, ou a cor do código
+   * de um quiz; nos outros formatos, a estrutura do verificador recusa). Sem ela, JS.
    */
   lang?: 'cjs' | 'ts' | 'css' | 'html' | 'jsx' | 'tsx';
   runtime?: 'node';

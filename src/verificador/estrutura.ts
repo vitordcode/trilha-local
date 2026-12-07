@@ -6,6 +6,11 @@ export interface Problema { id: string; msg: string }
 const MODULOS_V1 = new Set(['m00', 'm01', 'm02', 'm03', 'm04', 'm05', 'm06', 'm07']);
 /** Exercícios práticos: pedem ≥3 dicas, e cada módulo novo precisa de pelo menos 2. */
 const PRATICOS = new Set<ExerciseType>(['desafio', 'tela']);
+/**
+ * Onde o lang 'jsx' e 'tsx' vale: na lacuna, o verificador confere o trecho com o React; no quiz, o lang só colore o
+ * código. O desafio, a saída e o exemplo rodariam o código como JS, e a tela não usa o lang.
+ */
+const COM_REACT = new Set<ExerciseType>(['lacuna', 'quiz']);
 
 /** Os ids de um módulo: ele, as lições, os exercícios e o projeto. Módulo que não existe: null. */
 export function idsDoModulo(c: Conteudo, id: string): Set<string> | null {
@@ -56,6 +61,10 @@ export function verificarEstrutura(c: Conteudo, only?: string): Problema[] {
         if (guiado && !ex.contexto && !(ex.type === 'desafio' && ex.prompt.includes('`node '))) fail(ex.id, 'sem "o que se espera"');
         if (guiado && !(ex.dicas && ex.dicas.length)) fail(ex.id, 'sem dicas');
         if (PRATICOS.has(ex.type) && ex.dicas && ex.dicas.length < 3) fail(ex.id, `${ex.type} com menos de 3 dicas`);
+        if ((ex.lang === 'jsx' || ex.lang === 'tsx') && !COM_REACT.has(ex.type)) {
+          const porque = ex.type === 'tela' ? 'numa tela, cada arquivo vale pela extensão (.jsx, .tsx)' : `num exercício ${ex.type}, o código rodaria como JS`;
+          fail(ex.id, `lang '${ex.lang}' só vale numa lacuna ou num quiz: ${porque}`);
+        }
         for (const r of ex.refs || []) {
           let host: string | null = null;
           try { const u = new URL(r.u); if (u.protocol === 'https:') host = u.hostname; } catch { /* url inválida */ }
