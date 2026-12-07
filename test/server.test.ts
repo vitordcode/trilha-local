@@ -165,6 +165,13 @@ test('POST /api/tela/build com o pedido fora da forma → 422 em português', as
   eq(nome.status, 422);
   ok(((await nome.json()) as { erro: string }).erro.startsWith('Nome de arquivo inválido: ../x.jsx.'));
   eq((await montar({ ...PEDIDO, tipos: 'sim' })).status, 422);
+  // uma pasta node_modules (trocaria o Tailwind) e um nome longo demais (ENAMETOOLONG na pasta do Tailwind) → 422
+  const pacote = await montar({ ...PEDIDO, arquivos: [...PEDIDO.arquivos, { nome: 'NODE_MODULES/tailwindcss.css', codigo: '' }], tailwind: true });
+  eq(pacote.status, 422);
+  eq(((await pacote.json()) as { erro: string }).erro, 'Nome de arquivo inválido: NODE_MODULES/tailwindcss.css. Nenhuma pasta pode se chamar node_modules: é nela que ficam os pacotes instalados.');
+  const longo = await montar({ ...PEDIDO, arquivos: [...PEDIDO.arquivos, { nome: `${'a'.repeat(300)}.jsx`, codigo: '' }], tailwind: true });
+  eq(longo.status, 422);
+  eq(((await longo.json()) as { erro: string }).erro, `Nome de arquivo longo demais: ${'a'.repeat(30)}…. Use até 100 caracteres, contando as pastas.`);
 });
 
 test('POST /api/tela/build monta: 200 com o js, e o erro de montagem também é 200', async () => {

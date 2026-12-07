@@ -2,13 +2,16 @@
 import { test, describe, after } from 'node:test';
 import { deepStrictEqual as eq, ok } from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { chromium, type Browser } from 'playwright-core';
-import { buildDisponivel, construirTela, IMPORT_MAP, problemaNoPedido, type ArquivoBuild, type PedidoBuild } from '../lib/tela/build.js';
+import {
+  buildDisponivel, construirTela, errosDoRolldown, foraDasPastas, IMPORT_MAP, problemaNoPedido, type ArquivoBuild, type PedidoBuild,
+} from '../lib/tela/build.js';
 import { arquivoSandbox } from '../lib/tela/sandbox.js';
-import { RUNS_DIR } from '../lib/runner.js';
+import { prepararVendor } from '../lib/tela/vendor.js';
+import { RUNS_DIR, withRunDir } from '../lib/runner.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
 const arq = (nome: string, codigo: string): ArquivoBuild => ({ nome, codigo });
@@ -53,6 +56,17 @@ test('main.jsx + App.jsx montam: o React fica de fora (import), e os arquivos do
   eq(r.tipos, undefined);
 });
 
+test('a saída só tem os nomes dos arquivos do aluno: nada do prefixo interno nos comentários e no _jsxFileName', async () => {
+  const main = MAIN.replace("import './index.css';", "import './index.css';\nimport('./Lazy').then(console.log);");
+  const r = await montar([...CONTADOR.filter((a) => a.nome !== 'main.jsx'), arq('main.jsx', main), arq('Lazy.jsx', 'export default () => <i>lazy</i>;\n')]);
+  eq(r.erros, []);
+  ok(!r.js.includes('aluno:'), r.js);
+  ok(/^\/\/ App\.jsx$/m.test(r.js) && /^\/\/ components\/Item\.jsx$/m.test(r.js), r.js);
+  ok(/_jsxFileName(?:\$\d+)? = "components\/Item\.jsx";/.test(r.js), r.js);
+  // o módulo do import() roda depois, dentro de uma função: ali o _jsxFileName é atribuído, sem var
+  ok(/^\s+_jsxFileName(?:\$\d+)? = "Lazy\.jsx";/m.test(r.js), r.js);
+});
+
 test("import './Item' sem extensão acha Item.jsx, e o de uma pasta acha o index", async () => {
   const r = await montar([
     arq('main.jsx', "import Item from './Item';\nimport Lista from './lista';\nconsole.log(Item, Lista);\n"),
@@ -92,6 +106,27 @@ test('import de um arquivo que não existe: erro com arquivo e linha, e a dica d
   eq(maiuscula.erros, ["main.jsx:1:17 — o import de './App' não achou o arquivo: ele se chama app.jsx, e maiúsculas e minúsculas contam (Could not resolve './App' in main.jsx)"]);
 });
 
+test('import() com o caminho montado num template: o erro aponta o import(), não o começo do arquivo', async () => {
+  const main = "const n = 'server';\nconst m = await import(`../../${n}.js`);\nconsole.log(m);\n";
+  const r = await montar([arq('main.jsx', main)]);
+  eq(r.erros, ["main.jsx:2:24 — o import de '../../server.js' sai da pasta do exercício: só dá para importar os seus arquivos e o react (Could not resolve '../../server.js' in main.jsx)"]);
+});
+
+test('errosDoRolldown: uma falha sem a lista de erros vira um erro em português, e não uma montagem vazia', () => {
+  eq(errosDoRolldown(Object.assign(new Error('Build failed with 0 errors:\n'), { errors: [] })), ['a montagem falhou (Build failed with 0 errors:)']);
+  const sintaxe = { code: 'PARSE_ERROR', message: '[PARSE_ERROR] Unexpected token\n  ╭─[ \\0aluno:App.jsx:1:7 ]', id: '\0aluno:App.jsx', loc: { file: '\0aluno:App.jsx', line: 1, column: 6 } };
+  eq(errosDoRolldown({ errors: [sintaxe, sintaxe] }), ['App.jsx:1:7 — erro de sintaxe: confira se as tags, os parênteses e as chaves abrem e fecham (Unexpected token)']);
+  // um erro que não é do rolldown (sem a lista) sobe como está: o servidor responde 500
+  const outro = new Error('outro');
+  let lancado: unknown;
+  try {
+    errosDoRolldown(outro);
+  } catch (err) {
+    lancado = err;
+  }
+  eq(lancado, outro);
+});
+
 test('tag JSX não fechada: erro de sintaxe com App.jsx:L:C e a mensagem original', async () => {
   const app = 'export default function App() {\n  return (\n    <div>\n      <p>oi\n    </div>\n  );\n}\n';
   const r = await montar([arq('main.jsx', "import App from './App';\nconsole.log(App);\n"), arq('App.jsx', app)]);
@@ -112,6 +147,28 @@ test('nomes e tamanhos inválidos são recusados na validação, antes da montag
   eq((await montar([arq('App.jsx', ''), arq('app.jsx', '')])).erros, ['Dois arquivos com o mesmo nome: app.jsx.']);
   eq((await montar([arq('App.jsx', '')])).erros, ['A entrada main.jsx não está entre os arquivos.']);
   eq((await construirTela({ arquivos: [arq('index.css', '')], entrada: 'index.css' })).erros, ['A entrada precisa ser um arquivo .js, .jsx, .ts ou .tsx: index.css.']);
+});
+
+// Uma pasta node_modules entre os arquivos trocaria o Tailwind (o @import "tailwindcss" procura node_modules subindo
+// a partir do CSS): no macOS, maiúsculas e minúsculas não contam.
+const NODE_MODULES = ['node_modules/tailwindcss.css', 'node_modules/tailwindcss/index.css', 'Node_Modules/tailwindcss.css', 'NODE_MODULES/TAILWINDCSS/index.css', 'components/node_modules/tailwindcss.css', 'node_modules/x.js'];
+const semNodeModules = (nome: string) => `Nome de arquivo inválido: ${nome}. Nenhuma pasta pode se chamar node_modules: é nela que ficam os pacotes instalados.`;
+
+test('nenhuma pasta pode se chamar node_modules, em qualquer nível e com qualquer mistura de maiúsculas', () => {
+  for (const nome of NODE_MODULES) eq(problemaNoPedido({ arquivos: [arq('main.jsx', ''), arq(nome, '')], entrada: 'main.jsx' }), semNodeModules(nome));
+  eq(problemaNoPedido({ arquivos: [arq('main.jsx', ''), arq('node_modules.css', ''), arq('meus_node_modules/a.js', '')], entrada: 'main.jsx' }), undefined);
+});
+
+test('nome com mais de 100 caracteres ou com mais de 4 pastas: recusado na validação', async () => {
+  const pedido = (nome: string) => ({ arquivos: [arq('main.jsx', ''), arq(nome, '')], entrada: 'main.jsx' });
+  eq(problemaNoPedido(pedido(`${'a'.repeat(97)}.js`)), undefined);
+  eq(problemaNoPedido(pedido(`${'a'.repeat(98)}.js`)), `Nome de arquivo longo demais: ${'a'.repeat(30)}…. Use até 100 caracteres, contando as pastas.`);
+  eq(problemaNoPedido(pedido('a/b/c/d/x.jsx')), undefined);
+  eq(problemaNoPedido(pedido('a/b/c/d/e/x.jsx')), 'Pastas demais em a/b/c/d/e/x.jsx: use até 4 pastas, uma dentro da outra.');
+  // antes, com o Tailwind, um nome assim chegava ao disco e lançava ENAMETOOLONG (500)
+  const fundo = `${Array.from({ length: 600 }, () => 'p').join('/')}/x.jsx`;
+  const r = await montar([arq('main.jsx', "import './index.css';\n"), arq('index.css', '@import "tailwindcss";\n'), arq(fundo, '')], { tailwind: true });
+  eq(r, { js: '', css: '', erros: [`Nome de arquivo longo demais: ${fundo.slice(0, 30)}…. Use até 100 caracteres, contando as pastas.`] });
 });
 
 test('problemaNoPedido confere a forma do pedido (o servidor responde 422 com ela)', () => {
@@ -176,10 +233,11 @@ describe('Tailwind', () => {
     eq(ok1.erros, []);
     ok(ok1.css.includes('.underline {'), 'o Tailwind leu o arquivo da pasta');
     eq(await pastasCom(marca), []);
-    // erro do próprio Tailwind (o plugin escreve o erro no console antes de lançar: aqui ele fica calado)
-    t.mock.method(console, 'error', () => {});
+    // erro do próprio Tailwind: o plugin escreve o erro no console antes de lançar, mas no processo dele, não no do servidor
+    const console_ = t.mock.method(console, 'error', () => {});
     const comErro = await tw('export default () => <p>oi</p>;\n', '@import "tailwindcss";\n.x {\n  @apply naoexiste;\n}\n', extra);
     eq(comErro, { js: '', css: '', erros: ['index.css:3:3 — o Tailwind não conseguiu montar o CSS (Cannot apply unknown utility class `naoexiste`)'] });
+    eq(console_.mock.callCount(), 0, 'nada no console do servidor');
     eq(await pastasCom(marca), []);
   });
 
@@ -199,6 +257,91 @@ describe('Tailwind', () => {
     // numa tela sem Tailwind, o @import "tailwindcss" também é erro
     const semTw = await montar([arq('main.jsx', "import './index.css';\n"), arq('index.css', '@import "tailwindcss";\n')]);
     eq(semTw.erros, ['index.css:1:1 — esta tela não usa o Tailwind: tire o @import (@import "tailwindcss")']);
+  });
+
+  test('as regras do CSS valem com qualquer mistura de maiúsculas (@IMPORT, @PLUGIN, @Source)', async () => {
+    const app = 'export default () => <p className="p-4">oi</p>;\n';
+    const importa = await tw(app, '@import "tailwindcss";\n@IMPORT "./outro.css";\n', [arq('outro.css', '.o {}')]);
+    eq(importa.erros, ['index.css:2:1 — no CSS, o @import só traz o Tailwind: importe os outros .css pelo JS, como import \'./outro.css\' (@IMPORT "./outro.css")']);
+    const plugin = await tw(app, '@import "tailwindcss";\n@PLUGIN "./evil.js";\n', [arq('evil.js', "throw new Error('o plugin rodou');\n")]);
+    eq(plugin.erros, ['index.css:2:1 — @plugin não está disponível na trilha: o Tailwind daqui só usa o CSS e os arquivos do exercício (@PLUGIN "./evil.js")']);
+    const source = await tw(app, '@import "tailwindcss";\n@Source "../../";\n');
+    eq(source.erros, ['index.css:2:1 — @source não está disponível na trilha: o Tailwind daqui só usa o CSS e os arquivos do exercício (@Source "../../")']);
+    const semTw = await montar([arq('main.jsx', "import './index.css';\n"), arq('index.css', '@Import "tailwindcss";\n')]);
+    eq(semTw.erros, ['index.css:1:1 — esta tela não usa o Tailwind: tire o @import (@Import "tailwindcss")']);
+    // e o @IMPORT "tailwindcss" de uma tela com Tailwind traz o Tailwind do projeto, sem deixar caminho da máquina no CSS
+    const maiuscula = await tw(app, '@IMPORT "tailwindcss";\n');
+    eq(maiuscula.erros, []);
+    ok(maiuscula.css.includes('.p-4 {') && !maiuscula.css.includes(ROOT) && !/@import/i.test(maiuscula.css), maiuscula.css.slice(0, 300));
+  });
+
+  // As sondas da revisão: um arquivo do aluno em node_modules/ trocava o Tailwind do projeto e, de dentro dele, lia
+  // arquivos de fora (@import), rodava JS no servidor (@plugin) e procurava classes em lib/ (@source).
+  test('um arquivo em node_modules/ não troca o Tailwind: a validação recusa antes de gravar qualquer coisa', async () => {
+    const segredo = '/etc/hosts';
+    const sondas: Array<[string, ArquivoBuild[]]> = [
+      ['@import de um arquivo de fora', [arq('node_modules/tailwindcss/index.css', `@import "${segredo}";\n`)]],
+      ['@import de fora, no arquivo tailwindcss.css', [arq('node_modules/tailwindcss.css', `@import "${segredo}";\n`)]],
+      ['@import do package.json do projeto', [arq('node_modules/tailwindcss/index.css', '@import "../../../../package.json";\n')]],
+      ['@plugin com um .js do aluno', [arq('evil.js', "throw new Error('o plugin rodou');\n"), arq('node_modules/tailwindcss/index.css', '@plugin "../../evil.js";\n@tailwind utilities;\n')]],
+      ['@source em lib/', [arq('node_modules/tailwindcss/index.css', '@source "../../../../lib";\n@tailwind utilities;\n')]],
+      ['Node_Modules/', [arq('Node_Modules/tailwindcss.css', `@import "${segredo}";\n`)]],
+      ['NODE_MODULES/TAILWINDCSS/', [arq('NODE_MODULES/TAILWINDCSS/index.css', `@import "${segredo}";\n`)]],
+    ];
+    for (const [sonda, extra] of sondas) {
+      const r = await tw('export default () => <p className="p-4">oi</p>;\n', undefined, extra);
+      eq(r, { js: '', css: '', erros: [semNodeModules(extra.at(-1)!.nome)] }, sonda);
+    }
+    // a pasta node_modules dentro de components/, quando é components/x.css que importa o Tailwind
+    const aninhado = await montar([
+      arq('main.jsx', "import './components/x.css';\n"), arq('components/x.css', '@import "tailwindcss";\n'),
+      arq('components/node_modules/tailwindcss.css', `@import "${segredo}";\n`),
+    ], { tailwind: true });
+    eq(aninhado, { js: '', css: '', erros: [semNodeModules('components/node_modules/tailwindcss.css')] });
+  });
+
+  test('o @import "tailwindcss" traz o Tailwind do projeto, mesmo com um node_modules/tailwindcss acima da pasta da montagem', async () => {
+    // .runs/node_modules/ fica no caminho que o Tailwind subiria a partir de .runs/<id>/index.css procurando o pacote
+    const acima = path.join(RUNS_DIR, 'node_modules');
+    await mkdir(path.join(acima, 'tailwindcss'), { recursive: true });
+    await writeFile(path.join(acima, 'segredo.css'), '.segredo { content: "LIDO DO DISCO"; }\n');
+    await writeFile(path.join(acima, 'plugin.js'), "throw new Error('o plugin de fora rodou');\n");
+    await writeFile(path.join(acima, 'tailwindcss', 'index.css'), '@import "../segredo.css";\n@plugin "../plugin.js";\n@tailwind utilities;\n');
+    try {
+      const r = await tw('export default () => <p className="p-4">oi</p>;\n');
+      eq(r.erros, []);
+      ok(r.css.includes('.p-4 {') && r.css.includes('--font-sans'), 'o Tailwind do projeto, com o tema');
+      ok(!r.css.includes('LIDO DO DISCO'), r.css.slice(0, 300));
+    } finally {
+      await rm(acima, { recursive: true, force: true });
+    }
+  });
+
+  test('foraDasPastas: o que o Tailwind leu fica na pasta da montagem ou no pacote tailwindcss', () => {
+    const dir = path.join(RUNS_DIR, 'abc');
+    const pacote = path.join(ROOT, 'node_modules', 'tailwindcss');
+    const pastas = [dir, pacote];
+    eq(foraDasPastas([dir, path.join(dir, 'App.jsx'), path.join(dir, 'components', 'Item.jsx'), path.join(pacote, 'index.css')], pastas), undefined);
+    eq(foraDasPastas([path.join(dir, 'App.jsx'), '/etc/hosts'], pastas), '/etc/hosts');
+    eq(foraDasPastas([path.join(ROOT, 'lib')], pastas), path.join(ROOT, 'lib'));
+    eq(foraDasPastas([path.join(ROOT, 'package.json')], pastas), path.join(ROOT, 'package.json'));
+    // o nome que só começa igual não é a pasta
+    eq(foraDasPastas([`${dir}x${path.sep}a.css`], pastas), `${dir}x${path.sep}a.css`);
+    eq(foraDasPastas([`${pacote}-falso${path.sep}index.css`], pastas), `${pacote}-falso${path.sep}index.css`);
+  });
+
+  test('o Tailwind roda num processo à parte, com tempo limite: estourou, a montagem para e a pasta some', async () => {
+    const marca = `Limite${process.pid}${Date.now()}.jsx`;
+    process.env.TRILHA_LIMITE_TAILWIND_MS = '1';
+    try {
+      const r = await tw('export default () => <p className="p-4">oi</p>;\n', undefined, [arq(marca, '')]);
+      eq(r, { js: '', css: '', erros: ['o Tailwind passou de 1 ms montando o CSS e foi interrompido: confira se algum arquivo não ficou grande demais'] });
+    } finally {
+      delete process.env.TRILHA_LIMITE_TAILWIND_MS;
+    }
+    eq(await pastasCom(marca), []);
+    // e o limite volta a ser o normal
+    eq((await tw('export default () => <p className="p-4">oi</p>;\n')).erros, []);
   });
 });
 
@@ -248,27 +391,29 @@ describe('React local em /sandbox/vendor/', () => {
     eq(await arquivoSandbox('vendor/'), null);
   });
 
-  test('é gerado uma vez só: outro processo serve o que está no cache, sem gerar de novo', async () => {
-    const react = (await arquivoSandbox('vendor/react.js'))!.corpo; // gera (ou já lê) o cache
-    const cache = path.join(ROOT, '.cache', 'tela-vendor');
-    // as cópias do react.js servido (uma pasta por versão do gerador; versões diferentes podem gerar o mesmo arquivo)
-    const copias: string[] = [];
-    for (const pasta of await readdir(cache)) {
-      const f = path.join(cache, pasta, 'react.js');
-      if (pasta.startsWith('react-') && (await readFile(f, 'utf8').catch(() => '')) === react) copias.push(f);
-    }
-    ok(copias.length > 0, 'o react.js servido está numa pasta do cache');
-    // uma marca no arquivo do cache: quem lê o cache serve a marca; quem gerasse de novo, não
-    const marca = `\n// lido do cache ${process.pid}\n`;
-    await Promise.all(copias.map((f) => writeFile(f, react + marca)));
-    try {
-      const script = `const { arquivoSandbox } = await import(${JSON.stringify(path.join(ROOT, 'lib', 'tela', 'sandbox.js'))});
-process.stdout.write((await arquivoSandbox('vendor/react.js')).corpo);`;
+  test('é gerado uma vez só, numa pasta de cache: outro processo serve o que está nela, e as pastas de versões antigas somem', async () => {
+    // um cache só deste teste, numa pasta de .runs/ que some no fim: o .cache/tela-vendor/ de verdade não muda
+    await withRunDir(async (dir) => {
+      const cache = path.join(dir, 'cache');
+      const antiga = path.join(cache, 'react-0.0.0-0.0.0-0.0.0-00000000');
+      await mkdir(antiga, { recursive: true });
+      await writeFile(path.join(antiga, 'react.js'), '// versão antiga\n');
+      await mkdir(path.join(cache, 'outra-coisa'));
+      const gerado = await prepararVendor(cache);
+      const react = gerado.get('react.js')!;
+      eq(react, (await arquivoSandbox('vendor/react.js'))!.corpo, 'o mesmo React que o servidor serve');
+      const pastas = (await readdir(cache)).sort();
+      eq(pastas.length, 2, pastas.join(', '));
+      eq(pastas[0], 'outra-coisa', 'só as pastas react-* antigas somem');
+      ok(pastas[1].startsWith('react-') && pastas[1] !== path.basename(antiga), pastas[1]);
+      // uma marca no arquivo do cache: quem lê o cache serve a marca; quem gerasse de novo, não
+      const marca = `\n// lido do cache ${process.pid}\n`;
+      await writeFile(path.join(cache, pastas[1], 'react.js'), react + marca);
+      const script = `const { prepararVendor } = await import(${JSON.stringify(path.join(ROOT, 'lib', 'tela', 'vendor.js'))});
+process.stdout.write((await prepararVendor(${JSON.stringify(cache)})).get('react.js'));`;
       const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', script], { cwd: ROOT, maxBuffer: 1e7 });
       eq(stdout, react + marca);
-    } finally {
-      await Promise.all(copias.map((f) => writeFile(f, react)));
-    }
+    });
   });
 });
 
