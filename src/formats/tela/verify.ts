@@ -1,5 +1,6 @@
 import type { ChallengeResult } from '../../../lib/runner.d.ts';
-import { IMPORT_MAP_TELA, montar } from '../../tela/montagem.ts';
+import { TIPOS } from '../../../lib/tipos-tsc.js';
+import { comTipos, IMPORT_MAP_TELA, montar } from '../../tela/montagem.ts';
 import type { VerifyCtx } from '../types.ts';
 import { montada, type TelaEx } from './schema.ts';
 
@@ -16,32 +17,41 @@ export async function verify(ex: TelaEx, ctx: VerifyCtx): Promise<string[]> {
   const htmls = ex.arquivos.filter((a) => a.nome.endsWith('.html')).length;
   if (htmls > 1) out.push(`mais de um arquivo .html (${htmls}): a tela tem uma página só`);
   if (ex.tailwind && ex.stack !== 'react') out.push("tailwind: true só vale numa tela React (stack: 'react'): a montagem com Tailwind começa pelo main.jsx");
+  if (ex.tipos && ex.stack !== 'react') out.push("tipos: true só vale numa tela React (stack: 'react'): o tsc confere os .ts e .tsx da montagem");
+  else if (ex.tipos && !ex.arquivos.some((a) => /\.tsx?$/.test(a.nome))) out.push('tipos: true sem nenhum arquivo .ts ou .tsx: não há o que o tsc conferir');
 
   // A tela React monta no servidor (construirTela, como a página faz pelo /api/tela/build) e roda com o import map;
-  // a que não monta não chega ao navegador, e o erro da montagem vem no fatal.
+  // a que não monta não chega ao navegador, e o erro da montagem vem no fatal. Com tipos, como em "Rodar testes", o
+  // tsc confere os .ts e .tsx, e "Tipos (tsc)" é o primeiro resultado.
   const rodar = async (campo: 'starter' | 'solucao'): Promise<ChallengeResult> => {
     const arquivos = ex.arquivos.map((a) => ({ nome: a.nome, codigo: a[campo] }));
     if (!react) return ctx.runTela({ arquivos, tests: ex.tests });
-    const m = await montar(arquivos, { entrada: ex.entrada, tailwind: ex.tailwind }, (p) => ctx.buildTela(p));
+    const m = await montar(arquivos, { entrada: ex.entrada, tailwind: ex.tailwind, tipos: ex.tipos }, (p) => ctx.buildTela(p));
     if ('falha' in m) return m.falha;
-    return ctx.runTela({ arquivos: m.arquivos, tests: ex.tests, importMap: IMPORT_MAP_TELA });
+    return comTipos(await ctx.runTela({ arquivos: m.arquivos, tests: ex.tests, importMap: IMPORT_MAP_TELA }), m.tipos);
   };
 
   const sol = await rodar('solucao');
   const results = sol.results ?? [];
   const bad = results.filter((r) => !r.pass);
-  if (sol.fatal || bad.length || !results.length) {
+  // "Tipos (tsc)" não é um teste da tela: sem nenhum outro, nenhum teste rodou
+  const testes = results.filter((r) => r.name !== TIPOS);
+  if (sol.fatal || bad.length || !testes.length) {
     const partes = ['a solução não passa em todos os testes'];
     if (sol.fatal) partes.push('fatal: ' + sol.fatal);
-    else if (!results.length) partes.push('nenhum teste registrado');
-    if (bad.length) partes.push('falham: ' + bad.map((b) => `${b.name} → ${b.error}`).join(' | '));
+    else if (!testes.length) partes.push('nenhum teste registrado');
+    const tipos = bad.find((b) => b.name === TIPOS);
+    if (tipos) partes.push('erros de tipo (tsc):\n' + tipos.error);
+    const outros = bad.filter((b) => b !== tipos);
+    if (outros.length) partes.push('falham: ' + outros.map((b) => `${b.name} → ${b.error}`).join(' | '));
     if (sol.stderr) partes.push('stderr: ' + trecho(sol.stderr));
     out.push(partes.join('\n'));
   } else if (sol.stderr) {
     out.push('a solução escreve erros no console: ' + trecho(sol.stderr));
   }
 
-  // O código inicial que não monta vale como código que falha (o aluno vê o erro e corrige).
+  // O código inicial que não monta vale como código que falha (o aluno vê o erro e corrige), e o que só erra nos
+  // tipos também ("Tipos (tsc)" vermelho).
   const st = await rodar('starter');
   if (!st.fatal && st.results?.length && st.results.every((r) => r.pass)) out.push('o código inicial já passa em todos os testes');
   return out;

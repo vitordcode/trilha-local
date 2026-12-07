@@ -3,6 +3,8 @@ import { deepStrictEqual as eq, ok } from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { checkTypes } from '../lib/runner.js';
+import { construirTela, erroDeSintaxe } from '../lib/tela/build.js';
+import { conferirTsx, explicarErroReact } from '../lib/tela/tipos.js';
 import { CONTEUDO } from '../src/content/index.ts';
 import { tsdoc } from '../src/content/refs.ts';
 import type { Conteudo, Exercise, TecSlug, WrittenModule } from '../src/content/schema.ts';
@@ -230,6 +232,93 @@ test('lacuna TS: preenchida, confere com checkSyntax(…, "ts")', async () => {
   eq(r.problems, []);
   // e o checkTypes de verdade (o do npm run verificar) aceita o trecho preenchido
   eq(await checkTypes({ code: preenchida }), null);
+});
+
+// JSX e TSX, como no npm run verificar: a lacuna jsx preenchida passa pelo parser da montagem (o do rolldown), e a tsx
+// pelo tsc da tela (sintaxe e tipos, com o React e o DOM).
+const sintaxeReact = (code: string, lang: string) => (lang === 'jsx' ? erroDeSintaxe('main.jsx', code) : lang === 'tsx' ? conferirTsx(code) : nao());
+
+test('lacuna jsx: preenchida, a tag que não fecha reprova e a certa passa', async () => {
+  const pedidos: string[] = [];
+  const ctx = ctxFalso({ async checkSyntax(code, lang) { pedidos.push(lang); return sintaxeReact(code, lang); } });
+  const lacuna = (id: string, resposta: string): Exercise => ({
+    id, type: 'lacuna', lang: 'jsx', code: 'export default function Lista() {\n  return <ul>{{0}}</ul>;\n}\n', answers: [[resposta]], nivel: 1, refs: [],
+  });
+  const r = await verificarExecucao(soCom(lacuna('m01-a', '<li>oi</li>'), lacuna('m01-b', '<li>oi')), ctx, 'm01');
+  eq(pedidos, ['jsx', 'jsx']);
+  eq(r.problems, [{
+    id: 'm01-b',
+    msg: "não compila preenchida: main.jsx:2:22 — erro de sintaxe: confira se as tags, os parênteses e as chaves abrem e fecham (Expected corresponding JSX closing tag for 'li'.)",
+  }]);
+});
+
+test('lacuna tsx: preenchida, confere a sintaxe e os tipos com o React; o tipo errado reprova', async () => {
+  const pedidos: string[] = [];
+  const ctx = ctxFalso({ async checkSyntax(code, lang) { pedidos.push(lang); return sintaxeReact(code, lang); } });
+  const code = "import { useState } from 'react';\n\ninterface Tarefa { titulo: string }\n\nexport default function Lista() {\n  const [tarefas, setTarefas] = useState<{{0}}>([]);\n  return <button onClick={() => setTarefas([...tarefas, { titulo: 'nova' }])}>{tarefas.length}</button>;\n}\n";
+  const lacuna = (id: string, resposta: string): Exercise => ({ id, type: 'lacuna', lang: 'tsx', code, answers: [[resposta]], nivel: 1, refs: [] });
+  const r = await verificarExecucao(soCom(lacuna('m01-a', 'Tarefa[]'), lacuna('m01-b', 'string[]')), ctx, 'm01');
+  eq(pedidos, ['tsx', 'tsx']);
+  const erro = (onde: string, mensagem: string) => `${onde} — ${explicarErroReact({ codigo: 2322, mensagem })} (TS2322: ${mensagem})`;
+  eq(r.problems, [{
+    id: 'm01-b',
+    msg: 'não compila preenchida: ' + [
+      erro('main.tsx:7:45', "Type 'string | { titulo: string; }' is not assignable to type 'string'. Type '{ titulo: string; }' is not assignable to type 'string'."),
+      erro('main.tsx:7:57', "Type '{ titulo: string; }' is not assignable to type 'string'."),
+    ].join('\n'),
+  }]);
+});
+
+// A tela React com tipos: true, montada de verdade (construirTela, com o tsc); o navegador é falso e passa em tudo.
+const MAIN_TSX = "import { StrictMode } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport App from './App';\n\ncreateRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);\n";
+const ITEM_TSX = 'export interface Tarefa { titulo: string }\n\nexport default function Item({ tarefa }: { tarefa: Tarefa }) {\n  return <li>{tarefa.titulo}</li>;\n}\n';
+const APP_SEM_PROP = "import Item from './Item';\n\nexport default function App() {\n  return (\n    <ul>\n      <Item />\n    </ul>\n  );\n}\n";
+const APP_CERTO = APP_SEM_PROP.replace('<Item />', "<Item tarefa={{ titulo: 'a' }} />");
+function telaComTipos(id: string, app: { starter: string; solucao: string }, extra: Partial<Exercise> = {}): Exercise {
+  const fixo = (nome: string, codigo: string) => ({ nome, starter: codigo, solucao: codigo, somenteLeitura: true });
+  return {
+    id, type: 'tela', prompt: 'p', tests: 't', nivel: 1, refs: [], stack: 'react', tipos: true,
+    arquivos: [fixo('index.html', '<div id="root"></div>'), fixo('main.tsx', MAIN_TSX), fixo('Item.tsx', ITEM_TSX), { nome: 'App.tsx', ...app }],
+    ...extra,
+  } as Exercise;
+}
+const ctxDaTela = () => ctxFalso({ buildTela: construirTela, async runTela() { return { results: [{ name: 't', pass: true }], logs: [] }; } });
+
+test('tela com tipos: a solução com erro de tipo reprova; o código inicial que só erra nos tipos conta como falhando', async () => {
+  const r = await verificarExecucao(soCom(
+    telaComTipos('m01-t1', { starter: APP_SEM_PROP, solucao: APP_SEM_PROP }),
+    telaComTipos('m01-t2', { starter: APP_SEM_PROP, solucao: APP_CERTO }),
+  ), ctxDaTela(), 'm01');
+  const mensagem = "Property 'tarefa' is missing in type '{}' but required in type '{ tarefa: Tarefa; }'.";
+  eq(r.problems, [{
+    id: 'm01-t1',
+    msg: `a solução não passa em todos os testes\nerros de tipo (tsc):\nApp.tsx:6:8 — ${explicarErroReact({ codigo: 2741, mensagem }, 'elemento')} (TS2741: ${mensagem})`,
+  }]);
+});
+
+test('tela: tipos: true só numa tela React, e com algum .ts ou .tsx para conferir', async () => {
+  const html = telaComTipos('m01-t1', { starter: '', solucao: '' }, {
+    stack: undefined, arquivos: [{ nome: 'index.html', starter: '<p>', solucao: '<p>ok</p>' }],
+  } as Partial<Exercise>);
+  const jsx = telaComTipos('m01-t2', { starter: '', solucao: '' }, {
+    arquivos: [
+      { nome: 'main.jsx', starter: "import App from './App';\nconsole.log(App);\n", solucao: "import App from './App';\nconsole.log(App);\n" },
+      { nome: 'App.jsx', starter: 'export default () => <p>oi</p>;\n', solucao: 'export default () => <p>ok</p>;\n' },
+    ],
+  } as Partial<Exercise>);
+  const ctx = ctxFalso({
+    buildTela: construirTela,
+    async runTela({ arquivos }) {
+      // o <p>ok</p> do HTML, ou o "ok" do JSX montado
+      const pass = arquivos.some((a) => /<p>ok<\/p>|"ok"/.test(a.codigo));
+      return { results: [{ name: 't', pass, ...(pass ? {} : { error: 'não' }) }], logs: [] };
+    },
+  });
+  const r = await verificarExecucao(soCom(html, jsx), ctx, 'm01');
+  eq(r.problems, [
+    { id: 'm01-t1', msg: "tipos: true só vale numa tela React (stack: 'react'): o tsc confere os .ts e .tsx da montagem" },
+    { id: 'm01-t2', msg: 'tipos: true sem nenhum arquivo .ts ou .tsx: não há o que o tsc conferir' },
+  ]);
 });
 
 // npm run verificar -- mXX: a estrutura também é conferida, só que filtrada para o módulo

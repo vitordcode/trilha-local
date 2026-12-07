@@ -13,7 +13,8 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { transform } from 'lightningcss';
 import { checkTypes, runChallenge, runScript } from '../lib/runner.js';
-import { construirTela } from '../lib/tela/build.js';
+import { construirTela, erroDeSintaxe } from '../lib/tela/build.js';
+import { conferirTsx } from '../lib/tela/tipos.js';
 import { CONTEUDO } from '../src/content/index.ts';
 import type { VerifyCtx } from '../src/formats/types.ts';
 import { idsDoModulo, verificarEstrutura } from '../src/verificador/estrutura.ts';
@@ -33,10 +34,13 @@ function checkCSS(code: string): string | null {
   }
 }
 
-async function checkSyntax(code: string, lang: 'mjs' | 'cjs' | 'css' | 'ts'): Promise<string | null> {
+async function checkSyntax(code: string, lang: Parameters<VerifyCtx['checkSyntax']>[1]): Promise<string | null> {
   if (lang === 'css') return checkCSS(code);
   // o node --check não entende TypeScript: o tsc confere a sintaxe e os tipos
   if (lang === 'ts') return checkTypes({ code });
+  // JSX: o parser da montagem (o do rolldown), sem processo novo; TSX: o tsc da tela, com o React e o DOM
+  if (lang === 'jsx') return erroDeSintaxe('main.jsx', code);
+  if (lang === 'tsx') return conferirTsx(code);
   const dir = await mkdtemp(path.join(tmpdir(), 'trilha-verificar-'));
   try {
     const file = path.join(dir, 'main.' + lang);

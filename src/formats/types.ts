@@ -10,9 +10,9 @@ export interface ExBase {
   explain?: string;
   /**
    * Linguagem do código: 'cjs' (CommonJS no Node), 'ts' (TypeScript: o tsc confere os tipos e o Node roda apagando
-   * os tipos), ou 'css' e 'html' (lacuna e leitura de HTML/CSS). Sem ela, JS.
+   * os tipos), 'css' e 'html' (lacuna e leitura de HTML/CSS), ou 'jsx' e 'tsx' (lacuna de React). Sem ela, JS.
    */
-  lang?: 'cjs' | 'ts' | 'css' | 'html';
+  lang?: 'cjs' | 'ts' | 'css' | 'html' | 'jsx' | 'tsx';
   runtime?: 'node';
 }
 
@@ -33,8 +33,12 @@ export function execLang(code: string, lang?: string): 'cjs' | 'mjs' | 'ts' {
 export interface VerifyCtx {
   runChallenge(i: { code: string; tests: string; files?: Record<string, string>; lang?: 'js' | 'ts' }): Promise<ChallengeResult>;
   runScript(i: { code: string; lang: 'mjs' | 'cjs' | 'ts'; args?: string[]; env?: Record<string, string>; files?: Record<string, string> }): Promise<ScriptResult>;
-  /** null quando o código compila; senão, a mensagem do erro. JS pelo `node --check`; CSS pelo lightningcss; TS pelo checkTypes. */
-  checkSyntax(code: string, lang: 'mjs' | 'cjs' | 'css' | 'ts'): Promise<string | null>;
+  /**
+   * null quando o código compila; senão, a mensagem do erro. JS pelo `node --check`; CSS pelo lightningcss; TS pelo
+   * checkTypes (sintaxe e tipos, no Node); JSX pelo parser da montagem (erroDeSintaxe); TSX pelo tsc da tela
+   * (conferirTsx: sintaxe e tipos, com o React e o DOM).
+   */
+  checkSyntax(code: string, lang: 'mjs' | 'cjs' | 'css' | 'ts' | 'jsx' | 'tsx'): Promise<string | null>;
   /** null quando o código TS compila no tsc (com os arquivos de apoio); senão, os erros (lib/runner.js). */
   checkTypes(code: string, files?: Record<string, string>): Promise<string | null>;
   /**

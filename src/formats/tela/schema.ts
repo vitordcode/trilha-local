@@ -25,7 +25,10 @@ export interface TelaEx extends ExBase {
   entrada?: string;
   /** O CSS passa pelo Tailwind (o index.css com @import "tailwindcss"). Só numa tela React. */
   tailwind?: boolean;
-  /** Os .ts/.tsx passam pelo tsc antes dos testes (Tarefa 3). */
+  /**
+   * Em "Rodar testes" (a prévia não), os .ts/.tsx passam pelo tsc depois da montagem, e "Tipos (tsc)" é o primeiro
+   * resultado, como no desafio TS. Só numa tela React, com algum .ts ou .tsx.
+   */
   tipos?: boolean;
 }
 

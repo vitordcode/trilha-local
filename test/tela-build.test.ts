@@ -330,12 +330,13 @@ describe('Tailwind', () => {
     eq(foraDasPastas([`${pacote}-falso${path.sep}index.css`], pastas), `${pacote}-falso${path.sep}index.css`);
   });
 
-  test('o Tailwind roda num processo à parte, com tempo limite: estourou, a montagem para e a pasta some', async () => {
+  // O tempo esgotado não é erro do aluno: vem em `infra`, como o do tsc, e a página não conta um erro.
+  test('o Tailwind roda num processo à parte, com tempo limite: estourou, a montagem para (infra) e a pasta some', async () => {
     const marca = `Limite${process.pid}${Date.now()}.jsx`;
     process.env.TRILHA_LIMITE_TAILWIND_MS = '1';
     try {
       const r = await tw('export default () => <p className="p-4">oi</p>;\n', undefined, [arq(marca, '')]);
-      eq(r, { js: '', css: '', erros: ['o Tailwind passou de 1 ms montando o CSS e foi interrompido: confira se algum arquivo não ficou grande demais'] });
+      eq(r, { js: '', css: '', erros: [], infra: 'Tempo esgotado (1 ms) na montagem do CSS: o Tailwind não terminou. Tente de novo.' });
     } finally {
       delete process.env.TRILHA_LIMITE_TAILWIND_MS;
     }

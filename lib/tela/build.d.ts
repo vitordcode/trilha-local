@@ -4,7 +4,8 @@ export interface ArquivoBuild { nome: string; codigo: string }
  * `arquivos`: no máximo 30 e 300 KB, com nomes de pastas separadas por `/`, segmentos `[A-Za-z0-9_-]+` e as extensões
  * .html, .css, .js, .jsx, .ts e .tsx; cada nome com até 100 caracteres e 4 pastas, nenhuma chamada node_modules.
  * `entrada`: o .js/.jsx/.ts/.tsx que começa a montagem (o main.jsx do Vite). `tailwind`: o CSS passa pelo Tailwind,
- * num processo à parte com 10 s de limite. `tipos`: aceito, mas ainda não confere nada (a Tarefa 3 liga o tsc).
+ * num processo à parte com 10 s de limite. `tipos`: depois de montar sem erros, os .ts e .tsx passam pelo tsc
+ * (lib/tela/tipos.js), também com 10 s de limite.
  */
 export interface PedidoBuild { arquivos: ArquivoBuild[]; entrada: string; tailwind?: boolean; tipos?: boolean }
 
@@ -13,17 +14,26 @@ export interface ResultadoBuild {
   js: string;
   /** O CSS importado pelo JS, na ordem em que os módulos rodam; com tailwind, já compilado. '' quando há erros. */
   css: string;
-  /** "App.jsx:4:10 — <explicação em português> (<mensagem original>)"; [] quando montou. */
+  /** "App.jsx:4:10 — <explicação em português> (<mensagem original>)"; [] quando montou. Erros do código do aluno. */
   erros: string[];
-  /** Só com `tipos`: as linhas de "Tipos (tsc)", como no desafio TS; [] é sem erro (Tarefa 3). */
+  /**
+   * Só com `tipos`, e só quando montou: as linhas de "Tipos (tsc)", como no desafio TS ("App.tsx:4:15 — <explicação>
+   * (TSnnnn: <mensagem do tsc>)"); [] é sem erro de tipo. Com erro de montagem, o tsc não roda.
+   */
   tipos?: string[];
+  /**
+   * A falha da trilha, e não do código do aluno, em português: o Tailwind que passou de 10 s, o tsc que falta, que
+   * quebrou ou que passou de 10 s. Com ela, `js` e `css` vêm vazios e `erros`, []: a página mostra a mensagem como
+   * fatal com `infra: true` (montagem.ts), sem contar um erro.
+   */
+  infra?: string;
 }
 
 /**
  * Monta os arquivos do aluno em memória: os imports relativos (com ou sem extensão, ou uma pasta com index, como no
  * Vite) e os pacotes do IMPORT_MAP. Qualquer outro import, um arquivo que não existe, um erro de sintaxe (JS ou CSS)
  * e um @import no CSS que não seja o do Tailwind viram `erros`, com arquivo, linha e coluna. Um pedido fora da forma
- * (problemaNoPedido) também, sem montar nada.
+ * (problemaNoPedido) também, sem montar nada. O tempo esgotado do Tailwind e a falha do tsc vêm em `infra`.
  */
 export function construirTela(p: PedidoBuild): Promise<ResultadoBuild>;
 
@@ -38,6 +48,12 @@ export function problemaNoPedido(p: unknown): string | undefined;
  * lançado de novo. Nunca é vazia: uma falha sem erros listados vira "a montagem falhou (…)".
  */
 export function errosDoRolldown(err: unknown): string[];
+
+/**
+ * O primeiro erro de sintaxe de um .js/.jsx/.ts/.tsx pelo parser da montagem ("main.jsx:2:22 — erro de sintaxe: …
+ * (<mensagem do parser>)"), ou null quando ele aceita. Não resolve imports nem roda nada (a lacuna jsx no verificador).
+ */
+export function erroDeSintaxe(nome: string, codigo: string): Promise<string | null>;
 
 /** O primeiro caminho que não está em nenhuma das pastas (nem é uma delas), ou undefined. */
 export function foraDasPastas(caminhos: string[], pastas: string[]): string | undefined;

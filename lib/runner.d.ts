@@ -70,6 +70,15 @@ export const RUNS_DIR: string;
 export function withRunDir<T>(fn: (dir: string) => Promise<T>): Promise<T>;
 /** Grava os pares [nome, conteúdo] em `dir`, criando as subpastas; um nome que sairia de `dir` lança um erro. */
 export function gravarNaPasta(dir: string, arquivos: Iterable<[string, string]>): Promise<void>;
+/** Um erro do tsc, lido da saída `arquivo(L,C): error TSnnnn: mensagem` (as linhas de detalhe entram na mensagem). */
+export interface ErroTsc { arquivo: string | null; linha: number; coluna: number; codigo: number; mensagem: string }
+/**
+ * Roda o tsc do projeto em `dir` (com o tsconfig.json de lá), até 10 s. Devolve os erros, ou um `fatal` em português
+ * quando o tsc não conseguiu conferir (passou do tempo, quebrou, ou deu um erro sem arquivo): nenhum deles é do aluno.
+ */
+export function rodarTsc(dir: string): Promise<{ erros: ErroTsc[]; fatal?: undefined } | { fatal: string; erros?: undefined }>;
+/** Os caminhos absolutos da pasta da execução (`dir`) viram './…', os de .runs/, '../…', e os do projeto, relativos a ele. */
+export function caminhosRelativos(texto: string, dir: string): string;
 /**
  * Troca as posições `arquivo:linha[:coluna]` do desafio juntado pelas do arquivo de quem escreveu (cru ou como URL
  * com %). O que fica fora dos `trechos` vira `fora` (padrão trilha.mjs).

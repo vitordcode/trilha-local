@@ -5,8 +5,9 @@
 // Rascunho, "intocado", `ocupado`, dica e "Ver resposta" seguem o desafio; a geração e a trava ficam em execucao.ts.
 // Tela React (stack: 'react'): a prévia e os testes montam o projeto no servidor primeiro (montagem.ts, com o
 // buildTela da api.ts), e o iframe recebe o JS e o CSS montados, com o import map do React local. O erro de montagem
-// vai para o console da prévia e, nos testes, é o resultado: conta como erro do aluno, a não ser que a falha seja do
-// servidor (infra, como no desafio).
+// vai para o console da prévia e, nos testes, é o resultado: conta como erro do aluno, a não ser que a falha seja da
+// trilha (infra, como no desafio: o servidor fora do ar, o Tailwind ou o tsc que passou do tempo). Com `tipos`, só
+// "Rodar testes" pede o tsc (a prévia não): os erros dele viram o primeiro resultado, "Tipos (tsc)" (comTipos).
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { IDX } from '../../content/index.ts';
@@ -14,7 +15,7 @@ import type { Apoio } from '../../content/schema.ts';
 import { langDe, TELA_ESGOTADO, TELA_LARGURA_TESTE, type ArquivoTela } from '../../tela/documento.ts';
 import { mostrarPrevia, rodarTela } from '../../tela/host.ts';
 import type { Largura } from '../../tela/larguras.ts';
-import { IMPORT_MAP_TELA, linhasDaFalha, montar } from '../../tela/montagem.ts';
+import { comTipos, IMPORT_MAP_TELA, linhasDaFalha, montar } from '../../tela/montagem.ts';
 import { buildTela, health } from '../../web/api.ts';
 import type { ChallengeResult } from '../../web/api.ts';
 import { BotoesLargura, ConsolePrevia, Resultados, Revelada, usePalcoLargura, type LinhaConsole } from '../../web/exercise/partes.tsx';
@@ -32,7 +33,8 @@ type Ex = TelaEx & Apoio;
 type Codigos = Record<string, string>;
 // importMap: a tela React, com os arquivos já montados
 type Documento = { arquivos: ArquivoTela[]; importMap?: Record<string, string> };
-type PalcoTeste = Documento & { id: number; modo: 'teste'; g: number; signal: AbortSignal; intocado: boolean };
+// tipos: os erros do tsc da montagem (tela com tipos), que entram antes dos resultados do iframe
+type PalcoTeste = Documento & { id: number; modo: 'teste'; g: number; signal: AbortSignal; intocado: boolean; tipos?: string[] };
 type Palco = (Documento & { id: number; modo: 'previa' }) | PalcoTeste;
 
 /** A prévia se atualiza este tempo depois da última tecla. */
@@ -149,7 +151,7 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
       try {
         if (!el) return;
         const r = await rodarTela(el, { arquivos: p.arquivos, tests: ex.tests, importMap: p.importMap }, { signal });
-        if (!signal.aborted && execucoes.valido(p.g)) concluir(p, r);
+        if (!signal.aborted && execucoes.valido(p.g)) concluir(p, comTipos(r, p.tipos));
       } finally {
         // Na limpeza do React a trava fica: no StrictMode o efeito roda de novo e a mesma execução continua, e ao
         // desmontar não sobra nada para soltar. O palco não troca no meio de um teste sem execucoes.editar() antes.
@@ -233,15 +235,17 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
       // mudou o código enquanto conferia o servidor: não roda
       if (!execucoes.valido(run.g)) return;
       let doc: Documento = { arquivos: arquivosDe(ex, codigosAgora) };
+      let tipos: string[] | undefined;
       if (react) {
-        // a montagem vem antes do iframe; mudar o código no meio a cancela (run.signal)
-        const m = await montar(doc.arquivos, opcoesMontagem, buildTela, run.signal).catch(() => null);
+        // a montagem vem antes do iframe; mudar o código no meio a cancela (run.signal). Só aqui ela confere os tipos.
+        const m = await montar(doc.arquivos, { ...opcoesMontagem, tipos: ex.tipos }, buildTela, run.signal).catch(() => null);
         if (!m || !execucoes.valido(run.g)) return;
         if ('falha' in m) return terminar(m.falha, intocado);
         doc = { arquivos: m.arquivos, importMap: IMPORT_MAP_TELA };
+        tipos = m.tipos;
       }
       setLinhas([]);
-      setPalco({ id: ++proximoId.current, modo: 'teste', ...doc, g: run.g, signal: run.signal, intocado });
+      setPalco({ id: ++proximoId.current, modo: 'teste', ...doc, g: run.g, signal: run.signal, intocado, tipos });
       montou = true;
     } finally {
       if (!montou) soltar(run.g);
