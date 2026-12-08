@@ -8,11 +8,11 @@ import { href } from '../router.ts';
 import type { Route } from '../router.ts';
 import { useTrilha } from '../store.tsx';
 import type { Sync } from '../store.tsx';
+import { pct } from '../ui/formato.ts';
 import { LockIcon } from '../ui/Icons.tsx';
 import { TecTag } from '../ui/TecTag.tsx';
 
 const pad = (n: number): string => String(n).padStart(2, '0');
-const pct = (p: number): string => `${Math.round(p * 100)}%`;
 const cls = (...c: (string | false | undefined)[]): string => c.filter(Boolean).join(' ');
 
 const NAV: { r: Route['kind']; label: string }[] = [

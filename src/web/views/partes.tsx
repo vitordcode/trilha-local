@@ -6,11 +6,12 @@ import { etapaStats, moduleStats, UNLOCK_PCT } from '../../engine/index.ts';
 import type { Conquista, Progress } from '../../engine/index.ts';
 import { useTrilha } from '../store.tsx';
 import { LockIcon } from '../ui/Icons.tsx';
+import { pct } from '../ui/formato.ts';
 import { Inline } from '../ui/Markdown.tsx';
 import { TecTag } from '../ui/TecTag.tsx';
 
+export { pct };
 export const pad = (n: number): string => String(n).padStart(2, '0');
-export const pct = (p: number): string => `${Math.round(p * 100)}%`;
 export const cls = (...c: (string | false | null | undefined)[]): string => c.filter(Boolean).join(' ');
 
 /** "Node.js 02": a tecnologia e o número do módulo. */
