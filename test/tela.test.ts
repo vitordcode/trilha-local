@@ -401,6 +401,73 @@ test('Enter num formulário de um campo só conta como envio', comNavegador, asy
   ok(passaram(r), JSON.stringify(r));
 });
 
+// O userEvent guarda o texto que digitou e o esquece só pelo setter de value; o reset do formulário não passa por ele.
+// Sem o ouvinte de reset do harness, o segundo type somava o texto ao anterior ("RegarLigar").
+const FORM_RESET = `<form id="nova">
+  <label for="t">Nova tarefa</label><input id="t" name="titulo">
+  <label for="u">Urgente</label><input id="u" type="checkbox" name="urgente">
+  <label for="n">Notas</label><textarea id="n" name="notas"></textarea>
+  <button>Adicionar</button><button type="reset">Limpar</button>
+</form>
+<ul id="lista"></ul>
+<form id="fixo"><label for="f">Fixo</label><input id="f"><button type="reset">Desfazer</button></form>`;
+const FORM_RESET_JS = `const nova = document.querySelector('#nova');
+nova.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const li = document.createElement('li');
+  li.textContent = new FormData(nova).get('titulo');
+  document.querySelector('#lista').append(li);
+  nova.reset();
+});
+document.querySelector('#fixo').addEventListener('reset', (e) => e.preventDefault());`;
+test('depois de um reset do formulário, o userEvent.type escreve no campo limpo; um reset cancelado não mexe no texto', comNavegador, async () => {
+  const r = await rodar([html(FORM_RESET), { nome: 'app.js', codigo: FORM_RESET_JS }], `
+    test('form.reset() no envio', async () => {
+      const c = screen.getByLabelText('Nova tarefa');
+      await userEvent.type(c, 'Regar{Enter}');
+      eq(c.value, '');
+      await userEvent.type(c, 'Ligar{Enter}');
+      eq($$('#lista li').map((li) => li.textContent), ['Regar', 'Ligar']);
+    });
+    test('<button type="reset">: campo e textarea; a caixa de marcar fica sem atributo value', async () => {
+      const [c, n, u] = ['Nova tarefa', 'Notas', 'Urgente'].map((r) => screen.getByLabelText(r));
+      await userEvent.type(c, 'abc');
+      await userEvent.type(n, 'linha');
+      await userEvent.click(u);
+      await userEvent.click(screen.getByRole('button', { name: 'Limpar' }));
+      eq([c.value, n.value, u.checked], ['', '', false]);
+      await userEvent.type(c, 'x');
+      await userEvent.type(n, 'y');
+      eq([c.value, n.value, u.hasAttribute('value')], ['x', 'y', false]);
+    });
+    test('reset cancelado', async () => {
+      const f = screen.getByLabelText('Fixo');
+      await userEvent.type(f, 'abc');
+      await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+      eq(f.value, 'abc');
+      await userEvent.type(f, 'd');
+      eq(f.value, 'abcd');
+    });
+  `);
+  eq([r.fatal, r.stderr], [undefined, undefined], JSON.stringify(r));
+  eq(r.results, [
+    { name: 'form.reset() no envio', pass: true },
+    { name: '<button type="reset">: campo e textarea; a caixa de marcar fica sem atributo value', pass: true },
+    { name: 'reset cancelado', pass: true },
+  ]);
+});
+
+// A origem do verificador (http://trilha.localhost) é contexto seguro, como a do app (127.0.0.1): as APIs que pedem um,
+// como crypto.randomUUID, existem nos dois. O iframe continua isolado, de origem opaca.
+test('a tela do verificador é contexto seguro, como a do app: crypto.randomUUID existe', comNavegador, async () => {
+  const r = await rodar([html('<p>oi</p>')], `
+    test('isSecureContext', () => eq(isSecureContext, true));
+    test('crypto.randomUUID', () => ok(/^[0-9a-f-]{36}$/.test(crypto.randomUUID())));
+    test('origem opaca', () => eq(origin, 'null'));
+  `);
+  eq(r.results?.map((c) => c.pass), [true, true, true], JSON.stringify(r));
+});
+
 test('form method="dialog" fecha o dialog', comNavegador, async () => {
   const r = await rodar([html(`
     <dialog open id="apagar"><p>Apagar?</p><form method="dialog"><button value="sim">Sim</button></form></dialog>

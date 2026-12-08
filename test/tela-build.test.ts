@@ -420,7 +420,7 @@ process.stdout.write((await prepararVendor(${JSON.stringify(cache)})).get('react
 
 // ── No navegador: o React local de verdade, num iframe isolado como o da tela ──
 
-const ORIGEM = 'http://trilha.local';
+const ORIGEM = 'http://trilha.localhost';
 let navegador: Browser | null = null;
 try {
   navegador = await chromium.launch();

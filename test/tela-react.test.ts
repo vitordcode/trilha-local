@@ -438,6 +438,52 @@ test('o form sem onSubmit envia', async () => {
   eq([r.fatal, r.stderr, passaram(r)], [undefined, undefined, true], JSON.stringify(r));
 });
 
+// Um campo sem estado, lido com FormData e limpo pelo reset: o e.currentTarget.reset() no onSubmit e o reset que o
+// React 19 faz sozinho depois de um <form action>. O reset não passa pelo setter de value que o userEvent acompanha;
+// sem o ouvinte de reset do harness, o segundo type somava o texto ao anterior ("RegarLigar").
+const lista = (form: string, funcao: string) => `import { useState } from 'react';
+
+export default function App() {
+  const [itens, setItens] = useState([]);
+${funcao}
+  return (
+    <>
+      ${form}
+        <label htmlFor="t">Nova tarefa</label>
+        <input id="t" name="titulo" />
+        <button>Adicionar</button>
+      </form>
+      <ul>{itens.map((t, i) => <li key={i}>{t}</li>)}</ul>
+    </>
+  );
+}
+`;
+const COM_RESET = lista('<form onSubmit={enviar}>', `  function enviar(e) {
+    e.preventDefault();
+    const titulo = String(new FormData(e.currentTarget).get('titulo')).trim();
+    if (titulo) setItens((anteriores) => [...anteriores, titulo]);
+    e.currentTarget.reset();
+  }`);
+const COM_ACTION = lista('<form action={adicionar}>', `  function adicionar(dados) {
+    const titulo = String(dados.get('titulo')).trim();
+    if (titulo) setItens((anteriores) => [...anteriores, titulo]);
+  }`);
+const DUAS_TAREFAS = `
+test('duas tarefas seguidas, cada uma no campo limpo', async () => {
+  const campo = screen.getByLabelText('Nova tarefa');
+  await userEvent.type(campo, 'Regar{Enter}');
+  await esperar(() => eq([campo.value, $$('li').length], ['', 1]));
+  await userEvent.type(campo, 'Ligar{Enter}');
+  await esperar(() => eq($$('li').map((li) => li.textContent), ['Regar', 'Ligar']));
+});
+`;
+test('form.reset() no onSubmit e o reset do <form action> do React 19: o segundo userEvent.type escreve no campo limpo', comNavegador, async () => {
+  for (const app of [COM_RESET, COM_ACTION]) {
+    const r = await rodar(projeto(app), DUAS_TAREFAS);
+    eq([r.fatal, r.stderr, passaram(r)], [undefined, undefined, true], JSON.stringify(r));
+  }
+});
+
 const exemplo = (app: string): ExemploEx => ({ id: 'e', type: 'exemplo', stack: 'react', tela: projeto(app) });
 test('exemplo React: monta e carrega sem erro no console; com aviso do React, é problema', comNavegador, async () => {
   eq(await verificarExemplo(exemplo(CONTADOR), ctx), []);

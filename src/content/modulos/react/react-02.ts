@@ -19,7 +19,8 @@
 // - setTarefas((p) => { p.push(x); return p; }): nada aparece no clique; quando outro estado redesenha, cada item
 //   aparece duas vezes (o StrictMode chamou a atualizadora duas vezes, e as duas fizeram push);
 // - um id com let proximoId dentro do componente repete: "Encountered two children with the same key, `10`";
-//   o proximoId++ dentro de uma atualizadora pura pula números (ela roda duas vezes), sem repetir;
+//   o proximoId++ dentro de uma atualizadora pula números (o StrictMode a chama duas vezes, e o ++ muda algo de fora:
+//   ela deixa de ser pura), sem repetir. Por isso o item nasce antes, no handler, e a atualizadora só o põe no array;
 // - key={i} numa lista em que cada item tem useState (detalhes abertos), uma caixa de marcar e um campo sem
 //   estado: remover o primeiro ou pôr um no topo passa o aberto, a marca e o texto para o item que chega na
 //   posição; key={t.id} leva tudo junto. O React não avisa da key com índice;
@@ -28,9 +29,9 @@
 //   num elemento de dentro do <li>, o aviso continua e o <details> é recriado (fecha);
 // - tarefas.sort() na renderização ordena o array das props (o do dados.js): a ordem original se perde;
 // - <key={…}> não monta (erro de sintaxe); <Fragment key={…}> monta, sem deixar nada no DOM;
-// - crypto.randomUUID não existe na prévia do verificador (http://trilha.local, isSecureContext false: "TypeError:
-//   crypto.randomUUID is not a function"); no app servido por localhost ou 127.0.0.1, a prévia é contexto seguro e
-//   ele existe. toSpliced, toSorted e with existem nos dois;
+// - crypto.randomUUID existe no app (servido por localhost ou 127.0.0.1) e no verificador (http://trilha.localhost):
+//   os dois são contexto seguro, no topo e no iframe sandbox. Numa origem http:// que não é local, ele não existe
+//   ("TypeError: crypto.randomUUID is not a function"). toSpliced, toSorted e with existem nos dois;
 // - <form onSubmit> com e.preventDefault(): o Enter do userEvent.type(campo, 'x{enter}') envia (com <button> sem type,
 //   com type="submit" e sem botão nenhum) e envios() fica vazio; sem o preventDefault, envios() registra o envio e o
 //   console mostra "Formulário enviado";
@@ -39,10 +40,17 @@
 //   uncontrolled input to be controlled…";
 // - checkbox com onChange={(e) => set(e.target.value)}: o valor vira "on", marca no primeiro clique e não desmarca
 //   mais, sem aviso;
-// - um campo sem estado limpo com form.reset() depois do envio: o userEvent.type seguinte soma o texto novo ao
-//   anterior ("RegarLigar"), porque o reset não passa pelo setter de value que o userEvent acompanha. No navegador o
-//   reset funciona; nas telas, o formulário pronto é controlado, e o FormData fica na teoria e no projeto;
+// - um campo sem estado limpo com form.reset() depois do envio (ou pelo reset do <form action>): o userEvent.type
+//   seguinte somava o texto novo ao anterior ("RegarLigar"), porque o reset não passa pelo setter de value que o
+//   userEvent acompanha. O harness agora reatribui o value dos campos depois de cada reset, e os dois jeitos funcionam
+//   nos testes; nas telas, o formulário pronto continua controlado, e o FormData fica na teoria e no projeto;
 // - Tailwind 4.3.5: aria-pressed:bg-teal-700 pinta o botão com aria-pressed="true" e não o com "false".
+// Limites aceitos (o comportamento na tela é o mesmo da solução):
+// - L1-t2: o proximoId++ dentro de uma atualizadora só pula ids; a teoria e o L1-q3 explicam por que ele fica fora;
+// - L2-t2: unshift no array do estado seguido de setTarefas([...tarefas]) muda o array do dados.js, mas a tela não tem
+//   um botão que volte a ele, e nada na página mostra a diferença;
+// - L3-t1: a validação no onClick do botão de envio, sem onSubmit, também pega o Enter (o navegador clica o botão de
+//   envio); a teoria diz por que o onSubmit é o lugar: ele pega todo envio, até um requestSubmit() ou um form sem botão.
 import { c, defineModule } from '../../helpers.ts';
 import { reactdoc } from '../../refs.ts';
 
@@ -185,9 +193,6 @@ const avisoDeKey = (dica) => {
   }
   return '';
 };
-// O crypto.randomUUID só existe em contexto seguro (HTTPS ou localhost): fora dele, a chamada lança este erro.
-const semUuid = () => errosDoConsole().some((l) => l.includes('randomUUID is not a function'));
-const UUID = 'o clique lançou "crypto.randomUUID is not a function": o crypto.randomUUID só existe em contexto seguro (HTTPS ou localhost), e a página desta prévia não é um. Gere o id com um contador fora do componente (let proximoId = …, no topo do arquivo), que funciona em qualquer lugar';
 // A primeira linha de "Erros", com a explicação dos avisos mais comuns; '' sem nenhuma.
 const avisoGeral = () => {
   const l = errosDoConsole()[0];
@@ -196,7 +201,6 @@ const avisoGeral = () => {
   if (html) return 'o React avisou no console: "' + html[0] + '". No JSX, o atributo é ' + html[2] + ', e não ' + html[1];
   if (l.includes('without an ´onChange´ handler')) return 'o React avisou no console que um campo tem value (ou checked) e não tem onChange: "' + l.slice(0, 80) + '…". Sem o onChange, o campo fica só de leitura; ele guarda no estado o e.target.value de cada tecla';
   if (l.includes('uncontrolled input to be controlled')) return 'o React avisou no console que um campo deixou de ser não controlado: o estado dele começou undefined e depois ganhou um texto. Comece o estado do campo com \'\'';
-  if (l.includes('randomUUID is not a function')) return UUID;
   return 'o console tem um erro: "' + l.slice(0, 220) + '"';
 };
 const texto = (el) => el.textContent.replace(/\s+/g, ' ').trim();`;
@@ -204,6 +208,11 @@ const texto = (el) => el.textContent.replace(/\s+/g, ' ').trim();`;
 // Trecho dos testes da última tela: os módulos locais que um arquivo importa, sem os comentários.
 const IMPORTADOS = c`// Os módulos locais que o arquivo importa (de './dados' ou './dados.js', 'dados'), fora dos comentários.
 const importados = (arquivo) => [...fonte(arquivo).matchAll(/['"]\.\/([\w-]+)(?:\.jsx?)?['"]/g)].map((m) => m[1]);`;
+
+// Trecho dos testes das telas com Remover: o id usado como posição tira outra tarefa no lugar da clicada.
+const REMOVER = c`// Depois de um Remover, a tarefa que saiu no lugar da clicada (o primeiro título que mudou), ou undefined.
+const saiu = (antes, depois) => (depois.length === antes.length - 1 ? antes.find((t, i) => t !== depois[i]) : undefined);
+const POSICAO = 'o remover recebe o id da tarefa, e ele foi usado como posição no array (num toSpliced, num splice ou no índice de um filter). O id não é a posição: tire a tarefa cujo id é o recebido, com um filter sobre o t.id';`;
 
 // As sugestões de tarefa, prontas (lição 1 e lição 2): cada botão chama aoAdicionar com o título.
 const SUGESTOES = c`// As sugestões de tarefa, prontas: cada botão chama aoAdicionar com o título.
@@ -594,6 +603,8 @@ setItens((anteriores) => {
 ´´´
 
 No React 19.3 das telas, este ´adicionar´ não mostra nada no clique, porque o array devolvido é o mesmo. Quando a tela desenha de novo por outro motivo, o item aparece duas vezes: ele entrou no array uma vez em cada chamada. Com ´(anteriores) => [...anteriores, novo]´, as duas chamadas dão o mesmo array.
+
+O ´novo´ nasce antes, no handler, que roda uma vez por clique: ´const novo = { id: proximoId++, nome }´. Dentro da atualizadora, o ´proximoId++´ também mudaria algo de fora dela, e nas duas chamadas o contador subiria duas vezes.
 `,
       exercises: [
         { id: 'react-02-l1-x1', type: 'exemplo', nivel: 1, stack: 'react',
@@ -814,7 +825,7 @@ export default function Leituras() {
             'Um erro: no desenvolvimento, o estado fica congelado, e o push lança',
           ],
           answer: 0,
-          explain: c`A atualizadora devolve o mesmo array que recebeu, e o React, que compara com ´Object.is´, não vê mudança e não desenha de novo. O ´StrictMode´ chama a atualizadora duas vezes no desenvolvimento (o handler, nunca), e cada chamada fez um ´push´: quando a tela desenha por outro motivo, o item está lá duas vezes. O React não congela o estado, por isso nada lança. A correção é uma atualizadora pura: ´(anteriores) => [...anteriores, { id: proximoId++, nome }]´.` },
+          explain: c`A atualizadora devolve o mesmo array que recebeu, e o React, que compara com ´Object.is´, não vê mudança e não desenha de novo. O ´StrictMode´ chama a atualizadora duas vezes no desenvolvimento (o handler, nunca), e cada chamada fez um ´push´: quando a tela desenha por outro motivo, o item está lá duas vezes. O React não congela o estado, por isso nada lança. Na correção, o item nasce antes, no handler, e a atualizadora fica pura: ´const novo = { id: proximoId++, nome };´ e ´setItens((anteriores) => [...anteriores, novo])´. Com o ´proximoId++´ dentro dela, o contador subiria nas duas chamadas e pularia um número.` },
 
         { id: 'react-02-l1-t1', type: 'tela', nivel: 2, stack: 'react',
           refs: [R.fila(), R.useState('Updating state based on the previous state'), R.arrays('Replacing items in an array')],
@@ -936,11 +947,11 @@ O ´ItemDeTarefa.jsx´ e o ´Sugestoes.jsx´ estão prontos: eles só chamam as 
 | + Beber água | Beber água no fim |
 | + Alongar duas vezes | duas tarefas Alongar, no fim |
 | Concluir em Pagar a conta de luz | ela riscada, com o botão Reabrir; as outras como estavam |
-| Remover em Comprar pão | as outras, na mesma ordem |
+| Remover em Comprar pão e em Beber água | as outras, na mesma ordem |
 | Limpar feitas | só as abertas |
 | Descartar alterações | as 4 do ´dados.js´, só Comprar pão feita |
 
-Os testes clicam com o ´userEvent´ e conferem os títulos na ordem e o risco de cada tarefa (o ´text-decoration-line´ calculado). Depois do Descartar alterações, conferem a lista do começo inteira, também numa segunda rodada. Eles também leem o console: um id que se repete vira uma ´key´ repetida, e o React avisa.`,
+Os testes clicam com o ´userEvent´ e conferem os títulos na ordem e o risco de cada tarefa (o ´text-decoration-line´ calculado). Depois do Descartar alterações, conferem a lista do começo inteira, também depois de um Limpar feitas e numa segunda rodada. Eles também leem o console: um id que se repete vira uma ´key´ repetida, e o React avisa.`,
           dicas: [
             'Comece pelo `adicionar` e veja a diferença: o React só desenha de novo quando recebe um array diferente do que está no estado. Mudar o de agora e entregar ele mesmo não conta.',
             'A tabela da teoria tem uma troca para cada função: o spread para pôr no fim, o `filter` para tirar e o `map` para trocar um item. O Limpar feitas também é um `filter`, com outra condição, ligado ao `onClick` do botão.',
@@ -1057,6 +1068,7 @@ const titulos = () => itens().map(tituloDe);
 const itemDe = (t) => itens().find((li) => tituloDe(li) === t) ?? null;
 const riscada = (li) => css(li, 'text-decoration-line').includes('line-through');
 const botao = (n) => screen.queryByRole('button', { name: n });
+${REMOVER}
 const MESMO = 'e entrega ao setTarefas esse mesmo array. O React compara o valor novo com o de agora (Object.is), vê o mesmo array e não desenha de novo';
 const DOBRO = ': o StrictMode chama a função atualizadora duas vezes no desenvolvimento, e ela muda o array (push) em vez de devolver um novo. Devolva um array novo, sem mexer no anterior';
 
@@ -1065,7 +1077,6 @@ test('as sugestões entram no fim da lista', async () => {
   ok(titulos().join() === INICIAIS.join(), 'a lista precisa começar com as 4 tarefas do dados.js, na ordem');
   ok(botao('+ Beber água'), 'não achei o botão + Beber água das sugestões');
   await userEvent.click(botao('+ Beber água'));
-  if (semUuid()) ok(false, UUID);
   const t = titulos();
   const n = t.filter((x) => x === 'Beber água').length;
   ok(n > 0, 'o clique em + Beber água não mudou a lista: o adicionar põe a tarefa no array do estado (push) ' + MESMO + '. Entregue um array novo, com as tarefas de agora e a nova no fim');
@@ -1095,14 +1106,19 @@ test('Concluir e Reabrir alternam só a tarefa clicada', async () => {
 });
 
 test('Remover tira só a tarefa clicada', async () => {
-  const antes = titulos();
-  const li = itemDe('Comprar pão');
-  ok(li, 'não achei a tarefa Comprar pão');
-  await userEvent.click(within(li).getByRole('button', { name: 'Remover' }));
-  const depois = titulos();
-  ok(!depois.includes('Comprar pão'), 'o Remover de Comprar pão não a tirou da lista: o remover tira a tarefa do array do estado (splice) ' + MESMO + '. Entregue um array novo, só com as outras tarefas');
-  const esperado = antes.filter((t) => t !== 'Comprar pão');
-  ok(depois.join() === esperado.join(), 'depois do Remover de Comprar pão, a lista ficou ' + depois.join(', ') + ', e o esperado é ' + esperado.join(', ') + ': só ela sai, e as outras ficam na mesma ordem');
+  // Comprar pão tem o id 2 e está na posição 1; depois dela, Beber água tem o id 5 e fica na posição 3.
+  for (const alvo of ['Comprar pão', 'Beber água']) {
+    const antes = titulos();
+    const li = itemDe(alvo);
+    ok(li, 'não achei a tarefa ' + alvo + (alvo === 'Beber água' ? ', que o + Beber água do primeiro teste põe na lista: confira o adicionar' : ''));
+    await userEvent.click(within(li).getByRole('button', { name: 'Remover' }));
+    const depois = titulos();
+    const outra = depois.includes(alvo) ? saiu(antes, depois) : undefined;
+    ok(!outra, 'o Remover de ' + alvo + ' tirou ' + outra + ' no lugar dela: ' + POSICAO);
+    ok(!depois.includes(alvo), 'o Remover de ' + alvo + ' não a tirou da lista: o remover tira a tarefa do array do estado (splice) ' + MESMO + '. Entregue um array novo, só com as outras tarefas');
+    const esperado = antes.filter((t) => t !== alvo);
+    ok(depois.join() === esperado.join(), 'depois do Remover de ' + alvo + ', a lista ficou ' + depois.join(', ') + ', e o esperado é ' + esperado.join(', ') + ': só ela sai, e as outras ficam na mesma ordem');
+  }
 });
 
 test('Limpar feitas tira as feitas e deixa as abertas', async () => {
@@ -1128,12 +1144,18 @@ test('Descartar alterações volta à lista do começo, quantas vezes for', asyn
   ok(t.join() === INICIAIS.join(), 'depois do Descartar alterações, a lista é ' + t.join(', ') + ', e a do começo é ' + INICIAIS.join(', ') + ': o estado começou com o array do dados.js, e o push ou o splice mudaram esse array. Entregue sempre um array novo ao setTarefas');
   const erradas = INICIAIS.filter((x) => riscada(itemDe(x)) !== (x === 'Comprar pão'));
   ok(!erradas.length, 'depois do Descartar alterações, ' + erradas.join(', ') + (erradas.length > 1 ? ' voltaram' : ' voltou') + ' com outro estado: o alternar mudou o objeto da tarefa, que é o mesmo do dados.js. Crie um objeto novo, com o spread da tarefa e o feita invertido');
-  // Segunda rodada: agora o estado é o próprio array do dados.js, e um splice logo no primeiro clique o mudaria.
+  // Agora o estado é o próprio array do dados.js, com Comprar pão feita: um splice no Limpar feitas mudaria esse array.
+  await userEvent.click(botao('Limpar feitas'));
+  ok(!titulos().includes('Comprar pão'), 'depois do Descartar alterações, o Limpar feitas não tirou Comprar pão, que é feita: confira o Limpar feitas');
+  await userEvent.click(botao('Descartar alterações'));
+  ok(titulos().join() === INICIAIS.join(), 'cliquei em Descartar alterações, Limpar feitas e Descartar alterações de novo, e a lista ficou ' + titulos().join(', ') + ': depois do primeiro Descartar, o estado era o array do dados.js, e o Limpar feitas mudou esse array (splice). Entregue ao setTarefas um array novo, só com as abertas, com um filter');
+  // Segunda rodada: o estado é de novo o array do dados.js, e um splice logo no primeiro clique o mudaria.
   await userEvent.click(within(itemDe('Responder o e-mail da Ana')).getByRole('button', { name: 'Remover' }));
   await userEvent.click(within(itemDe('Marcar o dentista')).getByRole('button', { name: 'Concluir' }));
   ok(riscada(itemDe('Marcar o dentista')), 'depois do Descartar alterações, o Concluir de Marcar o dentista não a riscou: confira o alternar');
   await userEvent.click(botao('+ Ler 10 páginas'));
-  ok(titulos().includes('Ler 10 páginas') && !titulos().includes('Responder o e-mail da Ana'), 'depois do Descartar alterações, cliquei no Remover de Responder o e-mail da Ana e em + Ler 10 páginas, e a lista ficou ' + titulos().join(', '));
+  ok(!titulos().includes('Responder o e-mail da Ana'), 'depois do Descartar alterações, o Remover de Responder o e-mail da Ana não a tirou da lista (ficou ' + titulos().join(', ') + '): confira o remover');
+  ok(titulos().includes('Ler 10 páginas'), 'depois do Descartar alterações, o + Ler 10 páginas não pôs a tarefa na lista (ficou ' + titulos().join(', ') + '): confira o adicionar');
   await userEvent.click(botao('Descartar alterações'));
   const t2 = titulos();
   const sobrou = t2.filter((x) => !INICIAIS.includes(x));
@@ -1147,7 +1169,7 @@ test('sem aviso do React no console', () => {
   const aviso = avisoDeKey('Cada tarefa precisa de um id que não se repete, e a key vem dele') || avisoGeral();
   ok(!aviso, aviso);
 });`,
-          explain: c`Cada função entrega ao ´setTarefas´ um array novo: o spread com a tarefa nova no fim, o ´map´ com ´{ ...t, feita: !t.feita }´ só para a clicada, e o ´filter´ para o Remover e o Limpar feitas. O ´dados.js´ nunca muda, e por isso o Descartar alterações sempre volta à lista do começo. As atualizadoras (´setTarefas((ts) => [...ts, nova])´) e o ´toSpliced´ no remover (´tarefas.toSpliced(posicao, 1)´) também passam. ´setTarefas([...tarefas])´ depois do ´push´ ou do ´tarefa.feita = …´ faz a tela reagir, mas o array e os objetos do ´dados.js´ já mudaram: o Descartar traz as mudanças de volta.` },
+          explain: c`Cada função entrega ao ´setTarefas´ um array novo: o spread com a tarefa nova no fim, o ´map´ com ´{ ...t, feita: !t.feita }´ só para a clicada, e o ´filter´ para o Remover e o Limpar feitas. O ´dados.js´ nunca muda, e por isso o Descartar alterações sempre volta à lista do começo. As atualizadoras (´setTarefas((ts) => [...ts, nova])´, com a ´nova´ criada antes) e o ´toSpliced´ no remover, com a posição achada pelo id (´tarefas.toSpliced(tarefas.findIndex((t) => t.id === id), 1)´), também passam. Já ´tarefas.toSpliced(id, 1)´ usa o id como posição e tira outra tarefa. ´setTarefas([...tarefas])´ depois do ´push´, do ´splice´ ou do ´tarefa.feita = …´ faz a tela reagir, mas o array e os objetos do ´dados.js´ já mudaram: o Descartar traz as mudanças de volta.` },
       ],
     },
 
@@ -1378,7 +1400,7 @@ export default function Playlist() {
   );
 }`,
           answers: [['Fragment'], ['toSorted'], ['proximoId++'], ['key']],
-          explain: c`O ´Fragment´ por extenso aceita a ´key´, e por isso é importado do ´react´. ´toSorted´ devolve uma cópia ordenada: o estado continua na ordem em que as músicas entraram, e desligar a ordenação mostra essa ordem de novo. ´proximoId++´ usa o 4 e deixa o contador em 5 para a próxima. A ´key´ no Fragment identifica o par ´<dt>´ e ´<dd>´ de cada música.` },
+          explain: c`O ´Fragment´ por extenso aceita a ´key´, e por isso é importado do ´react´. ´toSorted´ devolve uma cópia ordenada: o estado continua na ordem em que as músicas entraram, e desligar a ordenação mostra essa ordem de novo. ´proximoId++´ usa o 4 e deixa o contador em 5 para a próxima; ele fica no handler, que roda uma vez por clique (numa atualizadora, que o ´StrictMode´ chama duas vezes, subiria duas). A ´key´ no Fragment identifica o par ´<dt>´ e ´<dd>´ de cada música.` },
 
         { id: 'react-02-l2-t1', type: 'tela', nivel: 2, stack: 'react',
           refs: [R.listas('Keeping list items in order with key'), R.arrays('Making other changes to an array')],
@@ -1520,7 +1542,7 @@ A mesma sugestão pode entrar mais de uma vez: são tarefas diferentes, com o me
           contexto: c`| Ação | O que a lista mostra |
 |---|---|
 | Detalhes em Pagar a conta de luz e + Beber água | Beber água no topo, fechada; Pagar a conta de luz continua aberta |
-| Detalhes em Marcar o dentista e Remover na tarefa de cima dela | Marcar o dentista continua aberta, e só ela |
+| Detalhes em Marcar o dentista; Remover em Beber água e em Comprar pão | Marcar o dentista continua aberta, e só ela |
 | + Alongar duas vezes | duas tarefas Alongar no topo |
 
 Os testes clicam com o ´userEvent´ e conferem a ordem dos títulos e quais detalhes estão abertos (o parágrafo ´.detalhes´ dentro do ´<li>´). Eles também leem o console: uma ´key´ repetida faz o React avisar, e a página certa não deixa aviso.`,
@@ -1625,6 +1647,10 @@ const botao = (n) => screen.queryByRole('button', { name: n });
 async function fecharTodos() {
   for (const li of itens()) if (aberto(li)) await userEvent.click(detalhes(li));
 }
+${REMOVER}
+// Uma key numérica repetida é um id que se repetiu; uma de texto, o título usado como key.
+const idRepetido = () => errosDoConsole().some((l) => /two children with the same key, ´\d+´/.test(l));
+const ID_REPETIDO = 'O id da tarefa nova se repetiu. O contador que gera os ids fica fora do componente, no topo do arquivo: dentro dele, ele volta ao valor inicial a cada renderização. E um id como tarefas.length + 1 se repete depois de um Remover, quando a lista encolhe e o tamanho volta a um número que já é id';
 const SOBE = 'com key={i}, o React deixa o estado de cada ItemDeTarefa na posição, e quem chega na posição fica com ele. A key identifica a tarefa: o id dela';
 const MUDA = 'a key mudou, e o React criou os itens de novo, sem o estado de antes. A key é a mesma para a mesma tarefa em toda renderização: o id, criado uma vez, quando a tarefa nasce';
 
@@ -1634,7 +1660,6 @@ test('a sugestão entra no topo, e os detalhes abertos ficam com a sua tarefa', 
   await userEvent.click(detalhes(itemDe('Pagar a conta de luz')));
   ok(aberto(itemDe('Pagar a conta de luz')), 'o botão Detalhes de Pagar a conta de luz não abriu os detalhes dela');
   await userEvent.click(botao('+ Beber água'));
-  if (semUuid()) ok(false, UUID);
   const t = titulos();
   ok(t.includes('Beber água'), 'o clique em + Beber água não mudou a lista: o adicionar do App entrega ao setTarefas um array novo, com a tarefa nova e as de agora');
   ok(t[0] === 'Beber água', 'Beber água entrou na posição ' + (t.indexOf('Beber água') + 1) + ': a tarefa nova vai no topo, antes das outras');
@@ -1648,37 +1673,43 @@ test('Remover tira só a tarefa clicada, e os detalhes abertos ficam com a sua t
   const alvo = itemDe('Marcar o dentista');
   ok(alvo, 'não achei a tarefa Marcar o dentista');
   await userEvent.click(detalhes(alvo));
-  const antes = titulos();
-  const acima = antes[antes.indexOf('Marcar o dentista') - 1];
-  await userEvent.click(within(itemDe(acima)).getByRole('button', { name: 'Remover' }));
-  const depois = titulos();
-  ok(!depois.includes(acima), 'o Remover de ' + acima + ' não a tirou da lista: o remover do App entrega ao setTarefas um array novo, sem a tarefa do id');
-  const esperado = antes.filter((x) => x !== acima);
-  ok(depois.join() === esperado.join(), 'depois do Remover de ' + acima + ', a lista ficou ' + depois.join(', ') + ', e o esperado é ' + esperado.join(', '));
-  if (!abertos().length) ok(false, 'os detalhes de Marcar o dentista fecharam quando ' + acima + ' saiu: ' + MUDA);
-  ok(abertos().join() === 'Marcar o dentista', 'depois de remover ' + acima + ', os detalhes abertos são os de ' + abertos().join(', ') + ', e eu tinha aberto os de Marcar o dentista: ' + SOBE);
+  // Beber água, no topo, tem o id 5 e está na posição 0; Comprar pão, depois, o id 2 e a posição 1. As duas estão
+  // acima de Marcar o dentista, que muda de posição a cada Remover.
+  for (const t of ['Beber água', 'Comprar pão']) {
+    const antes = titulos();
+    const li = itemDe(t);
+    ok(li, 'não achei a tarefa ' + t + (t === 'Beber água' ? ', que o + Beber água do primeiro teste põe no topo: confira o adicionar' : ''));
+    await userEvent.click(within(li).getByRole('button', { name: 'Remover' }));
+    const depois = titulos();
+    const outra = depois.includes(t) ? saiu(antes, depois) : undefined;
+    ok(!outra, 'o Remover de ' + t + ' tirou ' + outra + ' no lugar dela: ' + POSICAO);
+    ok(!depois.includes(t), 'o Remover de ' + t + ' não a tirou da lista: o remover do App entrega ao setTarefas um array novo, sem a tarefa do id (o id, e não a posição na lista)');
+    const esperado = antes.filter((x) => x !== t);
+    ok(depois.join() === esperado.join(), 'depois do Remover de ' + t + ', a lista ficou ' + depois.join(', ') + ', e o esperado é ' + esperado.join(', '));
+    if (!abertos().length) ok(false, 'os detalhes de Marcar o dentista fecharam quando ' + t + ' saiu: ' + MUDA);
+    ok(abertos().join() === 'Marcar o dentista', 'depois de remover ' + t + ', os detalhes abertos são os de ' + abertos().join(', ') + ', e eu tinha aberto os de Marcar o dentista: ' + SOBE);
+  }
 });
 
 test('a mesma sugestão duas vezes vira duas tarefas', async () => {
   await userEvent.click(botao('+ Alongar'));
   await userEvent.click(botao('+ Alongar'));
+  // Antes de contar: com uma key repetida, o React pode desenhar a lista errada.
+  const k = avisoDeKey(idRepetido()
+    ? ID_REPETIDO
+    : 'O título não serve de key: duas tarefas podem ter o mesmo. Cada tarefa nova ganha um id que não se repete, de um contador fora do componente, e a key vem dele');
+  ok(!k, k);
   const t = titulos();
   const n = t.filter((x) => x === 'Alongar').length;
   ok(n === 2, 'dois cliques em + Alongar deram ' + n + ' tarefa(s) Alongar, e o esperado é 2: ' + t.join(', '));
   ok(t[0] === 'Alongar' && t[1] === 'Alongar', 'as duas tarefas Alongar vão no topo: ' + t.join(', '));
-  // Uma key numérica repetida é um id que se repetiu; uma de texto, o título usado como key.
-  const idRepetido = errosDoConsole().some((l) => /two children with the same key, ´\d+´/.test(l));
-  const k = avisoDeKey(idRepetido
-    ? 'O id da tarefa nova se repetiu: o contador que gera os ids fica fora do componente, no topo do arquivo. Dentro dele, o contador volta ao valor inicial a cada renderização'
-    : 'O título não serve de key: duas tarefas podem ter o mesmo. Cada tarefa nova ganha um id que não se repete, de um contador fora do componente, e a key vem dele');
-  ok(!k, k);
 });
 
 test('sem aviso do React no console', () => {
-  const aviso = avisoDeKey('A key vai no <ItemDeTarefa> que o map devolve, com o id da tarefa') || avisoGeral();
+  const aviso = avisoDeKey(idRepetido() ? ID_REPETIDO : 'A key vai no <ItemDeTarefa> que o map devolve, com o id da tarefa') || avisoGeral();
   ok(!aviso, aviso);
 });`,
-          explain: c`O ´proximoId´, no topo do arquivo, dá a cada tarefa nova um id que não se repete, e ´[nova, ...tarefas]´ a põe no topo. Com ´key={tarefa.id}´, o React reconhece cada tarefa em qualquer posição: o ´ItemDeTarefa´ de Pagar a conta de luz desce uma posição com o estado aberto, e Beber água nasce com um componente novo, fechado. As atualizadoras (´setTarefas((ts) => [nova, ...ts])´) e o ´toSpliced´ no remover também passam; no app da trilha, que roda no ´localhost´, um id de ´crypto.randomUUID()´ também. Com ´key={i}´, Beber água herda os detalhes abertos da posição 0; com ´key={tarefa.titulo}´, as duas tarefas Alongar dão uma ´key´ repetida; e com um ´let proximoId´ dentro do ´App´, o id volta ao começo a cada renderização e se repete.` },
+          explain: c`O ´proximoId´, no topo do arquivo, dá a cada tarefa nova um id que não se repete, e ´[nova, ...tarefas]´ a põe no topo. Com ´key={tarefa.id}´, o React reconhece cada tarefa em qualquer posição: o ´ItemDeTarefa´ de Pagar a conta de luz desce uma posição com o estado aberto, e Beber água nasce com um componente novo, fechado. As atualizadoras (´setTarefas((ts) => [nova, ...ts])´, com a ´nova´ criada antes) e o ´toSpliced´ com a posição achada pelo id também passam, e um id de ´crypto.randomUUID()´ também. Com ´key={i}´, Beber água herda os detalhes abertos da posição 0; com ´key={tarefa.titulo}´, as duas tarefas Alongar dão uma ´key´ repetida; com um ´let proximoId´ dentro do ´App´, o id volta ao começo a cada renderização e se repete; e ´tarefas.length + 1´ repete um id depois de um Remover. ´tarefas.toSpliced(id, 1)´ usa o id como posição: Beber água, de id 5, está na posição 0.` },
       ],
     },
 
@@ -1728,7 +1759,7 @@ function enviar(e) {
 </form>
 ´´´
 
-- O ´onSubmit´ fica no ´<form>´, e não no clique do botão: ele roda no clique do botão de envio e no Enter dentro do campo.
+- O ´onSubmit´ fica no ´<form>´, e não no ´onClick´ do botão: ele pega todo envio num lugar só, venha ele do botão de envio, do Enter num campo, de um ´form.requestSubmit()´ ou de um formulário sem botão nenhum. O Enter, num formulário com botão de envio, vira um clique nesse botão; o ´requestSubmit()´ e o formulário sem botão não passam por clique nenhum.
 - ´e.preventDefault()´, de costume na primeira linha, segura o navegador. Sem ele, o navegador envia o formulário para o endereço da página e a carrega de novo, e o estado se perde. Na prévia da trilha, a navegação fica desligada, e o console mostra "Formulário enviado".
 - Um ´<button>´ dentro de um ´<form>´ é de envio, mesmo sem ´type´. Um botão que faz outra coisa ali dentro, como preencher ou limpar o campo, leva ´type="button"´; sem ele, o clique também envia.
 - A validação mora no envio: ´trim()´ tira os espaços das pontas, e um valor que não serve para ali, com um aviso. O que é válido segue, e o campo volta para ´''´.
@@ -2176,7 +2207,10 @@ test('uma sugestão preenche o campo, sem enviar', async () => {
   await userEvent.click(botao('Alongar'));
   ok(envios().length === e0, 'o clique na sugestão Alongar enviou o formulário pelo navegador: um <button> dentro do <form> é de envio, a não ser que tenha type="button"');
   ok(!aviso(VAZIO), 'o clique na sugestão Alongar mostrou "' + VAZIO + '": ele enviou o formulário. Um <button> dentro do <form> é de envio, a não ser que tenha type="button"');
-  ok(itens().length === n, 'o clique na sugestão Alongar pôs uma tarefa na lista: ele só põe o texto no campo, e o botão da sugestão precisa de type="button" para não enviar o formulário');
+  // Sem type, o botão envia; com type="button", a tarefa entrou porque o clique chamou o aoAdicionar.
+  ok(itens().length === n, 'o clique na sugestão Alongar pôs uma tarefa na lista: ele só põe o texto no campo, ' + (botao('Alongar')?.type === 'button'
+    ? 'com o setTitulo, sem chamar o aoAdicionar. Quem adiciona é o envio, depois que a pessoa confere o texto'
+    : 'e o botão da sugestão precisa de type="button" para não enviar o formulário'));
   ok(campo().value === 'Alongar', 'o clique na sugestão Alongar deixou o campo com "' + campo().value + '": ele põe o texto da sugestão no estado do campo');
   ok(contador() === '7/60', 'com Alongar no campo, o contador mostra "' + contador() + '", e o esperado é 7/60');
   await userEvent.type(campo(), ' 5 minutos{enter}');
@@ -2209,6 +2243,7 @@ As classes do Tailwind já estão nos arquivos e podem ficar como estão.`,
 | filtro Abertas | só as abertas | igual |
 | com Abertas, adicionar e concluir | a nova aparece; a concluída sai | acompanha |
 | com Feitas, adicionar | o filtro volta para Todas, com a nova | acompanha |
+| Remover, em Todas e em Abertas | só a tarefa clicada sai | acompanha |
 | com Feitas, reabrir todas | Nenhuma tarefa aqui. | acompanha |
 
 Os testes digitam e clicam com o ´userEvent´ e conferem os títulos na ordem, o risco (o ´text-decoration-line´ calculado do título), o resumo e o ´aria-pressed´ dos botões de filtro. Eles também conferem, no código, que só o ´App´ importa o ´dados.js´, e leem o console: a página certa não deixa aviso.`,
@@ -2380,8 +2415,10 @@ export default function ListaDeTarefas({ tarefas, aoAlternar, aoRemover }) {
           ],
           tests: c`${AVISOS}
 ${IMPORTADOS}
+${REMOVER}
 const INICIAIS = ['Pagar a conta de luz', 'Comprar pão', 'Marcar o dentista', 'Responder o e-mail da Ana'];
-const itens = () => $$('#root ul li');
+// Só os itens de tarefa, com os botões: um <li> com "Nenhuma tarefa aqui." dentro do <ul> não conta.
+const itens = () => $$('#root ul li').filter((li) => li.querySelector('button'));
 const tituloDe = (li) => texto(li.querySelector('span') ?? li);
 const titulos = () => itens().map(tituloDe);
 const itemDe = (t) => itens().find((li) => tituloDe(li) === t) ?? null;
@@ -2401,7 +2438,6 @@ async function adicionar(t) {
   const c = screen.queryByLabelText('Nova tarefa');
   ok(c, 'não achei o campo Nova tarefa do formulário');
   await userEvent.type(c, t + '{enter}');
-  if (semUuid()) ok(false, UUID);
 }
 async function filtrar(n) {
   const b = screen.queryByRole('button', { name: n });
@@ -2420,6 +2456,7 @@ const SUBIR = 'as tarefas moram na ListaDeTarefas, e o adicionar do App não alc
 const fora = (n) => itens().filter((li) => (n === 'Abertas' ? riscada(li) : n === 'Feitas' ? !riscada(li) : false)).map(tituloDe);
 const FILTRO = 'o filtro precisa chegar à lista: ele mora no App (e não na BarraDeFiltros), a barra recebe o filtro e a função que o troca, e a lista mostra só as tarefas que passam nele';
 const COPIA = 'a lista mostra uma cópia filtrada, guardada num estado que só muda quando o filtro muda. Calcule as tarefas visíveis na renderização, com um filter sobre as tarefas e o filtro de agora';
+const POSICAO_FILTRO = 'o App tirou a tarefa por uma posição. Com um filtro, a posição de uma tarefa na lista visível não é a mesma no array das tarefas, e o id também não é posição. A lista passa ao aoRemover o id da tarefa, e o App tira a tarefa desse id, com um filter sobre o t.id';
 
 test('a tarefa do formulário entra no fim da lista, e o resumo conta', async () => {
   ok($('#root').childElementCount, 'a página ficou vazia: confira em "Erros" o que o React avisou');
@@ -2464,7 +2501,11 @@ test('com o filtro Abertas, a tarefa nova aparece, e a concluída sai', async ()
   await adicionar('Ligar para a avó');
   // Se o resumo contou a tarefa nova, ela está no App, e a lista mostra outra coisa.
   ok(titulos().includes('Ligar para a avó'), 'com o filtro Abertas, a tarefa nova Ligar para a avó não apareceu: ' + (total() > t0 ? COPIA : SUBIR));
+  // O filtro trocou para Todas no adicionar? A conferência vem depois do Concluir, para os testes seguintes partirem
+  // das mesmas tarefas.
+  const trocou = marcados().join() === 'Todas';
   await clicar('Marcar o dentista', 'Concluir');
+  ok(!trocou, 'com o filtro Abertas, adicionar Ligar para a avó trocou o filtro para Todas: só com o filtro Feitas o adicionar volta para Todas, porque ali a tarefa nova, aberta, não apareceria. Com Abertas, a nova já aparece, e o filtro fica');
   // Riscada e ainda na lista: o filtro não chegou; sem risco: a lista mostra uma cópia de antes.
   const marcar = itemDe('Marcar o dentista');
   ok(!marcar, 'com o filtro Abertas, concluí Marcar o dentista, e ela continua na lista: ' + (marcar && riscada(marcar) ? FILTRO : COPIA));
@@ -2482,11 +2523,27 @@ test('adicionar com o filtro Feitas volta para Todas', async () => {
   ok(marcados().join() === 'Todas', 'a lista voltou para Todas, e o botão marcado (aria-pressed) é ' + (marcados().join(', ') || 'nenhum') + ': o filtro mora só no App, e a barra marca o filtro que recebe por props, sem um estado próprio');
 });
 
-test('Remover tira a tarefa, e o resumo acompanha', async () => {
+test('Remover tira a tarefa do id, também com um filtro, e o resumo acompanha', async () => {
   await filtrar('Todas');
+  const antes = titulos();
   await clicar('Comprar pão', 'Remover');
-  ok(!titulos().includes('Comprar pão'), 'o Remover de Comprar pão não a tirou da lista: o App passa à lista a função que tira a tarefa do id');
+  const depois = titulos();
+  const outra = depois.includes('Comprar pão') ? saiu(antes, depois) : undefined;
+  ok(!outra, 'o Remover de Comprar pão tirou ' + outra + ' no lugar dela: ' + POSICAO);
+  ok(!depois.includes('Comprar pão'), 'o Remover de Comprar pão não a tirou da lista: o App passa à lista a função que tira a tarefa do id');
   ok(resumo() === '4 de 6', 'depois de remover Comprar pão, o resumo diz "' + resumo() + '", e o esperado é "4 abertas de 6"');
+  // Com o filtro Abertas, Responder o e-mail da Ana é a primeira da lista e a terceira do array das tarefas.
+  await filtrar('Abertas');
+  await clicar('Responder o e-mail da Ana', 'Remover');
+  const ficou = titulos().includes('Responder o e-mail da Ana');
+  await filtrar('Todas');
+  const agora = titulos();
+  const sairam = depois.filter((x) => !agora.includes(x));
+  ok(!(ficou && sairam.length), 'com o filtro Abertas, o Remover de Responder o e-mail da Ana tirou ' + sairam.join(', ') + ' no lugar dela: ' + POSICAO_FILTRO);
+  ok(!ficou, 'com o filtro Abertas, o Remover de Responder o e-mail da Ana não a tirou da lista');
+  const esperado = depois.filter((x) => x !== 'Responder o e-mail da Ana');
+  ok(agora.join() === esperado.join(), 'depois de remover Responder o e-mail da Ana com o filtro Abertas, o filtro Todas mostra ' + agora.join(', ') + ', e o esperado é ' + esperado.join(', '));
+  ok(resumo() === '3 de 5', 'depois de remover Responder o e-mail da Ana, o resumo diz "' + resumo() + '", e o esperado é "3 abertas de 5"');
 });
 
 test('um filtro sem tarefas mostra "Nenhuma tarefa aqui."', async () => {
@@ -2497,7 +2554,7 @@ test('um filtro sem tarefas mostra "Nenhuma tarefa aqui."', async () => {
   ok(!itens().length, 'com o filtro Feitas, reabri todas, e a lista ainda mostra ' + titulos().join(', ') + ': ' + COPIA);
   ok(screen.queryByText('Nenhuma tarefa aqui.'), 'com o filtro Feitas e nenhuma tarefa feita, a lista precisa mostrar "Nenhuma tarefa aqui."');
   await filtrar('Todas');
-  ok(titulos().length === 6 && !screen.queryByText('Nenhuma tarefa aqui.'), 'no filtro Todas, as 6 tarefas voltam, sem o aviso');
+  ok(titulos().length === 5 && !screen.queryByText('Nenhuma tarefa aqui.'), 'no filtro Todas, as 5 tarefas voltam, sem o aviso');
 });
 
 test('só o App importa o dados.js: o resto recebe por props', () => {
@@ -2510,7 +2567,7 @@ test('sem aviso do React no console', () => {
   const aviso = avisoDeKey('A key vai no <ItemDeTarefa> que o map devolve, com o id da tarefa') || avisoGeral();
   ok(!aviso, aviso);
 });`,
-          explain: c`O ´App´ é o pai comum: as tarefas e o filtro moram nele, e o resto recebe por props. ´visiveis´ e ´abertas´ são ´const´ calculadas a cada renderização, por isso a tarefa nova aparece com o filtro Abertas e a concluída sai sem nenhum código a mais. A ´BarraDeFiltros´ só mostra o filtro que recebe e chama ´aoEscolher´: quando o ´adicionar´ troca o filtro para Todas, o botão marcado acompanha. A ´ListaDeTarefas´ receber o ´filtro´ e calcular as visíveis ela mesma também passa, assim como as atualizadoras nas funções. Uma barra que guarda o filtro no próprio estado e também chama ´aoEscolher´ filtra certo, mas continua marcando Feitas depois que o ´App´ volta para Todas.` },
+          explain: c`O ´App´ é o pai comum: as tarefas e o filtro moram nele, e o resto recebe por props. ´visiveis´ e ´abertas´ são ´const´ calculadas a cada renderização, por isso a tarefa nova aparece com o filtro Abertas e a concluída sai sem nenhum código a mais. A ´BarraDeFiltros´ só mostra o filtro que recebe e chama ´aoEscolher´: quando o ´adicionar´ troca o filtro para Todas, o botão marcado acompanha. A lista passa ao ´aoRemover´ o id da tarefa, e não o índice do ´map´: com um filtro, a posição de uma tarefa na lista visível não é a mesma no array das tarefas, e tirar pela posição levaria outra. A ´ListaDeTarefas´ receber o ´filtro´ e calcular as visíveis ela mesma também passa, assim como as atualizadoras nas funções. Uma barra que guarda o filtro no próprio estado e também chama ´aoEscolher´ filtra certo, mas continua marcando Feitas depois que o ´App´ volta para Todas.` },
       ],
     },
   ],

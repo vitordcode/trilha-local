@@ -1,6 +1,8 @@
 // Roda telas num Chromium sem cabeça (playwright-core), do mesmo jeito que a página da trilha:
 // iframe isolado com o documento de montarDocumento e os scripts de /sandbox/* servidos por arquivoSandbox,
 // numa origem falsa interceptada (sem servidor de pé).
+// A origem é um *.localhost: como o 127.0.0.1 do app, o Chromium a trata como contexto seguro (isSecureContext, e com
+// ele crypto.randomUUID e as outras APIs que pedem um), no topo e no iframe sandbox. Um http://trilha.local não era.
 import { randomUUID } from 'node:crypto';
 import { chromium, type Browser } from 'playwright-core';
 import { arquivoSandbox } from '../lib/tela/sandbox.js';
@@ -9,7 +11,7 @@ import {
   montarDocumento, TELA_ALTURA, TELA_ESGOTADO, TELA_LARGURA_MAX, TELA_LARGURA_MIN, TELA_LARGURA_TESTE, TELA_LIMITE_MS, type ArquivoTela,
 } from '../src/tela/documento.ts';
 
-const ORIGEM = 'http://trilha.local';
+const ORIGEM = 'http://trilha.localhost';
 const PAGINA = '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><body></body></html>';
 
 export interface NavegadorTela {
