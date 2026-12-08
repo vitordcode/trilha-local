@@ -184,10 +184,11 @@ const projeto = (...arquivos: Arquivo[]): Arquivo[] => [
 const AVISOS = c`// O React avisa no console (em "Erros") de uma lista sem key, de uma key repetida, de um campo com value e sem
 // onChange e de um class no lugar de className: a página certa não deixa aviso. errosDoConsole() devolve as linhas de
 // "Erros" até agora.
-// O primeiro aviso de key (faltando ou repetida), com a dica de onde ela vem; '' sem nenhum.
-const avisoDeKey = (dica) => {
+// O primeiro aviso de key (faltando ou repetida), com a dica de onde ela vem (semKey: a da key que falta, quando é
+// outra); '' sem nenhum.
+const avisoDeKey = (dica, semKey = dica) => {
   for (const l of errosDoConsole()) {
-    if (l.includes('unique "key" prop')) return 'o React avisou no console que os itens da lista estão sem key. ' + dica;
+    if (l.includes('unique "key" prop')) return 'o React avisou no console que os itens da lista estão sem key. ' + semKey;
     const r = /two children with the same key, ´([^´]*)´/.exec(l);
     if (r) return 'o React avisou no console que dois itens têm a mesma key, "' + r[1] + '": ela é única entre os irmãos. ' + dica;
   }
@@ -1653,6 +1654,12 @@ const idRepetido = () => errosDoConsole().some((l) => /two children with the sam
 const ID_REPETIDO = 'O id da tarefa nova se repetiu. O contador que gera os ids fica fora do componente, no topo do arquivo: dentro dele, ele volta ao valor inicial a cada renderização. E um id como tarefas.length + 1 se repete depois de um Remover, quando a lista encolhe e o tamanho volta a um número que já é id';
 const SOBE = 'com key={i}, o React deixa o estado de cada ItemDeTarefa na posição, e quem chega na posição fica com ele. A key identifica a tarefa: o id dela';
 const MUDA = 'a key mudou, e o React criou os itens de novo, sem o estado de antes. A key é a mesma para a mesma tarefa em toda renderização: o id, criado uma vez, quando a tarefa nasce';
+// A key que falta, pelo elemento que o map devolve (o aviso do React só diz o componente): um Fragment (<> ou
+// <Fragment>) em volta do <ItemDeTarefa> é o elemento de fora, e a key vai nele.
+const fragmentoNoMap = () => /\.map\(\s*(?:\([^)]*\)|\w+)\s*=>\s*(?:\{\s*return\s*)?\(?\s*<(?:>|(?:React\.)?Fragment\b)/.test(fonte('ListaDeTarefas.jsx'));
+const SEM_KEY = () => (fragmentoNoMap()
+  ? 'O map devolve um Fragment (<>…</>) em volta do <ItemDeTarefa>, e a key vai no elemento de fora, o próprio Fragment. O <> não aceita key: use <Fragment key={tarefa.id}>, importado do react, ou tire o Fragment e ponha a key no <ItemDeTarefa>'
+  : 'A key vai no <ItemDeTarefa> que o map devolve, com o id da tarefa');
 
 test('a sugestão entra no topo, e os detalhes abertos ficam com a sua tarefa', async () => {
   ok($('#root').childElementCount, 'a página ficou vazia: confira em "Erros" o que o React avisou');
@@ -1695,9 +1702,10 @@ test('a mesma sugestão duas vezes vira duas tarefas', async () => {
   await userEvent.click(botao('+ Alongar'));
   await userEvent.click(botao('+ Alongar'));
   // Antes de contar: com uma key repetida, o React pode desenhar a lista errada.
+  // a key repetida: o id que se repetiu, ou o título usado como key; a que falta: onde ela vai
   const k = avisoDeKey(idRepetido()
     ? ID_REPETIDO
-    : 'O título não serve de key: duas tarefas podem ter o mesmo. Cada tarefa nova ganha um id que não se repete, de um contador fora do componente, e a key vem dele');
+    : 'O título não serve de key: duas tarefas podem ter o mesmo. Cada tarefa nova ganha um id que não se repete, de um contador fora do componente, e a key vem dele', SEM_KEY());
   ok(!k, k);
   const t = titulos();
   const n = t.filter((x) => x === 'Alongar').length;
@@ -1706,7 +1714,7 @@ test('a mesma sugestão duas vezes vira duas tarefas', async () => {
 });
 
 test('sem aviso do React no console', () => {
-  const aviso = avisoDeKey(idRepetido() ? ID_REPETIDO : 'A key vai no <ItemDeTarefa> que o map devolve, com o id da tarefa') || avisoGeral();
+  const aviso = avisoDeKey(idRepetido() ? ID_REPETIDO : 'A key vai no <ItemDeTarefa> que o map devolve, com o id da tarefa', SEM_KEY()) || avisoGeral();
   ok(!aviso, aviso);
 });`,
           explain: c`O ´proximoId´, no topo do arquivo, dá a cada tarefa nova um id que não se repete, e ´[nova, ...tarefas]´ a põe no topo. Com ´key={tarefa.id}´, o React reconhece cada tarefa em qualquer posição: o ´ItemDeTarefa´ de Pagar a conta de luz desce uma posição com o estado aberto, e Beber água nasce com um componente novo, fechado. As atualizadoras (´setTarefas((ts) => [nova, ...ts])´, com a ´nova´ criada antes) e o ´toSpliced´ com a posição achada pelo id também passam, e um id de ´crypto.randomUUID()´ também. Com ´key={i}´, Beber água herda os detalhes abertos da posição 0; com ´key={tarefa.titulo}´, as duas tarefas Alongar dão uma ´key´ repetida; com um ´let proximoId´ dentro do ´App´, o id volta ao começo a cada renderização e se repete; e ´tarefas.length + 1´ repete um id depois de um Remover. ´tarefas.toSpliced(id, 1)´ usa o id como posição: Beber água, de id 5, está na posição 0.` },
@@ -1759,7 +1767,7 @@ function enviar(e) {
 </form>
 ´´´
 
-- O ´onSubmit´ fica no ´<form>´, e não no ´onClick´ do botão: ele pega todo envio num lugar só, venha ele do botão de envio, do Enter num campo, de um ´form.requestSubmit()´ ou de um formulário sem botão nenhum. O Enter, num formulário com botão de envio, vira um clique nesse botão; o ´requestSubmit()´ e o formulário sem botão não passam por clique nenhum.
+- O ´onSubmit´ fica no ´<form>´, e não no ´onClick´ do botão: ele pega todo envio que dispara o evento ´submit´ num lugar só, venha ele do botão de envio, do Enter num campo, de um ´form.requestSubmit()´ ou de um formulário sem botão nenhum (só o ´form.submit()´ envia sem disparar o evento). O Enter, num formulário com botão de envio, vira um clique nesse botão; o ´requestSubmit()´ e o formulário sem botão não passam por clique nenhum.
 - ´e.preventDefault()´, de costume na primeira linha, segura o navegador. Sem ele, o navegador envia o formulário para o endereço da página e a carrega de novo, e o estado se perde. Na prévia da trilha, a navegação fica desligada, e o console mostra "Formulário enviado".
 - Um ´<button>´ dentro de um ´<form>´ é de envio, mesmo sem ´type´. Um botão que faz outra coisa ali dentro, como preencher ou limpar o campo, leva ´type="button"´; sem ele, o clique também envia.
 - A validação mora no envio: ´trim()´ tira os espaços das pontas, e um valor que não serve para ali, com um aviso. O que é válido segue, e o campo volta para ´''´.
@@ -2532,6 +2540,8 @@ test('Remover tira a tarefa do id, também com um filtro, e o resumo acompanha',
   ok(!outra, 'o Remover de Comprar pão tirou ' + outra + ' no lugar dela: ' + POSICAO);
   ok(!depois.includes('Comprar pão'), 'o Remover de Comprar pão não a tirou da lista: o App passa à lista a função que tira a tarefa do id');
   ok(resumo() === '4 de 6', 'depois de remover Comprar pão, o resumo diz "' + resumo() + '", e o esperado é "4 abertas de 6"');
+  // As feitas, que o filtro Abertas esconde: um remover que filtra a cópia visível, e não as tarefas, perde todas elas.
+  const feitas = itens().filter(riscada).map(tituloDe);
   // Com o filtro Abertas, Responder o e-mail da Ana é a primeira da lista e a terceira do array das tarefas.
   await filtrar('Abertas');
   await clicar('Responder o e-mail da Ana', 'Remover');
@@ -2541,6 +2551,8 @@ test('Remover tira a tarefa do id, também com um filtro, e o resumo acompanha',
   const sairam = depois.filter((x) => !agora.includes(x));
   ok(!(ficou && sairam.length), 'com o filtro Abertas, o Remover de Responder o e-mail da Ana tirou ' + sairam.join(', ') + ' no lugar dela: ' + POSICAO_FILTRO);
   ok(!ficou, 'com o filtro Abertas, o Remover de Responder o e-mail da Ana não a tirou da lista');
+  const perdidas = feitas.filter((x) => !agora.includes(x));
+  ok(!perdidas.length, 'com o filtro Abertas, o Remover de Responder o e-mail da Ana apagou também as feitas (' + perdidas.join(', ') + '): o remover tirou a tarefa da cópia filtrada, as visiveis, e guardou essa cópia nas tarefas, e o que o filtro escondia se perdeu. O remover parte de todas as tarefas: setTarefas(tarefas.filter(…)), pelo id');
   const esperado = depois.filter((x) => x !== 'Responder o e-mail da Ana');
   ok(agora.join() === esperado.join(), 'depois de remover Responder o e-mail da Ana com o filtro Abertas, o filtro Todas mostra ' + agora.join(', ') + ', e o esperado é ' + esperado.join(', '));
   ok(resumo() === '3 de 5', 'depois de remover Responder o e-mail da Ana, o resumo diz "' + resumo() + '", e o esperado é "3 abertas de 5"');

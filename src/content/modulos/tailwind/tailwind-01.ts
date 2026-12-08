@@ -1933,12 +1933,12 @@ test('o cartão reage ao mouse: a borda e o título', async () => {
   ok(t === PALETA['teal-700'], t === cor ? 'com o mouse no cartão, fora do título, o título não muda de cor: o <li> leva a classe group, e o título, group-hover:text-teal-700 (um hover: no título só vale com o mouse no próprio título)' : 'com o mouse no cartão, o título fica ' + nomeDaCor(t) + ': o pedido é teal-700');
 });
 
-test('a tarefa feita: riscada e em slate-400; a aberta, não', () => {
+test('a tarefa feita: riscada e em slate-400; a aberta, não', async () => {
   for (const [titulo, feita] of [[FEITA, true], [ABERTA, false]]) {
     const li = cartao(titulo);
     ok(li && li.querySelector('h2'), 'não achei o cartão de ' + titulo + ' com o <h2> do título');
     const h2 = li.querySelector('h2');
-    const risco = css(h2, 'text-decoration-line').includes('line-through'), cor = css(h2, 'color');
+    const [risco, cor] = await semHover(() => [css(h2, 'text-decoration-line').includes('line-through'), css(h2, 'color')]);
     if (feita) {
       ok(risco, classeSemCss(h2) || 'a tarefa feita ' + titulo + ' não está riscada: line-through, numa das strings do ternário com feita');
       ok(cor === PALETA['slate-400'], classeSemCss(h2) || 'o título da tarefa feita ' + titulo + ' está em ' + nomeDaCor(cor) + ': text-slate-400');
@@ -1989,7 +1989,7 @@ test('só utilitários, no className, e nenhum aviso no console', () => {
   const e = avisoNoConsole();
   ok(!e, e);
 });`,
-          explain: c`No formulário, a ´<div>´ é um flex em coluna com ´gap-2´ (os itens esticam e ocupam a largura toda) e ´sm:flex-row´ a partir de 640 px, quando o ´sm:flex-1´ dá a sobra ao campo. O campo tem ´focus:outline-2 focus:outline-teal-600´, e o botão, ´hover:bg-teal-700´ e o contorno com ´focus-visible:´. No cartão, o ´<li>´ é o ´group´ e tem o próprio ´hover:border-teal-500´; o título da aberta tem ´group-hover:text-teal-700´, e o ternário escolhe entre as duas strings inteiras. O botão desligado usa ´disabled:opacity-50 disabled:cursor-not-allowed´. ´focus:´ no lugar de ´focus-visible:´ no contorno do botão também passa, porque o teste chega ao botão pelo Tab, e ´enabled:hover:´ ou ´md:hover:´ no lugar do ´hover:´ também. Um ´ring´ no campo (´focus:ring-2´) desenha o foco com uma sombra, e não com o ´outline´ pedido, e o teste diz isso. A opacidade escolhida com ´feita´ no ´className´ (´feita ? 'opacity-50' : ''´) não passa: o teste desliga e religa os botões, e o estilo tem de seguir o atributo. Uma classe montada, como ´text-§{feita ? 'slate-400' : 'slate-900'}´, não gera CSS, e o teste aponta qual.` },
+          explain: c`No formulário, a ´<div>´ é um flex em coluna com ´gap-2´ (os itens esticam e ocupam a largura toda) e ´sm:flex-row´ a partir de 640 px, quando o ´sm:flex-1´ dá a sobra ao campo. O campo tem ´focus:outline-2 focus:outline-teal-600´, e o botão, ´hover:bg-teal-700´ e o contorno com ´focus-visible:´. No cartão, o ´<li>´ é o ´group´ e tem o próprio ´hover:border-teal-500´; o título da aberta tem ´group-hover:text-teal-700´, e o ternário escolhe entre as duas strings inteiras. O botão desligado usa ´disabled:opacity-50 disabled:cursor-not-allowed´. ´focus:´ no lugar de ´focus-visible:´ no contorno do botão também passa, porque o teste chega ao botão pelo Tab, e ´enabled:hover:´ ou ´md:hover:´ no lugar do ´hover:´ também. Um ´ring´ no campo (´focus:ring-2´) desenha o foco com uma sombra, e não com o ´outline´ pedido: sozinho, ele deixa o contorno padrão do navegador aparecer, e o teste aponta esse contorno; com ´focus:outline-none´ junto, o teste diz que o foco virou um anel. A opacidade escolhida com ´feita´ no ´className´ (´feita ? 'opacity-50' : ''´) não passa: o teste desliga e religa os botões, e o estilo tem de seguir o atributo. Uma classe montada, como ´text-§{feita ? 'slate-400' : 'slate-900'}´, não gera CSS, e o teste aponta qual.` },
       ],
     },
 

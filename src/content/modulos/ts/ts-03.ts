@@ -1867,7 +1867,14 @@ test('o estado tem tipo, sem nada calado', () => {
   ok(!/useState\(\s*\[\s*\]\s*\)/.test(app), 'o App ainda tem useState([]) sem tipo: um array vazio sem tipo vira never[], e nenhuma tarefa cabe nele. Diga o tipo dos itens entre < e >.' + calado);
   ok(!/useState\(\s*null\s*\)/.test(app), 'o App ainda tem useState(null) sem tipo: o estado só aceita null, e um id não cabe nele. Diga os dois tipos que ele aceita.' + calado);
   ok(!/useState\(\s*(['"])todas\1\s*\)/.test(app), "o App ainda tem useState('todas') sem tipo: o filtro fica string, e aceita qualquer texto (um 'feitass' passaria). Use o tipo Filtro do tipos.ts." + calado);
-  ok(!/useState\s*<[^>]*\bstring\b/.test(app) && !/\bas\s+string\b/.test(app), "um estado do App tem string no tipo: o filtro como string aceita qualquer texto (um 'feitass' passaria), e o tsc acusa a BarraDeFiltros, que só aceita um Filtro. Use o tipo Filtro do tipos.ts no useState, e não um as Filtro ou um @ts-expect-error na BarraDeFiltros." + calado);
+  // O estado do filtro: o useState que começa em 'todas', ou o do setter que vai para a BarraDeFiltros. Só as formas do
+  // código contam: um outro useState<string> do App (o de um campo) e um "as string" no texto do JSX não são o filtro.
+  const barra = /<BarraDeFiltros\b[\s\S]*?\/>/.exec(app)?.[0] ?? '';
+  const daBarra = [...barra.matchAll(/\bset\w+/g)].map((m) => m[0]);
+  const estados = [...app.matchAll(/(?:\[\s*\w+\s*,\s*(\w+)\s*\]\s*=\s*)?useState\s*(<[^>]*>)?\s*\(([^)]*)\)/g)];
+  const filtroString = estados.some(([, setter, tipo = '', inicial]) =>
+    (/^\s*(['"])todas\1/.test(inicial) || daBarra.includes(setter)) && (/\bstring\b/.test(tipo) || /\bas\s+string\b/.test(inicial)));
+  ok(!filtroString, "o estado do filtro tem string no tipo: como string, ele aceita qualquer texto (um 'feitass' passaria), e o tsc acusa a BarraDeFiltros, que só aceita um Filtro. Use o tipo Filtro do tipos.ts no useState, e não um as Filtro ou um @ts-expect-error na BarraDeFiltros." + calado);
   ok(!/\bany\b/.test(app), 'o App usa any, que desliga a conferência: troque pelo tipo de verdade (Tarefa, Filtro, number)');
 });
 
