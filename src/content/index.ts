@@ -6,7 +6,7 @@ import { MODULOS_JS } from './modulos/js/index.ts';
 import { MODULOS_TS } from './modulos/ts/index.ts';
 import { MODULOS_CSS } from './modulos/css/index.ts';
 import { MODULOS_REACT } from './modulos/react/index.ts';
-import { PLANEJADOS_TAILWIND } from './modulos/tailwind/planejados.ts';
+import { MODULOS_TAILWIND } from './modulos/tailwind/index.ts';
 import { PLANEJADOS_TESTES } from './modulos/testes/planejados.ts';
 import { PLANEJADOS_NEXT } from './modulos/next/planejados.ts';
 
@@ -25,7 +25,7 @@ export const CONTEUDO: Conteudo = {
   modulos: [
     ...MODULOS_NODE,
     ...MODULOS_JS, ...MODULOS_TS, ...MODULOS_CSS, ...MODULOS_REACT,
-    ...PLANEJADOS_TAILWIND, ...PLANEJADOS_TESTES, ...PLANEJADOS_NEXT,
+    ...MODULOS_TAILWIND, ...PLANEJADOS_TESTES, ...PLANEJADOS_NEXT,
   ],
 };
 

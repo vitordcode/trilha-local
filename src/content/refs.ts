@@ -14,6 +14,8 @@ export const express = (caminho: string, titulo: string): Atalho => (busca) => (
 export const tsdoc = (caminho: string, titulo: string): Atalho => (busca) => ({ t: `TypeScript · ${titulo}`, u: `https://www.typescriptlang.org/docs/handbook/${caminho}`, busca });
 /** A documentação do React: `reactdoc('learn/rendering-lists', 'Rendering Lists')`. */
 export const reactdoc = (caminho: string, titulo: string): Atalho => (busca) => ({ t: `React · ${titulo}`, u: `https://react.dev/${caminho}`, busca });
+/** A documentação do Tailwind CSS: `twdoc('padding', 'padding')`. */
+export const twdoc = (caminho: string, titulo: string): Atalho => (busca) => ({ t: `Tailwind CSS · ${titulo}`, u: `https://tailwindcss.com/docs/${caminho}`, busca });
 
 export const R = {
   process: node('process', 'process'), util: node('util', 'util'), modules: node('modules', 'Módulos CommonJS'), esm: node('esm', 'Módulos ESM'),
