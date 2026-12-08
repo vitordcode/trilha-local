@@ -44,9 +44,9 @@ export interface VerifyCtx {
   checkTypes(code: string, files?: Record<string, string>): Promise<string | null>;
   /**
    * Roda a tela num Chromium sem cabeça, a 1024 × 600 (scripts/tela-playwright.ts). Com `importMap`, a tela React já
-   * montada (montagem.ts), com o React local.
+   * montada (montagem.ts), com o React local. `fontes`: os arquivos do aluno como ele os escreveu (o fonte() dos testes).
    */
-  runTela(i: { arquivos: ArquivoTela[]; tests: string; importMap?: Record<string, string> }): Promise<ChallengeResult>;
+  runTela(i: { arquivos: ArquivoTela[]; tests: string; importMap?: Record<string, string>; fontes?: ArquivoTela[] }): Promise<ChallengeResult>;
   /** Monta a tela React como o POST /api/tela/build, chamando o construirTela de lib/tela/build.js direto. */
   buildTela(p: PedidoBuild): Promise<ResultadoBuild>;
 }

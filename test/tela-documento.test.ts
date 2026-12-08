@@ -84,6 +84,35 @@ test('testes vazios ainda ligam o modo teste', () => {
   ok(montarDocumento({ arquivos: [], origem: 'http://x', token: 't', tests: '' }).includes('data-modo="teste"'));
 });
 
+// ── Os arquivos do aluno para o fonte() dos testes: um bloco JSON (inerte: a CSP não o executa), só nos testes ──
+const MAPA_FONTES = { react: '/sandbox/vendor/react.js' };
+const blocoFontes = (doc: string) => /<script type="application\/json" id="trilha-fontes">(.*?)<\/script>/s.exec(doc);
+
+test('com fontes, nos testes: os arquivos do aluno vão num bloco JSON antes do harness, sem nenhum < solto', () => {
+  const fontes = [
+    { nome: 'App.jsx', codigo: 'const s = "</script><script>alert(1)</script>"; // <!-- <script>' },
+    { nome: 'index.html', codigo: '<div id="root"></div>' },
+  ];
+  const d = montarDocumento({ arquivos: [{ nome: 'montagem.js', codigo: '// app' }], origem: 'http://x', token: 't', tests: '', importMap: MAPA_FONTES, fontes });
+  const bloco = blocoFontes(d);
+  ok(bloco, d);
+  ok(!bloco[1]!.includes('<'), bloco[1]);
+  eq(JSON.parse(bloco[1]!), fontes);
+  // o harness o lê quando roda (e o tira da página): ele vem antes
+  ok(d.indexOf('id="trilha-fontes"') < d.indexOf('/sandbox/harness.js'), d);
+  eq(d.split('</script>').length - 1, 7, d); // import map, fontes, testing-library, harness, act, montagem.js e testes
+});
+
+test('na prévia, os arquivos do aluno não entram no documento', () => {
+  const fontes = [{ nome: 'App.jsx', codigo: 'export default 1;' }];
+  ok(!montarDocumento({ arquivos: [], origem: 'http://x', token: 't', importMap: MAPA_FONTES, fontes }).includes('trilha-fontes'));
+  ok(!montarDocumento({ arquivos: [], origem: 'http://x', token: 't', fontes }).includes('trilha-fontes'));
+});
+
+test('sem fontes, nenhum bloco, nem nos testes', () => {
+  ok(!montarDocumento({ arquivos: [{ nome: 'index.html', codigo: '<p>oi</p>' }], origem: 'http://x', token: 't', tests: '' }).includes('trilha-fontes'));
+});
+
 // ── Tela React: import map, modo React do harness e a montagem ──
 const MAPA = { react: '/sandbox/vendor/react.js', 'react-dom/client': '/sandbox/vendor/react-dom-client.js' };
 

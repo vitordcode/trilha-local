@@ -34,8 +34,13 @@ const atributo = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 /**
  * `importMap` (tela React): especificador → caminho na origem da trilha (o IMPORT_MAP de lib/tela/build.js). Com ele,
  * o documento ganha o <script type="importmap"> antes de qualquer módulo e o harness entra no modo React.
+ * `fontes`: os arquivos do aluno como ele os escreveu (numa tela React, os de antes da montagem), para o `fonte(nome)`
+ * dos testes. Só entram com testes, num bloco JSON que o navegador não executa (`<script type="application/json">`
+ * é um bloco de dados: a CSP nem o considera); o harness o lê e o tira da página antes do código do aluno rodar.
  */
-export function montarDocumento(i: { arquivos: ArquivoTela[]; origem: string; token: string; tests?: string; importMap?: Record<string, string> }): string {
+export function montarDocumento(i: {
+  arquivos: ArquivoTela[]; origem: string; token: string; tests?: string; importMap?: Record<string, string>; fontes?: ArquivoTela[];
+}): string {
   const de = (ext: string) => i.arquivos.filter((a) => extensao(a.nome) === ext).map((a) => a.codigo);
   const origem = atributo(i.origem);
   // Scripts de fora só da pasta /sandbox/ da trilha (a CSP casa o caminho), não de qualquer rota da origem.
@@ -46,6 +51,9 @@ export function montarDocumento(i: { arquivos: ArquivoTela[]; origem: string; to
   const mapa = react
     ? JSON.stringify({ imports: Object.fromEntries(Object.entries(i.importMap!).map(([nome, caminho]) => [nome, i.origem + caminho])) }).replace(/</g, '\\u003c')
     : '';
+  const fontes = i.tests !== undefined && i.fontes
+    ? JSON.stringify(i.fontes.map(({ nome, codigo }) => ({ nome, codigo }))).replace(/</g, '\\u003c')
+    : undefined;
   // Os scripts do aluno e os testes vão no <head>, depois dos estilos: módulo é adiado, então roda depois de o
   // <body> inteiro ser lido, na ordem. No fim do <body>, um <!--, <textarea>, <title> ou <style> que o aluno
   // deixou aberto engoliria os scripts, e os testes nem rodariam.
@@ -55,6 +63,7 @@ export function montarDocumento(i: { arquivos: ArquivoTela[]; origem: string; to
     `<meta http-equiv="Content-Security-Policy" content="${csp}">`,
     '<meta charset="utf-8">',
     ...(react ? [`<script type="importmap">${mapa}</script>`] : []),
+    ...(fontes === undefined ? [] : [`<script type="application/json" id="trilha-fontes">${fontes}</script>`]),
     `<script src="${origem}/sandbox/testing-library.js"></script>`,
     `<script src="${origem}/sandbox/harness.js" data-token="${atributo(i.token)}" data-modo="${modo}"${react ? ' data-react' : ''}></script>`,
     ...de('css').map((c) => `<style>\n${escaparEstilo(c)}\n</style>`),

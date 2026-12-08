@@ -46,7 +46,7 @@ const projeto = (app: string, css = CSS): ArquivoTela[] => [
 async function rodar(arquivos: ArquivoTela[], tests: string, opcoes: { tailwind?: boolean } = {}) {
   const m = await montar(arquivos, opcoes, construirTela);
   if ('falha' in m) throw new Error(`não montou: ${m.falha.fatal}\n${m.falha.stderr ?? ''}`);
-  return nav!.runTela({ arquivos: m.arquivos, tests, importMap: IMPORT_MAP_TELA });
+  return nav!.runTela({ arquivos: m.arquivos, fontes: arquivos, tests, importMap: IMPORT_MAP_TELA });
 }
 const passaram = (r: { fatal?: string; results?: { pass: boolean }[] }) => !r.fatal && !!r.results?.length && r.results.every((c) => c.pass);
 
@@ -146,6 +146,67 @@ test('Review Focus 4: lista sem key põe o aviso do React no stderr, e os testes
   eq([r.fatal, r.results], [undefined, [{ name: 'dois itens', pass: true }]], JSON.stringify(r));
   ok(r.stderr?.includes('Each child in a list should have a unique "key" prop.'), r.stderr);
   ok(r.stderr?.includes('Check the render method of `App`.') && !r.stderr.includes('%s'), r.stderr);
+});
+
+// errosDoConsole(): os testes leem as linhas de "Erros" até agora. Os avisos do React (class, for, lista sem key) saem
+// na primeira renderização, no StrictMode do main.jsx, que acontece dentro do act antes de os testes começarem.
+const COM_AVISOS = `export default function App() {
+  const itens = ['Lavar', 'Secar'];
+  return (
+    <main>
+      <label for="campo" class="rotulo">Campo</label>
+      <input id="campo" />
+      <ul>{itens.map((t) => <li>{t}</li>)}</ul>
+    </main>
+  );
+}
+`;
+test('errosDoConsole(): os avisos do React (class, for e key) da primeira renderização já estão lá', comNavegador, async () => {
+  const r = await rodar(projeto(COM_AVISOS), `
+const linhas = () => JSON.stringify(errosDoConsole());
+test('class', () => ok(errosDoConsole().some((l) => l.includes('Invalid DOM property \`class\`. Did you mean \`className\`?')), linhas()));
+test('for', () => ok(errosDoConsole().some((l) => l.includes('Invalid DOM property \`for\`. Did you mean \`htmlFor\`?')), linhas()));
+test('key', () => ok(errosDoConsole().some((l) => l.includes('Each child in a list should have a unique "key" prop.')), linhas()));
+test('é uma cópia', () => { errosDoConsole().length = 0; eq(errosDoConsole().length, 3, linhas()); });
+`);
+  ok(passaram(r), JSON.stringify(r));
+});
+
+test('errosDoConsole(): numa página sem aviso, a lista vem vazia', comNavegador, async () => {
+  const r = await rodar(projeto(CONTADOR), `test('limpa', () => eq(errosDoConsole(), []));`);
+  eq([r.fatal, r.stderr, passaram(r)], [undefined, undefined, true], JSON.stringify(r));
+});
+
+// fonte(nome): o arquivo do aluno sem os comentários, para os requisitos de estrutura que nenhum comportamento prova.
+const COMENTADO = `// cabeçalho do arquivo
+import './index.css';
+/* um bloco
+   de várias linhas */
+export default function App() {
+  const site = 'https://react.dev'; // o // da URL fica
+  return <main>{/* nota do JSX */}<p>{site}</p></main>;
+}
+`;
+test('fonte(): o arquivo do aluno sem comentários (o // de um texto fica); nome desconhecido lança um erro claro', comNavegador, async () => {
+  const r = await rodar(projeto(COMENTADO, '/* tema */ body { color: red; }'), `
+test('App.jsx sem comentários', () => {
+  const f = fonte('App.jsx');
+  for (const c of ['cabeçalho do arquivo', 'de várias linhas', 'nota do JSX', 'o // da URL fica']) ok(!f.includes(c), c + ' ficou: ' + f);
+  ok(f.includes("const site = 'https://react.dev';"), f);
+  ok(f.includes('<main>{ }<p>{site}</p></main>'), f);
+});
+test('o css e o html também', () => {
+  eq(fonte('index.css').trim(), 'body { color: red; }');
+  eq(fonte('index.html'), '<div id="root"></div>');
+});
+test('nome desconhecido', () => {
+  let msg = '';
+  try { fonte('Nada.jsx'); } catch (e) { msg = e.message; }
+  ok(msg.includes('Nada.jsx') && msg.includes('App.jsx'), msg);
+});
+test('o bloco com os arquivos sai da página', () => ok(!document.getElementById('trilha-fontes')));
+`);
+  ok(passaram(r), JSON.stringify(r));
 });
 
 // Review Focus 2: o componente que lança ao renderizar não trava a página: o erro vai para "Erros" e os testes rodam

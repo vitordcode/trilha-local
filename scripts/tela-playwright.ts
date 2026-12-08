@@ -13,8 +13,11 @@ const ORIGEM = 'http://trilha.local';
 const PAGINA = '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><body></body></html>';
 
 export interface NavegadorTela {
-  /** Com `importMap`, a tela React já montada (src/tela/montagem.ts), com o React local de /sandbox/vendor/. */
-  runTela(i: { arquivos: ArquivoTela[]; tests: string; importMap?: Record<string, string> }): Promise<ChallengeResult>;
+  /**
+   * Com `importMap`, a tela React já montada (src/tela/montagem.ts), com o React local de /sandbox/vendor/. `fontes`: os
+   * arquivos do aluno como ele os escreveu, para o fonte(nome) dos testes.
+   */
+  runTela(i: { arquivos: ArquivoTela[]; tests: string; importMap?: Record<string, string>; fontes?: ArquivoTela[] }): Promise<ChallengeResult>;
   fechar(): Promise<void>;
 }
 
@@ -36,13 +39,13 @@ export async function abrirNavegador(): Promise<NavegadorTela | null> {
     return route.fulfill({ status: 200, contentType: arquivo.tipo, headers: { 'access-control-allow-origin': '*', 'cache-control': 'no-store' }, body: arquivo.corpo });
   });
 
-  async function runTela({ arquivos, tests, importMap }: Parameters<NavegadorTela['runTela']>[0]): Promise<ChallengeResult> {
+  async function runTela({ arquivos, tests, importMap, fontes }: Parameters<NavegadorTela['runTela']>[0]): Promise<ChallengeResult> {
     const page = await context.newPage();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       await page.goto(`${ORIGEM}/`);
       const token = randomUUID();
-      const doc = montarDocumento({ arquivos, origem: ORIGEM, token, tests, importMap });
+      const doc = montarDocumento({ arquivos, origem: ORIGEM, token, tests, importMap, fontes });
       // Como o rodarTela de src/tela/host.ts: atende o largura(px) dos testes e devolve a largura no fim. No tempo
       // esgotado a página inteira fecha, então não sobra largura para devolver. Aqui o iframe está sempre à vista
       // (no topo da página), então não precisa rolar até ele como lá.

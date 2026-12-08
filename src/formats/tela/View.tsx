@@ -31,8 +31,8 @@ import { montada, type TelaEx } from './schema.ts';
 
 type Ex = TelaEx & Apoio;
 type Codigos = Record<string, string>;
-// importMap: a tela React, com os arquivos já montados
-type Documento = { arquivos: ArquivoTela[]; importMap?: Record<string, string> };
+// importMap: a tela React, com os arquivos já montados; fontes: os arquivos do aluno, para o fonte() dos testes
+type Documento = { arquivos: ArquivoTela[]; importMap?: Record<string, string>; fontes?: ArquivoTela[] };
 // tipos: os erros do tsc da montagem (tela com tipos), que entram antes dos resultados do iframe
 type PalcoTeste = Documento & { id: number; modo: 'teste'; g: number; signal: AbortSignal; intocado: boolean; tipos?: string[] };
 type Palco = (Documento & { id: number; modo: 'previa' }) | PalcoTeste;
@@ -150,7 +150,7 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
     const t = setTimeout(() => void (async () => {
       try {
         if (!el) return;
-        const r = await rodarTela(el, { arquivos: p.arquivos, tests: ex.tests, importMap: p.importMap }, { signal });
+        const r = await rodarTela(el, { arquivos: p.arquivos, tests: ex.tests, importMap: p.importMap, fontes: p.fontes }, { signal });
         if (!signal.aborted && execucoes.valido(p.g)) concluir(p, comTipos(r, p.tipos));
       } finally {
         // Na limpeza do React a trava fica: no StrictMode o efeito roda de novo e a mesma execução continua, e ao
@@ -234,14 +234,15 @@ export function View({ ex, solved, missed, onMiss, onSolve, onReveal, draft, set
       }
       // mudou o código enquanto conferia o servidor: não roda
       if (!execucoes.valido(run.g)) return;
-      let doc: Documento = { arquivos: arquivosDe(ex, codigosAgora) };
+      const fontes = arquivosDe(ex, codigosAgora);
+      let doc: Documento = { arquivos: fontes, fontes };
       let tipos: string[] | undefined;
       if (react) {
         // a montagem vem antes do iframe; mudar o código no meio a cancela (run.signal). Só aqui ela confere os tipos.
         const m = await montar(doc.arquivos, { ...opcoesMontagem, tipos: ex.tipos }, buildTela, run.signal).catch(() => null);
         if (!m || !execucoes.valido(run.g)) return;
         if ('falha' in m) return terminar(m.falha, intocado);
-        doc = { arquivos: m.arquivos, importMap: IMPORT_MAP_TELA };
+        doc = { arquivos: m.arquivos, importMap: IMPORT_MAP_TELA, fontes };
         tipos = m.tipos;
       }
       setLinhas([]);

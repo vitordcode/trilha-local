@@ -35,7 +35,7 @@ const foraDaTela = (el: Element) => {
  */
 export function rodarTela(
   iframe: HTMLIFrameElement,
-  i: { arquivos: ArquivoTela[]; tests: string; importMap?: Record<string, string> },
+  i: { arquivos: ArquivoTela[]; tests: string; importMap?: Record<string, string>; fontes?: ArquivoTela[] },
   opts: { signal?: AbortSignal } = {},
 ): Promise<ChallengeResult> {
   const { signal } = opts;
@@ -84,7 +84,7 @@ export function rodarTela(
     signal?.addEventListener('abort', cancelar, { once: true });
     addEventListener('message', ouvir);
     iframe.addEventListener('load', focar);
-    iframe.srcdoc = montarDocumento({ arquivos: i.arquivos, origem: location.origin, token, tests: i.tests, importMap: i.importMap });
+    iframe.srcdoc = montarDocumento({ arquivos: i.arquivos, origem: location.origin, token, tests: i.tests, importMap: i.importMap, fontes: i.fontes });
     focar();
   });
 }

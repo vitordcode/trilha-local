@@ -25,10 +25,10 @@ export async function verify(ex: TelaEx, ctx: VerifyCtx): Promise<string[]> {
   // tsc confere os .ts e .tsx, e "Tipos (tsc)" é o primeiro resultado.
   const rodar = async (campo: 'starter' | 'solucao'): Promise<ChallengeResult> => {
     const arquivos = ex.arquivos.map((a) => ({ nome: a.nome, codigo: a[campo] }));
-    if (!react) return ctx.runTela({ arquivos, tests: ex.tests });
+    if (!react) return ctx.runTela({ arquivos, tests: ex.tests, fontes: arquivos });
     const m = await montar(arquivos, { entrada: ex.entrada, tailwind: ex.tailwind, tipos: ex.tipos }, (p) => ctx.buildTela(p));
     if ('falha' in m) return m.falha;
-    return comTipos(await ctx.runTela({ arquivos: m.arquivos, tests: ex.tests, importMap: IMPORT_MAP_TELA }), m.tipos);
+    return comTipos(await ctx.runTela({ arquivos: m.arquivos, tests: ex.tests, importMap: IMPORT_MAP_TELA, fontes: arquivos }), m.tipos);
   };
 
   const sol = await rodar('solucao');
