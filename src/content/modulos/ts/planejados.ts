@@ -4,19 +4,6 @@ import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
-    id: 'ts-03', num: 3, title: 'Tipando props e eventos',
-    summary: 'Os tipos que você mais usa em React: props, estado, eventos e filhos.',
-    topics: [
-      'Props de componente com ´interface´ e props opcionais com valor padrão',
-      '´children´ com ´ReactNode´ e props de função (´onSalvar: (t: Tarefa) => void´)',
-      '´useState<Tarefa[]>([])´ e quando o TS infere sozinho',
-      'Eventos: ´ChangeEvent´, ´FormEvent´ e ´MouseEvent´ em formulários',
-      'Estender props de elementos nativos com ´ComponentProps´',
-      'Unions em props para variantes de um botão ou alerta',
-    ],
-    project: { title: 'Componentes de tarefas tipados', brief: 'Tipe os componentes do app de tarefas em React (´ItemDeTarefa´, ´FormularioDeTarefa´, ´Filtro´) com props e eventos precisos, de modo que passar uma prop errada seja erro no editor.' },
-  },
-  {
     id: 'ts-04', num: 4, title: 'Generics em hooks',
     summary: 'Tipar custom hooks que servem para qualquer tipo de dado.',
     topics: [
