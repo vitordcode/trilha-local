@@ -4,19 +4,6 @@ import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
-    id: 'react-02', num: 2, title: 'Estado, listas e formulários',
-    summary: 'Fazer a tela reagir: estado local, listas com key e formulários controlados.',
-    topics: [
-      '´useState´ para o contador e para a lista de tarefas',
-      'Atualizar estado sem mutar: adicionar, remover e alternar item',
-      'Renderizar listas com ´map´ e escolher uma ´key´ estável',
-      'Formulário controlado com ´value´, ´onChange´ e ´onSubmit´',
-      'Estado derivado: filtrar a lista sem guardar uma cópia',
-      'Subir o estado para o componente pai quando dois irmãos precisam dele',
-    ],
-    project: { title: 'Lista de tarefas interativa', brief: 'Faça o app de tarefas funcionar: adicionar por um formulário validado, marcar como feita, remover e filtrar por status, com o estado vivendo no componente certo.' },
-  },
-  {
     id: 'react-03', num: 3, title: 'useEffect e busca de dados',
     summary: 'Sincronizar o componente com o mundo de fora, principalmente buscar dados de uma API.',
     topics: [
