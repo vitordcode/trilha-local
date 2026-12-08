@@ -182,16 +182,18 @@ const semCss = (el) => {
 };`;
 
 // Trecho dos testes: o estilo vem dos utilitários. Um style={{…}}, uma tag <style> ou um valor entre colchetes
-// desenham igual, e o estilo calculado não os separa dos utilitários: o fonte() confere no código.
+// desenham igual, e o estilo calculado não os separa dos utilitários; a página desenhada, sim.
 const SO_UTILITARIOS = c`// Só utilitários: um style={{…}}, uma tag <style> ou um valor entre colchetes (p-[16px]) desenham igual, mas pulam
-// a escala do Tailwind, que é o assunto aqui. O fonte() lê o arquivo sem os comentários.
-const atalho = (arquivos) => {
-  for (const nome of arquivos) {
-    const f = fonte(nome);
-    if (/\bstyle\s*=\s*\{/.test(f)) return 'o ' + nome + ' usa style={{…}}: o estilo inline até desenha igual, mas o exercício é fazer com os utilitários do Tailwind, no className';
-    if (/<style\b/.test(f)) return 'o ' + nome + ' usa uma tag <style>: aqui, o estilo vem só dos utilitários do Tailwind, no className';
-    const arb = /(?:^|[\s"'´{(])((?:[\w-]+:)*!?-?[a-z][\w-]*-(?:\[[^\]\s"'´]+\]|\(--[\w-]+\))|\[[a-z-]+:[^\]\s"'´]+\])/.exec(f);
-    if (arb) return 'o ' + nome + ' usa o valor arbitrário ' + arb[1] + ': nestas telas, as medidas e as cores vêm da escala do Tailwind (as tabelas da teoria). O valor entre colchetes fica para quando a escala não tem a medida, assunto da lição opcional';
+// a escala do Tailwind, que é o assunto aqui. A página mostra os três: o atributo style, o elemento <style> e a classe
+// com colchetes (ou com parênteses, como bg-(--cor)).
+const atalho = () => {
+  const tag = (el) => '<' + el.tagName.toLowerCase() + '>';
+  const comStyle = $('#root [style]');
+  if (comStyle) return 'o ' + tag(comStyle) + ' tem um atributo style (o style={{…}} do JSX): o estilo inline até desenha igual, mas o exercício é fazer com os utilitários do Tailwind, no className';
+  if ($('#root style')) return 'a página tem uma tag <style>: aqui, o estilo vem só dos utilitários do Tailwind, no className';
+  for (const el of $$('#root *')) {
+    const arb = [...el.classList].find((k) => /[[(]/.test(k));
+    if (arb) return 'o ' + tag(el) + ' tem a classe ' + arb + ', um valor (ou uma variante) arbitrário, entre colchetes ou parênteses: nestas telas, as medidas, as cores e os estados vêm da escala e dos prefixos do Tailwind (as tabelas da teoria). O valor arbitrário fica para quando a escala não tem a medida, assunto da lição opcional';
   }
   return '';
 };
@@ -205,53 +207,38 @@ const avisoNoConsole = () => {
   return 'o console tem um erro: "' + linha.slice(0, 160) + '". A página certa não deixa nada em Erros';
 };`;
 
-// Trecho dos testes: o hover sem mouse de verdade.
-const HOVER = c`// O mouse dos testes não chega ao :hover do CSS: o userEvent.hover só dispara os eventos. comHover(el, fn) faz as
-// regras com :hover do CSS gerado valerem também para os elementos marcados com data-trilha-hover, que são el e os
-// que estão em volta dele (com o mouse em cima de um elemento, os de fora dele também estão em :hover, e é assim que o
-// group-hover funciona). Depois de fn, tudo volta como estava.
-const comHover = async (el, fn) => {
-  const regras = [];
-  const andar = (lista) => {
-    for (const r of lista) {
-      if (r.selectorText && r.selectorText.includes(':hover')) regras.push([r, r.selectorText]);
-      if (r.cssRules) andar(r.cssRules);
-    }
-  };
-  for (const folha of document.styleSheets) andar(folha.cssRules);
-  const marcados = [];
-  for (let e = el; e; e = e.parentElement) {
-    e.setAttribute('data-trilha-hover', '');
-    marcados.push(e);
-  }
-  for (const [r, sel] of regras) r.selectorText = sel.replaceAll(':hover', ':is(:hover, [data-trilha-hover])');
-  try {
-    return await fn();
-  } finally {
-    for (const [r, sel] of regras) r.selectorText = sel;
-    for (const e of marcados) e.removeAttribute('data-trilha-hover');
-  }
-};
-const semMouse = 'este navegador diz que não tem mouse (a media query hover: hover não vale), e o hover: do Tailwind 4 só vale onde há mouse: rode os testes num computador com mouse';`;
+// Trecho dos testes: o hover. O emHover e o semHover do harness simulam o :hover do CSS (o mouse dos testes não o
+// liga); o hover: do Tailwind 4 fica dentro de @media (hover: hover), que nem eles ligam num aparelho sem mouse.
+const HOVER = c`const semMouse = 'este navegador diz que não tem mouse (a media query hover: hover não vale), e o hover: do Tailwind 4 só vale onde há mouse: rode os testes num computador com mouse';
+// As transições que acabaram de começar (um transition-colors, um transition-opacity) pulam para o fim: o teste lê o
+// valor final, e não o do meio do caminho.
+const parado = (el) => {
+  for (const a of el.getAnimations()) if (a instanceof CSSTransition) a.finish();
+  return el;
+};`;
 
 // Trecho dos testes: mobile first, pelo CSS gerado.
 const MOBILE_FIRST = c`// Mobile first: as @media do CSS gerado que valem na largura estreita e deixam de valer na larga são de um max-*:
-// (max-md:, max-lg:), o desktop first. Devolve as classes delas, sem o escape do CSS.
+// (max-md:, max-lg:), o desktop first. Uma @media dentro de outra (md:max-lg: gera as duas) só vale quando a de fora
+// também vale: cada uma leva as condições das que estão em volta dela. Devolve as classes delas, sem o escape do CSS.
 const desligamAoAlargar = async (estreita, larga) => {
   const medias = [];
-  const andar = (lista) => {
+  const andar = (lista, conds) => {
     for (const r of lista) {
-      if (r instanceof CSSMediaRule) medias.push(r);
-      if (r.cssRules) andar(r.cssRules);
+      const aqui = r instanceof CSSMediaRule ? [...conds, r.media.mediaText] : conds;
+      if (r instanceof CSSMediaRule) medias.push([r, aqui]);
+      if (r.cssRules) andar(r.cssRules, aqui);
     }
   };
-  for (const folha of document.styleSheets) andar(folha.cssRules);
+  for (const folha of document.styleSheets) andar(folha.cssRules, []);
+  const vale = (conds) => conds.every((m) => matchMedia(m).matches);
   await largura(estreita);
-  const antes = medias.map((m) => matchMedia(m.media.mediaText).matches);
+  const antes = medias.map(([, conds]) => vale(conds));
   await largura(larga);
+  const seletores = (r) => (r.selectorText ? [r.selectorText] : [...(r.cssRules ?? [])].flatMap(seletores));
   return medias
-    .filter((m, i) => antes[i] && !matchMedia(m.media.mediaText).matches)
-    .flatMap((m) => [...m.cssRules].map((r) => (r.selectorText ?? '').replace(/^\./, '').replace(/\\(.)/g, '$1')));
+    .filter(([, conds], i) => antes[i] && !vale(conds))
+    .flatMap(([m]) => seletores(m).map((s) => s.replace(/^\./, '').replace(/\\(.)/g, '$1')));
 };`;
 
 // Trecho dos testes: os elementos agrupados em linhas pela faixa vertical que cruzam.
@@ -276,6 +263,22 @@ const CENTRO = c`const centroDoTexto = (el) => {
   r.selectNodeContents(el);
   const b = r.getBoundingClientRect();
   return b.top + b.height / 2;
+};
+// Por que o texto dos itens não ficou na mesma altura: o alinhamento de cada item do flex (ou do grid) pai, que vem do
+// align-self do item ou do align-items do pai.
+const semCentro = (pai, els) => {
+  const al = els.map((el) => {
+    let item = el;
+    while (item.parentElement && item.parentElement !== pai) item = item.parentElement;
+    const s = css(item, 'align-self');
+    return s === 'auto' ? css(pai, 'align-items') : s;
+  });
+  const v = al.find((x) => x !== 'center') ?? 'center';
+  if (v.includes('baseline')) return 'com items-baseline, o flex alinha o pé das letras (a linha de base) dos itens, e não o centro: com textos de tamanhos diferentes, o centro de cada um fica numa altura. items-center alinha o centro';
+  if (v.includes('start')) return 'com items-start, os itens ficam encostados no topo da linha, e o mais baixo não desce até o meio. items-center centraliza os dois na vertical';
+  if (v.includes('end')) return 'com items-end, os itens ficam encostados embaixo, e o mais baixo não sobe até o meio. items-center centraliza os dois na vertical';
+  if (v === 'normal' || v === 'stretch') return 'sem items-center, o flex estica os itens até a altura da linha, e o texto de cada um encosta no topo da caixa dele. items-center centraliza os dois na vertical';
+  return 'items-center centraliza os dois na vertical';
 };`;
 
 // ── Lição 1, tela: o cartão de tarefa ──
@@ -469,7 +472,7 @@ Então um ´<h1>´ sem classe parece um parágrafo comum. Tudo o que aparece vem
 ### Cores
 
 - O prefixo diz onde: ´text-´ é a cor do texto, ´bg-´ é o fundo e ´border-´ é a cor da borda. Depois vêm a cor e o tom: ´bg-teal-600´, ´text-slate-500´.
-- A paleta tem cinzas (´slate´, ´gray´, ´zinc´, ´neutral´, ´stone´) e cores (de ´red´ e ´orange´ a ´violet´ e ´rose´), com tons de 50 (quase branco) a 950 (quase preto). Também há ´white´, ´black´ e ´transparent´.
+- A paleta tem cinzas (´slate´, ´gray´, ´zinc´, ´neutral´, ´stone´, ´mauve´, ´olive´, ´mist´ e ´taupe´, cada um puxando de leve para um tom) e cores (de ´red´ e ´orange´ a ´violet´ e ´rose´), com tons de 50 (quase branco) a 950 (quase preto). Também há ´white´, ´black´ e ´transparent´.
 - Uma barra muda a opacidade da cor: ´bg-teal-600/50´ é o mesmo verde-azulado com 50% de opacidade.
 - As cores do Tailwind 4 são definidas em ´oklch()´, e é assim que o DevTools e os testes as mostram: o ´bg-teal-600´ calculado é ´oklch(0.6 0.118 184.704)´.
 
@@ -477,7 +480,7 @@ Então um ´<h1>´ sem classe parece um parágrafo comum. Tudo o que aparece vem
 
 - ´border´ desenha 1 px, sólida. Sem uma classe de cor, ela fica na cor do texto; a cor vem de ´border-slate-200´. A cor sozinha não desenha nada: sem ´border´, a borda tem 0 px. Há também ´border-2´ (2 px) e um lado só, como ´border-t´ ou ´border-l-4´.
 - Os cantos: ´rounded-sm´ (4 px), ´rounded-md´ (6), ´rounded-lg´ (8), ´rounded-xl´ (12) e ´rounded-full´, uma pílula.
-- A sombra: ´shadow-xs´, ´shadow-sm´, ´shadow-md´, cada uma um pouco maior.
+- A sombra, da menor para a maior: ´shadow-2xs´, ´shadow-xs´, ´shadow-sm´, ´shadow-md´, ´shadow-lg´, ´shadow-xl´ e ´shadow-2xl´.
 
 ### A classe precisa aparecer inteira
 
@@ -558,7 +561,7 @@ export default function App() {
             '24 px em cima e embaixo, e 8 px à esquerda e à direita',
             '6 px à esquerda e à direita, e 2 px em cima e embaixo',
             '24 px à esquerda e à direita, 8 px em cima e embaixo',
-            '24 px nos quatro lados: o px-6 ocupa o lugar do py-2',
+            '24 px nos quatro lados: o px-6 toma o lugar do py-2',
           ],
           answer: 2,
           explain: c`´px´ é o padding dos lados (´padding-inline´), e ´py´, o de cima e de baixo (´padding-block´). O número multiplica 4 px: ´px-6´ dá 24 px, e ´py-2´ dá 8. As duas classes mexem em lados diferentes, então uma não ocupa o lugar da outra. E o número não é a medida em px: é quantas vezes o ´--spacing´, de 0.25rem.` },
@@ -614,7 +617,7 @@ export default function App() {
 - a linha de baixo (o ´<p>´): 14 px, na cor ´slate-500´, com 4 px entre ela e o título.
 
 As medidas estão em px: a classe de cada uma sai das tabelas da teoria.`,
-          contexto: c`Os testes leem o estilo calculado de cada parte, o mesmo da aba Computed do DevTools: o fundo, a borda (largura, estilo e cor), os cantos, o padding e a sombra do cartão; o tamanho, o peso e a cor do título e da linha de baixo; e os 4 px entre o texto dos dois. As cores conferem com a paleta: o ´slate-200´ calculado, por exemplo, é ´oklch(0.929 0.013 255.508)´. E, no código, conferem que o estilo vem dos utilitários, sem ´style={{…}}´ e sem valores entre colchetes. Por fim, que o console da página fica sem avisos do React.`,
+          contexto: c`Os testes leem o estilo calculado de cada parte, o mesmo da aba Computed do DevTools: o fundo, a borda (largura, estilo e cor), os cantos, o padding e a sombra do cartão (a da ´shadow-sm´, e não outra da escala); o tamanho, o peso e a cor do título e da linha de baixo; e os 4 px entre o texto dos dois. As cores conferem com a paleta: o ´slate-200´ calculado, por exemplo, é ´oklch(0.929 0.013 255.508)´. E, na página, conferem que o estilo vem dos utilitários: nenhum atributo ´style´ (o ´style={{…}}´), nenhuma tag ´<style>´ e nenhuma classe com colchetes. Por fim, que o console da página fica sem avisos do React.`,
           dicas: [
             'Uma classe para cada coisa: no `<li>`, o fundo, a borda, a cor da borda, os cantos, o padding e a sombra são seis classes lado a lado no `className`.',
             'Divida cada medida por 4 para achar o número da classe de espaço. Os tamanhos de texto e os cantos estão nas tabelas da teoria, pela medida em px.',
@@ -656,6 +659,18 @@ const partes = () => {
   return { li, h2: li?.querySelector('h2'), p: li?.querySelector('p') };
 };
 const estrutura = 'não achei o cartão: o CartaoDeTarefa devolve um <li> com o título num <h2> e a linha de baixo num <p>, como no código inicial';
+// As sombras da escala, como o navegador as calcula: o Tailwind 4 põe antes quatro camadas transparentes (as do ring e
+// do inset), que a função sombra() tira.
+const SOMBRAS = {
+  'shadow-2xs': 'rgba(0, 0, 0, 0.05) 0px 1px 0px 0px',
+  'shadow-xs': 'rgba(0, 0, 0, 0.05) 0px 1px 2px 0px',
+  'shadow-sm': 'rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px',
+  'shadow-md': 'rgba(0, 0, 0, 0.1) 0px 4px 6px -1px, rgba(0, 0, 0, 0.1) 0px 2px 4px -2px',
+  'shadow-lg': 'rgba(0, 0, 0, 0.1) 0px 10px 15px -3px, rgba(0, 0, 0, 0.1) 0px 4px 6px -4px',
+  'shadow-xl': 'rgba(0, 0, 0, 0.1) 0px 20px 25px -5px, rgba(0, 0, 0, 0.1) 0px 8px 10px -6px',
+  'shadow-2xl': 'rgba(0, 0, 0, 0.25) 0px 25px 50px -12px',
+};
+const sombra = (el) => css(el, 'box-shadow').split(/,\s*(?![^(]*\))/).filter((camada) => !camada.startsWith('rgba(0, 0, 0, 0) ')).join(', ');
 
 test('o cartão: fundo branco e borda de 1 px em slate-200', () => {
   const { li, h2, p } = partes();
@@ -678,7 +693,12 @@ test('cantos de 8 px, 16 px de padding e uma sombra', () => {
   ok(cantos.every((r) => r === '8px'), 'os cantos do cartão têm ' + [...new Set(cantos)].join(' / ') + ': 8 px é rounded-lg (rounded-md tem 6, e rounded-xl, 12)');
   const pad = ['top', 'right', 'bottom', 'left'].map((l) => css(li, 'padding-' + l));
   ok(pad.every((v) => v === '16px'), 'o padding do cartão é ' + pad.join(' / ') + ' (em cima, à direita, embaixo, à esquerda): são 16 px nos quatro lados, 4 × 4 px');
-  ok(css(li, 'box-shadow') !== 'none', 'o cartão está sem sombra: shadow-sm');
+  const s = sombra(li);
+  ok(s !== 'none', 'o cartão está sem sombra: shadow-sm');
+  const qual = Object.keys(SOMBRAS).find((k) => SOMBRAS[k] === s);
+  ok(qual === 'shadow-sm', qual
+    ? 'o cartão está com a sombra da ' + qual + ', e o desenho pede a pequena, shadow-sm (na escala, shadow-2xs e shadow-xs são menores; shadow-md, shadow-lg, shadow-xl e shadow-2xl, maiores)'
+    : 'o cartão está com uma sombra (' + s + ') que não é a da shadow-sm: o desenho pede a sombra pequena da escala, shadow-sm');
 });
 
 test('o título: 18 px, seminegrito, em slate-900', () => {
@@ -707,12 +727,12 @@ test('a linha de baixo: 14 px, em slate-500, 4 px abaixo do título', () => {
 });
 
 test('só utilitários, no className, e nenhum aviso no console', () => {
-  const a = atalho(['CartaoDeTarefa.jsx']);
+  const a = atalho();
   ok(!a, a);
   const e = avisoNoConsole();
   ok(!e, e);
 });`,
-          explain: c`O ´<li>´ leva seis classes, uma por coisa: ´bg-white´, ´border´ (1 px), ´border-slate-200´ (a cor), ´rounded-lg´ (8 px), ´p-4´ (16 px) e ´shadow-sm´. O título soma o tamanho, o peso e a cor, ´text-lg font-semibold text-slate-900´, e a linha de baixo, ´mt-1 text-sm text-slate-500´. A ordem das classes não muda nada. ´mb-1´ no título no lugar do ´mt-1´ também passa, assim como ´px-4 py-4´ no lugar do ´p-4´. Com ´style={{ padding: 16 }}´ ou ´p-[16px]´, o cartão fica igual, mas sem a escala, e o teste confere isso no código.` },
+          explain: c`O ´<li>´ leva seis classes, uma por coisa: ´bg-white´, ´border´ (1 px), ´border-slate-200´ (a cor), ´rounded-lg´ (8 px), ´p-4´ (16 px) e ´shadow-sm´. O título soma o tamanho, o peso e a cor, ´text-lg font-semibold text-slate-900´, e a linha de baixo, ´mt-1 text-sm text-slate-500´. A ordem das classes não muda nada. ´mb-1´ no título no lugar do ´mt-1´ também passa, assim como ´px-4 py-4´ no lugar do ´p-4´. Uma sombra maior, como ´shadow-md´, não passa: o teste compara com a da ´shadow-sm´. Com ´style={{ padding: 16 }}´ ou ´p-[16px]´, o cartão fica igual, mas sem a escala, e o teste vê isso na página: o atributo ´style´ e a classe com colchetes.` },
 
         { id: 'tailwind-01-l1-t2', type: 'tela', nivel: 3, stack: 'react', tailwind: true,
           refs: [R.deteccao('Dynamic class names'), R.fundo(), R.cor(), R.cores()],
@@ -729,7 +749,7 @@ test('só utilitários, no className, e nenhum aviso no console', () => {
 - a forma da etiqueta (cantos, padding, tamanho e peso do texto) continua como está.
 
 O ´App.jsx´ é somente leitura: ele já usa a etiqueta do jeito certo.`,
-          contexto: c`Os testes acham cada etiqueta pelo texto (Casa, Trabalho, Estudos e Mercado) e leem o fundo e a cor do texto calculados. Quando a etiqueta tem uma classe de cor no elemento, mas o Tailwind não gerou o CSS dela, a mensagem diz qual. Eles também conferem que a etiqueta do Mercado, que vem sem ´cor´, fica cinza, e não com uma classe "undefined"; e, no código, que nenhuma classe é montada em pedaços (´bg-§{tom}-100´ ou ´'bg-' + tom´) e que o estilo vem dos utilitários, sem ´style={{…}}´ e sem valores entre colchetes, e que o console fica sem avisos do React.`,
+          contexto: c`Os testes acham cada etiqueta pelo texto (Casa, Trabalho, Estudos e Mercado) e leem o fundo e a cor do texto calculados. Quando a etiqueta tem uma classe de cor no elemento, mas o Tailwind não gerou o CSS dela, a mensagem diz qual. Eles também conferem que a etiqueta do Mercado, que vem sem ´cor´, fica cinza, e não com uma classe "undefined"; no código, que nenhuma classe é montada em pedaços (´bg-§{tom}-100´ ou ´'bg-' + tom´); na página, que o estilo vem dos utilitários, sem atributo ´style´, tag ´<style>´ ou classe com colchetes; e que o console fica sem avisos do React.`,
           dicas: [
             'Abra o DevTools da prévia, ou leia a mensagem do teste: a classe `bg-emerald-100` está no elemento, mas nenhuma regra do CSS a cita. O Tailwind não roda o seu código; ele só lê o texto dos arquivos.',
             'Troque o objeto `TONS`, que guarda pedaços de nome, por um que guarda as classes inteiras de cada cor: o fundo e o texto juntos, numa string por cor.',
@@ -814,7 +834,7 @@ test('as classes ficam inteiras no código', () => {
 });
 
 test('só utilitários, no className, e nenhum aviso no console', () => {
-  const a = atalho(['Etiqueta.jsx']);
+  const a = atalho();
   ok(!a, a);
   const e = avisoNoConsole();
   ok(!e, e);
@@ -872,16 +892,16 @@ O rodapé empilha o nome e os links, centralizados, com 8 px entre eles; dentro 
 
 ### Espaço entre itens: ´gap´ ou ´space-y´
 
-Uma lista de cartões, um embaixo do outro, com 12 px entre eles, sai de três jeitos:
+Uma lista de cartões, um embaixo do outro, com 16 px entre eles, sai de três jeitos:
 
 ´´´jsx
-<ul className="flex flex-col gap-3">…</ul>
-<ul className="grid gap-3">…</ul>
-<ul className="space-y-3">…</ul>
+<ul className="flex flex-col gap-4">…</ul>
+<ul className="grid gap-4">…</ul>
+<ul className="space-y-4">…</ul>
 ´´´
 
 - ´gap´ é do flex e do grid: o espaço fica entre as células, e o pai precisa ser ´flex´ ou ´grid´.
-- ´space-y-3´ põe 12 px de margem embaixo de cada filho, menos do último, e funciona num bloco comum. Numa lista que quebra linha (´flex-wrap´) ou num grid, use ´gap´.
+- ´space-y-4´ põe 16 px de margem embaixo de cada filho, menos do último, e funciona num bloco comum. Numa lista que quebra linha (´flex-wrap´) ou num grid, use ´gap´.
 
 ### Largura: ´w-´, ´max-w-´ e a coluna central
 
@@ -897,7 +917,7 @@ Uma lista de cartões, um embaixo do outro, com 12 px entre eles, sai de três j
 | ´max-w-3xl´ | 48rem, 768 px |
 | ´max-w-5xl´ | 64rem, 1024 px |
 
-A coluna central de quase todo app é ´<main className="mx-auto max-w-3xl px-4">´. Numa tela de até 768 px, ela ocupa a largura toda; numa maior, ela para em 768 px, e o ´mx-auto´ divide a sobra entre os dois lados. O ´px-4´ não deixa o texto encostar na borda do celular. Com ´w-3xl´ (a mesma medida, mas fixa) no lugar de ´max-w-3xl´, a página vaza para o lado numa tela mais estreita que 768 px.
+A coluna central de quase todo app é um ´<main>´ com ´mx-auto´, uma largura máxima e um padding dos lados, como ´<main className="mx-auto max-w-2xl px-6">´. Numa tela de até 672 px, ela ocupa a largura toda; numa maior, ela para em 672 px, e o ´mx-auto´ divide a sobra entre os dois lados. O ´px-6´ não deixa o texto encostar na borda do celular. Com ´w-2xl´ (a mesma medida, mas fixa) no lugar de ´max-w-2xl´, a página vaza para o lado numa tela mais estreita que 672 px.
 
 ### Texto longo numa linha de flex
 
@@ -909,7 +929,7 @@ A coluna central de quase todo app é ´<main className="mx-auto max-w-3xl px-4"
       exercises: [
         { id: 'tailwind-01-l2-x1', type: 'exemplo', nivel: 1, stack: 'react', tailwind: true,
           refs: [R.flex(), R.encolher(), R.colunas(), R.larguraMax(), R.cortar()],
-          prompt: c`Um painel de estudos com os três layouts da lição: a barra de cima em ´flex´, os números num ´grid´ de três colunas e a lista com ´space-y´, tudo numa coluna central de até 768 px. Use o botão "ajustar" e o 1024 da prévia: a coluna para de crescer, e os nomes longos da lista se cortam com reticências.`,
+          prompt: c`Um painel de estudos com os três layouts da lição: a barra de cima em ´flex´, os números num ´grid´ de três colunas e a lista com ´space-y´, tudo numa coluna central de até 672 px. Use o botão "ajustar" e o 1024 da prévia: a coluna para de crescer, e os nomes longos da lista se cortam com reticências.`,
           tela: [
             { nome: 'App.jsx', codigo: c`import CartaoDeNumero from './CartaoDeNumero';
 
@@ -923,8 +943,8 @@ export default function App() {
         <strong className="text-2xl">Estudos</strong>
         <span className="text-sm text-sky-100">Semana 12 · meta de 8 horas</span>
       </header>
-      {/* a coluna central: no máximo 768 px, e o mx-auto divide a sobra */}
-      <main className="mx-auto max-w-3xl px-4 py-6">
+      {/* a coluna central: no máximo 672 px, e o mx-auto divide a sobra */}
+      <main className="mx-auto max-w-2xl px-6 py-8">
         {/* grid de três colunas iguais, com 16 px entre elas */}
         <section className="grid grid-cols-3 gap-4">
           <CartaoDeNumero rotulo="Horas na semana" valor="6" />
@@ -935,12 +955,15 @@ export default function App() {
         {/* space-y-2: 8 px embaixo de cada item, menos do último */}
         <ol className="space-y-2">
           {modulos.map((m, i) => (
-            <li key={m} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3">
+            <li key={m} className="flex items-center gap-4 rounded-lg border border-slate-200 px-4 py-2">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-100 font-semibold text-sky-800">
                 {i + 1}
               </span>
-              {/* flex-1 fica com a sobra; truncate corta o que não cabe */}
-              <span className="flex-1 truncate">{m}: os exercícios, a teoria e o projeto do módulo inteiro</span>
+              {/* o bloco do meio fica com a sobra (flex-1) e pode encolher (min-w-0); o nome, dentro dele, se corta */}
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{m}: os exercícios, a teoria e o projeto do módulo inteiro</p>
+                <p className="text-sm text-slate-500">4 lições e um projeto</p>
+              </div>
               <span className="text-sm text-slate-500">20 min</span>
             </li>
           ))}
@@ -963,7 +986,7 @@ export default function App() {
             { nome: 'main.jsx', codigo: MAIN },
             { nome: 'index.html', codigo: INDEX_HTML },
           ],
-          explain: c`A barra é um flex em coluna: o título e a linha de baixo ficam um embaixo do outro, com ´gap-1´ (4 px) entre eles, e, com os eixos trocados, ´items-center´ centraliza os dois na horizontal. O ´<main>´ para em 768 px (´max-w-3xl´) e fica no meio (´mx-auto´). Os números são um grid de três colunas de ´1fr´, com ´gap-4´ entre elas. Na lista, ´space-y-2´ separa os itens, e cada item é um flex: o círculo não encolhe (´shrink-0´), o nome fica com a sobra e se corta (´flex-1 truncate´) e o tempo vai para a direita. No botão 390 da prévia, as três colunas espremem os números: a lição 3 resolve isso com os prefixos de tela.` },
+          explain: c`A barra é um flex em coluna: o título e a linha de baixo ficam um embaixo do outro, com ´gap-1´ (4 px) entre eles, e, com os eixos trocados, ´items-center´ centraliza os dois na horizontal. O ´<main>´ para em 672 px (´max-w-2xl´) e fica no meio (´mx-auto´). Os números são um grid de três colunas de ´1fr´, com ´gap-4´ entre elas. Na lista, ´space-y-2´ separa os itens, e cada item é um flex: o círculo não encolhe (´shrink-0´), o bloco do meio fica com a sobra (´flex-1´) e pode encolher abaixo da largura do nome (´min-w-0´), o nome se corta (´truncate´) e o tempo vai para a direita. Sem o ´min-w-0´, o nome inteiro empurra o tempo para fora do item. No botão 390 da prévia, as três colunas espremem os números: a lição 3 resolve isso com os prefixos de tela.` },
 
         { id: 'tailwind-01-l2-q1', type: 'quiz', nivel: 1, lang: 'jsx',
           refs: [R.justificar(), R.alinhar()],
@@ -993,10 +1016,10 @@ export default function App() {
   );
 }`,
           options: [
-            '448 px no meio da página a 1024, e a largura toda a 390',
+            '448 px no meio da página a 1024 px, e a largura toda a 390 px',
             '448 px nas duas larguras: no celular, a página rola para o lado',
             '448 px a 1024, colado à esquerda: o mx-auto só centraliza texto',
-            'A largura toda nas duas: o max-w-md só limita o texto de dentro',
+            'A largura toda nas duas: o max-w-md só limita o texto',
           ],
           answer: 0,
           explain: c`´max-w-md´ é ´max-width: 28rem´, 448 px: um limite, e não uma largura fixa. A 1024, o ´<main>´ para em 448 px, e o ´mx-auto´ divide os 576 px que sobram entre os dois lados. A 390, o limite não chega a valer, e o bloco ocupa a largura toda, como qualquer bloco. A página só rolaria para o lado com uma largura fixa, ´w-md´.` },
@@ -1032,9 +1055,10 @@ export default function App() {
           prompt: c`A barra de topo do app já tem as cores e as fontes, mas o título e o botão Nova tarefa estão empilhados, encostados na borda. Faça o layout dela no ´Topo.jsx´:
 
 - o título à esquerda e o botão à direita, na mesma linha, com flex;
+- a barra continua de uma borda à outra da página, como agora;
 - os dois centralizados na vertical;
 - 16 px de padding à esquerda e à direita, e 12 px em cima e embaixo.`,
-          contexto: c`Os testes leem a barra desenhada: o ´display´ dela (flex ou grid), o título e o botão no fluxo (sem ´position´ absoluta nem ´float´), o título encostado na borda de dentro, à esquerda, e o botão na de dentro, à direita, os dois na mesma linha; o centro do texto do título na mesma altura do centro do texto do botão; e o padding da barra. E, no código, conferem que o layout vem dos utilitários, sem ´style={{…}}´ e sem valores entre colchetes, e que o console fica sem avisos do React.`,
+          contexto: c`Os testes leem a barra desenhada: o ´display´ dela (flex ou grid) e a largura, que é a da página; o título e o botão no fluxo (sem ´position´ absoluta nem ´float´), o título encostado na borda de dentro, à esquerda, e o botão na de dentro, à direita, os dois na mesma linha; o centro do texto do título na mesma altura do centro do texto do botão; e o padding da barra. E, na página, conferem que o layout vem dos utilitários, sem atributo ´style´, tag ´<style>´ ou classe com colchetes, e que o console fica sem avisos do React.`,
           dicas: [
             'O layout é da barra, o `<header>`: é nele que as classes de flex entram. O título e o botão não precisam de classe nova.',
             'Uma classe põe os dois lado a lado, outra manda cada um para uma ponta, e uma terceira os alinha na vertical. A tabela do flex, na teoria, tem as três.',
@@ -1076,7 +1100,7 @@ const partes = () => {
 };
 const estrutura = 'não achei o <header> com o <h1> Tarefas e o botão Nova tarefa: eles continuam como no código inicial';
 
-test('a barra é flex, com o título e o botão no fluxo', () => {
+test('a barra é flex, na largura da página, com o título e o botão no fluxo', () => {
   const { h, h1, b } = partes();
   ok(h && h1 && b, estrutura);
   for (const [el, nome] of [[h1, 'o título'], [b, 'o botão']]) {
@@ -1085,6 +1109,10 @@ test('a barra é flex, com o título e o botão no fluxo', () => {
   }
   const d = css(h, 'display');
   ok(['flex', 'grid', 'inline-flex', 'inline-grid'].includes(d), 'a barra está com display: ' + d + ': com flex, o título e o botão ficam lado a lado');
+  const lb = Math.round(h.getBoundingClientRect().width), lp = Math.round(h.parentElement.getBoundingClientRect().width);
+  ok(Math.abs(lb - lp) <= 1, 'a barra tem ' + lb + ' px, e a página tem ' + lp + ': ela vai de uma borda à outra. ' + (d.startsWith('inline')
+    ? 'Com ' + d + ', ela encolhe até o conteúdo, como uma palavra no meio do texto; com flex, ela fica na largura toda'
+    : 'Uma largura como w-fit encolhe a barra até o conteúdo; sem ela, o flex fica na largura toda'));
 });
 
 test('o título na esquerda e o botão na direita, na mesma linha', () => {
@@ -1101,7 +1129,7 @@ test('o título e o botão centralizados na vertical', () => {
   const { h1, b } = partes();
   ok(h1 && b, estrutura);
   const dif = Math.round((centroDoTexto(h1) - centroDoTexto(b)) * 10) / 10;
-  ok(Math.abs(dif) <= 1, 'o texto do título está ' + Math.abs(dif) + ' px ' + (dif < 0 ? 'acima' : 'abaixo') + ' do texto do botão: sem items-center, o flex estica os itens, e o título encosta no topo da caixa dele. items-center centraliza os dois na vertical');
+  ok(Math.abs(dif) <= 1, 'o texto do título está ' + Math.abs(dif) + ' px ' + (dif < 0 ? 'acima' : 'abaixo') + ' do texto do botão: ' + semCentro($('#root header'), [h1, b]));
 });
 
 test('16 px dos lados e 12 px em cima e embaixo', () => {
@@ -1113,12 +1141,12 @@ test('16 px dos lados e 12 px em cima e embaixo', () => {
 });
 
 test('só utilitários, no className, e nenhum aviso no console', () => {
-  const a = atalho(['Topo.jsx']);
+  const a = atalho();
   ok(!a, a);
   const e = avisoNoConsole();
   ok(!e, e);
 });`,
-          explain: c`O ´<header>´ vira um flex: os dois filhos ficam numa linha, ´justify-between´ põe o primeiro numa ponta e o último na outra, e ´items-center´ centraliza o título e o botão na vertical. ´px-4 py-3´ dão os 16 e os 12 px. ´flex items-center´ com ´ml-auto´ no botão também passa, assim como um ´grid grid-cols-2 items-center´ com ´justify-self-end´ no botão. Sem o ´items-center´, o flex estica os dois itens até a altura do botão, e o texto do título fica 4 px acima do texto do botão.` },
+          explain: c`O ´<header>´ vira um flex: os dois filhos ficam numa linha, ´justify-between´ põe o primeiro numa ponta e o último na outra, e ´items-center´ centraliza o título e o botão na vertical. ´px-4 py-3´ dão os 16 e os 12 px. ´flex items-center´ com ´ml-auto´ no botão também passa, assim como um ´grid grid-cols-2 items-center´ com ´justify-self-end´ no botão. Sem o ´items-center´, o flex estica os dois itens até a altura do botão, e o texto do título fica 4 px acima do texto do botão; com ´items-baseline´, o pé das letras se alinha, e não o centro. Com ´inline-flex´ ou ´w-fit´, a barra encolhe até o conteúdo e deixa de ir de uma borda à outra.` },
 
         { id: 'tailwind-01-l2-t2', type: 'tela', nivel: 3, stack: 'react', tailwind: true,
           refs: [R.larguraMax(), R.largura(), R.margin('Adding space between children'), R.gap(), R.flex(), R.cortar(), R.larguraMin()],
@@ -1130,7 +1158,7 @@ test('só utilitários, no className, e nenhum aviso no console', () => {
 - o título que não cabe fica numa linha só, cortado com reticências, e o botão nunca sai da linha, nem no celular.
 
 As tarefas vêm do ´dados.js´, pronto.`,
-          contexto: c`Os testes medem a página a 1024 px e a 390 px. A 1024, o ´<main>´ com 768 px, centralizado (a mesma sobra dos dois lados), e o padding dele; a 390, o ´<main>´ na largura da página, sem nada vazando para o lado. As quatro linhas, alinhadas uma embaixo da outra, com 12 px entre elas (com ´gap´ ou ´space-y´, tanto faz). Em cada linha: o título começa na borda de dentro, o botão termina na outra, o prazo fica 12 px antes do botão, e o texto do título fica na mesma altura do texto do botão. O título longo numa linha só, com ´text-overflow: ellipsis´, e o botão dentro da linha nas duas larguras. E, no código, conferem que o layout vem dos utilitários, sem ´style={{…}}´ e sem valores entre colchetes, e que o console fica sem avisos do React.`,
+          contexto: c`Os testes medem a página a 1024 px e a 390 px. A 1024, o ´<main>´ com 768 px, centralizado (a mesma sobra dos dois lados), e o padding dele; a 390, o ´<main>´ na largura da página, sem nada vazando para o lado. As quatro linhas, alinhadas uma embaixo da outra, com 12 px entre elas (com ´gap´ ou ´space-y´, tanto faz). Em cada linha: o título começa na borda de dentro, o botão termina na outra, o prazo fica 12 px antes do botão, e o texto do título fica na mesma altura do texto do botão. O título longo numa linha só, com ´text-overflow: ellipsis´, e o botão dentro da linha nas duas larguras. E, na página, conferem que o layout vem dos utilitários, sem atributo ´style´, tag ´<style>´ ou classe com colchetes, e que o console fica sem avisos do React.`,
           dicas: [
             'Comece pela coluna: no `<main>`, uma largura máxima da escala de containers, a margem automática dos lados e o padding. Confira nos botões 1024 e 390 da prévia.',
             'O espaço entre as linhas é da lista, a `<ul>`: um `gap` precisa que ela seja um flex em coluna (ou um grid de uma coluna, `grid-cols-1`); o `space-y` funciona sem isso. A linha, o `<li>`, é um flex com o espaço entre os itens e o alinhamento vertical.',
@@ -1297,7 +1325,15 @@ test('em cada linha, o título à esquerda e o prazo e o botão à direita', asy
     ok(Math.abs(t.left - d.left) <= 1, 'na linha ' + nome + ', o título não começa na borda de dentro, à esquerda');
     ok(Math.abs(b.right - d.right) <= 1, 'na linha ' + nome + ', o botão não termina na borda de dentro, à direita (sobram ' + Math.round(d.right - b.right) + ' px): o título fica com a sobra da linha, flex-1');
     const e = Math.round((b.left - p.right) * 10) / 10;
-    ok(Math.abs(e - 12) < 0.5, 'na linha ' + nome + ', entre o prazo e o botão há ' + e + ' px: são 12 px, gap-3 no <li>');
+    if (Math.abs(e - 12) >= 0.5) {
+      const margem = px(prazo, 'margin-right') + px(botao, 'margin-left');
+      const porque = css(l, 'justify-content').startsWith('space-')
+        ? 'o justify-between (' + css(l, 'justify-content') + ') espalha a sobra da linha entre os itens'
+        : margem > 0.5 ? 'entre eles há ' + Math.round(margem) + ' px de margem (um ml-auto no botão leva a sobra toda para antes dele)' : 'a sobra da linha ficou entre os dois';
+      ok(false, css(l, 'column-gap') === '12px'
+        ? 'na linha ' + nome + ', entre o prazo e o botão há ' + e + ' px, e o gap-3 do <li> dá 12: ' + porque + '. Quem fica com a sobra é o título, com flex-1 (ou o prazo, com ml-auto, vai para a direita junto com o botão)'
+        : 'na linha ' + nome + ', entre o prazo e o botão há ' + e + ' px: são 12 px, gap-3 no <li>');
+    }
     const pad = ['top', 'right', 'bottom', 'left'].map((k) => css(l, 'padding-' + k));
     ok(pad.every((v) => v === '12px'), 'a linha ' + nome + ' tem ' + pad.join(' / ') + ' de padding: são 12 px nos quatro lados, p-3');
   }
@@ -1309,7 +1345,7 @@ test('o texto do título na altura do texto do botão', async () => {
     const { titulo, botao } = partesDa(l);
     ok(titulo && botao, estrutura);
     const dif = Math.round((centroDoTexto(titulo) - centroDoTexto(botao)) * 10) / 10;
-    ok(Math.abs(dif) <= 1, 'na linha "' + texto(titulo).slice(0, 24) + '", o texto do título está ' + Math.abs(dif) + ' px ' + (dif < 0 ? 'acima' : 'abaixo') + ' do texto do botão: items-center no <li> centraliza os itens na vertical');
+    ok(Math.abs(dif) <= 1, 'na linha "' + texto(titulo).slice(0, 24) + '", o texto do título está ' + Math.abs(dif) + ' px ' + (dif < 0 ? 'acima' : 'abaixo') + ' do texto do botão: ' + semCentro(l, [titulo, botao]));
   }
 });
 
@@ -1331,7 +1367,7 @@ test('o título longo numa linha só, com reticências, e o botão dentro da lin
 });
 
 test('só utilitários, no className, e nenhum aviso no console', () => {
-  const a = atalho(['App.jsx', 'ListaDeTarefas.jsx', 'LinhaDeTarefa.jsx']);
+  const a = atalho();
   ok(!a, a);
   const e = avisoNoConsole();
   ok(!e, e);
@@ -1377,7 +1413,7 @@ O prefixo de estado aplica a classe só quando o elemento está naquele estado, 
 <button
   type="button"
   disabled={esgotado}
-  className="rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
+  className="rounded-md bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700 focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
 >
   Comprar
 </button>
@@ -1385,8 +1421,8 @@ O prefixo de estado aplica a classe só quando o elemento está naquele estado, 
 
 - ´hover:´ vale com o mouse em cima. No Tailwind 4, ele fica dentro de ´@media (hover: hover)´: só vale onde o aparelho tem um ponteiro que passa por cima das coisas, como o mouse. Num celular, com o dedo, o hover não acontece; por isso, nada importante pode depender dele.
 - ´focus:´ vale com o elemento focado, por um clique ou pelo Tab. ´focus-visible:´ vale quando o navegador decide mostrar o foco: num campo de texto, também no clique; num botão, quando o foco veio do teclado, e não do mouse. No contorno de um botão, o ´focus-visible:´ é o mais comum; num campo, o ´focus:´.
-- ´outline-2´ dá um contorno sólido de 2 px, ´outline-offset-2´ o afasta 2 px da borda, e ´outline-indigo-600´ é a cor dele.
-- ´disabled:´ vale com o atributo ´disabled´ no elemento: ´<button disabled={esgotado}>´. O React põe o atributo quando a prop é ´true´ e o tira quando é ´false´.
+- ´outline-3´ dá um contorno sólido de 3 px (o número é a largura em px: ´outline-2´ dá 2), ´outline-offset-1´ o afasta 1 px da borda, e ´outline-indigo-500´ é a cor dele.
+- ´disabled:´ vale com o atributo ´disabled´ no elemento: ´<button disabled={esgotado}>´. O React põe o atributo quando a prop é ´true´ e o tira quando é ´false´. O estilo segue o atributo, e não a prop: o botão desligado por qualquer motivo (um envio em andamento, um campo vazio) fica igual.
 - O reset não dá ´cursor: pointer´ aos botões: eles ficam com o cursor padrão. Ponha ´cursor-pointer´ se quiser a mãozinha.
 - Prefixos se combinam: ´md:hover:bg-indigo-700´ só vale de 768 px para cima e com o mouse em cima.
 
@@ -1395,13 +1431,13 @@ O prefixo de estado aplica a classe só quando o elemento está naquele estado, 
 Para um filho mudar quando o mouse passa no pai, marque o pai com ´group´ e use ´group-hover:´ no filho:
 
 ´´´jsx
-<a href="#oficina" className="group block rounded-lg border border-slate-200 p-4 hover:border-indigo-400">
-  <h3 className="font-semibold text-slate-900 group-hover:text-indigo-700">Oficina de React</h3>
+<a href="#oficina" className="group block rounded-lg border border-slate-200 p-4 hover:bg-slate-50">
+  <h3 className="font-semibold text-slate-900 group-hover:underline">Oficina de React</h3>
   <p className="text-sm text-slate-500">Sábado, 14h</p>
 </a>
 ´´´
 
-Com o mouse em qualquer parte do link, até no parágrafo, o título muda de cor. Um ´hover:´ no título só valeria com o mouse no próprio título.
+Com o mouse em qualquer parte do link, até no parágrafo, o fundo clareia e o título ganha o sublinhado. Um ´hover:´ no título só valeria com o mouse no próprio título.
 
 ### Classes que dependem de uma prop
 
@@ -1414,7 +1450,7 @@ Sem estado ainda, o que muda vem das props, e a regra da lição 1 continua vale
       exercises: [
         { id: 'tailwind-01-l3-x1', type: 'exemplo', nivel: 1, stack: 'react', tailwind: true,
           refs: [R.responsivo(), R.estados(), R.estados('Styling based on parent state')],
-          prompt: c`Os cursos da semana, com responsivo e estados. Troque a largura nos botões 390, 768 e 1024 da prévia: uma coluna, duas, quatro. Passe o mouse num cartão: a borda e o título mudam juntos, pelo ´group´. Use o Tab para ver o contorno dos botões, e repare no curso esgotado, com o botão desligado.`,
+          prompt: c`Os cursos da semana, com responsivo e estados. Troque a largura nos botões 390, 768 e 1024 da prévia: uma coluna, duas, quatro. Passe o mouse num cartão: a sombra cresce e o título ganha um sublinhado, juntos, pelo ´group´. Use o Tab para ver o contorno dos botões, e repare no curso esgotado, com o botão desligado.`,
           tela: [
             { nome: 'App.jsx', codigo: c`import CartaoDeCurso from './CartaoDeCurso';
 
@@ -1444,8 +1480,8 @@ export default function App() {
   const esgotado = vagas === 0;
   return (
     // group: os filhos reagem ao mouse em cima do cartão inteiro
-    <li className="group rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-400">
-      <h2 className="font-semibold text-slate-900 group-hover:text-indigo-700">{nome}</h2>
+    <li className="group rounded-lg border border-slate-200 bg-white p-4 hover:shadow-md">
+      <h2 className="font-semibold text-slate-900 group-hover:underline">{nome}</h2>
       <p className="text-sm text-slate-500">{quando}</p>
       {/* as duas classes inteiras, escolhidas pela prop */}
       <p className={esgotado ? 'mt-2 text-sm text-red-700' : 'mt-2 text-sm text-slate-700'}>
@@ -1454,7 +1490,7 @@ export default function App() {
       <button
         type="button"
         disabled={esgotado}
-        className="mt-3 w-full rounded-md bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+        className="mt-3 w-full rounded-md bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-indigo-500 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
       >
         Inscrever-se
       </button>
@@ -1466,7 +1502,7 @@ export default function App() {
             { nome: 'main.jsx', codigo: MAIN },
             { nome: 'index.html', codigo: INDEX_HTML },
           ],
-          explain: c`A lista é um grid de uma coluna no celular, e os prefixos acrescentam colunas: ´sm:grid-cols-2´ a partir de 640 px e ´lg:grid-cols-4´ a partir de 1024, e o título passa de 20 para 24 px com ´sm:text-2xl´. O botão ocupa a largura toda no celular (´w-full´) e, a partir de 640 px, fica do tamanho do texto (´sm:w-auto´). O ´<li>´ é o ´group´: com o mouse em qualquer parte dele, o ´group-hover:text-indigo-700´ muda o título, e o ´hover:border-indigo-400´, a borda. O ´focus-visible:´ mostra o contorno quando o foco vem do Tab, e não num clique. No curso esgotado, ´disabled={esgotado}´ põe o atributo, e o ´disabled:´ apaga o botão e troca o cursor.` },
+          explain: c`A lista é um grid de uma coluna no celular, e os prefixos acrescentam colunas: ´sm:grid-cols-2´ a partir de 640 px e ´lg:grid-cols-4´ a partir de 1024, e o título passa de 20 para 24 px com ´sm:text-2xl´. O botão ocupa a largura toda no celular (´w-full´) e, a partir de 640 px, fica do tamanho do texto (´sm:w-auto´). O ´<li>´ é o ´group´: com o mouse em qualquer parte dele, o ´group-hover:underline´ sublinha o título, e o ´hover:shadow-md´ aumenta a sombra do cartão. O ´focus-visible:´ mostra o contorno quando o foco vem do Tab, e não num clique. No curso esgotado, ´disabled={esgotado}´ põe o atributo, e o ´disabled:´ apaga o botão e troca o cursor.` },
 
         { id: 'tailwind-01-l3-q1', type: 'quiz', nivel: 1, lang: 'jsx',
           refs: [R.responsivo('Working mobile-first'), R.colunas()],
@@ -1476,7 +1512,7 @@ export default function App() {
 </ul>`,
           options: [
             '5, 3 e 2: cada prefixo vale da largura dele para baixo',
-            '2, 3 e 3: o xl: só começa a valer em 1280 px',
+            '2, 3 e 3: o xl: só começa a valer a partir de 1280 px',
             '2, 3 e 5: cada prefixo vale da largura dele para cima',
             '1, 3 e 5: sem prefixo, o grid começa com uma coluna',
           ],
@@ -1484,21 +1520,20 @@ export default function App() {
           explain: c`A classe sem prefixo, ´grid-cols-2´, vale em qualquer largura: a 390 px, duas colunas. O ´sm:´ vale de 640 px para cima, então a 800 são três. O ´xl:´ só começa em 1280 px: a 1100 ainda valem as três do ´sm:´. Cada prefixo vale da largura dele para cima, e nenhum vale para baixo; o ´grid-cols-2´ escrito na base ganha do padrão de uma coluna do ´grid´.` },
 
         { id: 'tailwind-01-l3-q2', type: 'quiz', nivel: 2, lang: 'jsx',
-          refs: [R.responsivo('Targeting mobile screens'), R.direcao()],
-          q: 'Quem escreveu este menu queria os links em coluna no celular e em linha no desktop. O que acontece?',
-          code: c`<nav className="flex flex-row gap-2 md:flex-col">
-  <a href="#hoje">Hoje</a>
-  <a href="#semana">Semana</a>
-  <a href="#listas">Listas</a>
-</nav>`,
+          refs: [R.responsivo('Targeting mobile screens'), R.display()],
+          q: 'Quem escreveu este menu lateral queria escondê-lo no celular e mostrá-lo no desktop. O que acontece?',
+          code: c`<aside className="block w-64 border-r border-slate-200 p-4 md:hidden">
+  <h2 className="font-semibold">Minhas listas</h2>
+  {/* … */}
+</aside>`,
           options: [
-            'Em coluna no celular e em linha no desktop, como queria',
-            'Sempre em coluna: o md:flex-col vem depois no className',
-            'Sempre em linha: das duas direções, vale a primeira',
-            'Em linha até 767 px, e em coluna dali para cima',
+            'Escondido no celular e visível no desktop, como queria',
+            'Sempre escondido: o md:hidden vem depois no className',
+            'Sempre visível: das duas classes, vale a primeira',
+            'Visível até 767 px, e escondido de 768 px para cima',
           ],
           answer: 3,
-          explain: c`A classe sem prefixo vale em qualquer largura, e o ´md:´ só de 768 px para cima: o menu fica em linha no celular e vira coluna no desktop, o contrário do que se queria. Mobile first, o celular vai sem prefixo: ´flex flex-col gap-2 md:flex-row´. A ordem no ´className´ não decide nada: o ´md:flex-col´ ganha a partir de 768 px porque a regra dele está numa media query que vem depois, no CSS gerado.` },
+          explain: c`A classe sem prefixo vale em qualquer largura, e o ´md:´ só de 768 px para cima: o menu aparece no celular e some no desktop, o contrário do que se queria. Mobile first, o celular vai sem prefixo: ´hidden md:block´, o menu escondido na base e mostrado a partir de 768 px. A ordem no ´className´ não decide nada: o ´md:hidden´ ganha a partir de 768 px porque a regra dele está numa media query que vem depois, no CSS gerado.` },
 
         { id: 'tailwind-01-l3-g1', type: 'lacuna', nivel: 2, lang: 'jsx',
           refs: [R.estados(), R.responsivo(), R.opacidade()],
@@ -1533,7 +1568,7 @@ export default function App() {
   </button>
 </li>`,
           options: [
-            'Ele nunca aparece: no Tailwind 4, o hover só vale com mouse',
+            'Ele nunca aparece: no Tailwind 4, o hover só vale com um mouse',
             'Ele aparece no primeiro toque no cartão, como se fosse um hover',
             'Ele aparece sempre: sem mouse, o Tailwind ignora o opacity-0',
             'Ele aparece com um toque longo, que o celular trata como hover',
@@ -1547,10 +1582,10 @@ export default function App() {
 
 - a lista de cartões é um grid com 16 px entre os cartões: uma coluna no celular, duas a partir de 768 px e três a partir de 1024 px;
 - o título (o ´<h1>´) tem 24 px no celular e 30 px a partir de 768 px;
-- a base, sem prefixo, é o celular, e os prefixos só acrescentam o que muda numa tela maior: nada de ´max-md:´ ou ´max-lg:´.
+- a base, sem prefixo, é o celular, e os prefixos só acrescentam o que muda numa tela maior: nada do celular se desfaz numa tela maior, como faria um ´max-md:´.
 
 Use os botões 390, 768 e 1024 da prévia para ver cada faixa.`,
-          contexto: c`Os testes mudam a largura da página com ´largura()´ e agrupam os cartões em linhas pela faixa vertical. A 390 e a 767 px: um cartão por linha, na largura da lista. A 768 e a 1023: dois por linha; a 1024 e a 1280: três por linha; nas linhas cheias, os cartões vão de uma borda à outra da lista, com a mesma largura. Em todas: 16 px entre os cartões, na horizontal e na vertical. O título com 24 px a 390 e a 767, e 30 px a 768 e a 1024. E, no CSS gerado, nenhuma media query que vale no celular e deixa de valer numa tela maior (a de um ´max-md:´). No código, nada de ´style={{…}}´ nem valores entre colchetes, e o console fica sem avisos do React.`,
+          contexto: c`Os testes mudam a largura da página com ´largura()´ e agrupam os cartões em linhas pela faixa vertical. A 390 e a 767 px: um cartão por linha, na largura da lista. A 768 e a 1023: dois por linha; a 1024 e a 1280: três por linha; nas linhas cheias, os cartões vão de uma borda à outra da lista, com a mesma largura. Em todas: 16 px entre os cartões, na horizontal e na vertical. O título com 24 px a 390 e a 767, e 30 px a 768 e a 1024. E, no CSS gerado, nenhuma media query que vale no celular e deixa de valer numa tela maior (a de um ´max-md:´). Na página, nada de atributo ´style´, tag ´<style>´ ou classe com colchetes, e o console fica sem avisos do React.`,
           dicas: [
             'Comece pelo celular: a `<ul>` vira um grid, com o espaço entre os cartões, e sem prefixo nenhum. Confira no botão 390 da prévia.',
             'Depois, acrescente as colunas com os prefixos da tabela da teoria: o de 768 px e o de 1024 px, cada um com o seu número de colunas.',
@@ -1665,29 +1700,29 @@ test('mobile first: nada do celular se desfaz numa tela maior', async () => {
 });
 
 test('só utilitários, no className, e nenhum aviso no console', () => {
-  const a = atalho(['Painel.jsx']);
+  const a = atalho();
   ok(!a, a);
   const e = avisoNoConsole();
   ok(!e, e);
 });`,
-          explain: c`A ´<ul>´ é um grid de uma coluna em qualquer largura, com ´gap-4´, e os prefixos acrescentam colunas: ´md:grid-cols-2´ de 768 px para cima e ´lg:grid-cols-3´ de 1024 para cima. O título é ´text-2xl´ na base e ´md:text-3xl´ dali em diante. ´grid-cols-1´ escrito na base também passa, assim como ´gap-x-4 gap-y-4´ no lugar do ´gap-4´. Com ´grid-cols-3 md:grid-cols-2 lg:grid-cols-1´ (o ´md:´ lido como "no celular médio"), o celular fica com três colunas; e com ´grid-cols-3 max-lg:grid-cols-2 max-md:grid-cols-1´, as colunas ficam certas, mas o layout parte do desktop e desfaz para baixo, e o teste aponta o ´max-md:´.` },
+          explain: c`A ´<ul>´ é um grid de uma coluna em qualquer largura, com ´gap-4´, e os prefixos acrescentam colunas: ´md:grid-cols-2´ de 768 px para cima e ´lg:grid-cols-3´ de 1024 para cima. O título é ´text-2xl´ na base e ´md:text-3xl´ dali em diante. ´grid-cols-1´ escrito na base também passa, assim como ´gap-x-4 gap-y-4´ no lugar do ´gap-4´. Com ´grid-cols-3 md:grid-cols-2 lg:grid-cols-1´ (o ´md:´ lido como "no celular médio"), o celular fica com três colunas; e com ´grid-cols-3 max-lg:grid-cols-2 max-md:grid-cols-1´, as colunas ficam certas, mas o layout parte do desktop e desfaz para baixo, e o teste aponta o ´max-md:´. Já um intervalo como ´md:max-lg:grid-cols-2 lg:grid-cols-3´ passa: ele só vale de 768 a 1023 px, e nada do celular se desfaz.` },
 
         { id: 'tailwind-01-l3-t2', type: 'tela', nivel: 3, stack: 'react', tailwind: true,
-          refs: [R.estados(), R.estados('Styling based on parent state'), R.responsivo(), R.contorno(), R.contornoCor(), R.contornoAfastado(), R.opacidade(), R.cursor(), R.riscado()],
+          refs: [R.estados(), R.estados('Styling based on parent state'), R.responsivo(), R.direcao(), R.contorno(), R.contornoCor(), R.contornoAfastado(), R.opacidade(), R.cursor(), R.riscado()],
           prompt: c`O app de tarefas, com a lista fixa do ´dados.js´. O ´App.jsx´ (somente leitura) já monta a página: o título, o formulário e o grid de cartões. Falta o responsivo do formulário e os estados, no ´FormNovaTarefa.jsx´ e no ´CartaoDeTarefa.jsx´:
 
 **O formulário**
 - no celular, o campo e o botão Adicionar ficam um embaixo do outro, cada um na largura do formulário, com 8 px entre eles; a partir de 640 px, lado a lado: o campo fica com o espaço que sobra, e o botão, do tamanho do texto;
-- o campo com foco ganha um contorno de 2 px em ´teal-600´; sem foco, nenhum;
+- o campo com foco ganha um contorno (o ´outline´) de 2 px em ´teal-600´; sem foco, nenhum;
 - o botão fica ´teal-700´ com o mouse em cima, e, com o foco do teclado, ganha um contorno de 2 px em ´teal-600´, afastado 2 px.
 
 **O cartão**
 - com o mouse em qualquer parte do cartão, a borda fica ´teal-500´ e o título fica ´teal-700´;
 - a tarefa feita tem o título riscado, em ´slate-400´; a aberta, em ´slate-900´, sem risco (as duas classes inteiras, escolhidas com ´feita´);
-- o botão já vem com ´disabled´ nas tarefas feitas: desligado, ele fica com metade da opacidade e o cursor de proibido (´not-allowed´).
+- o botão já vem com ´disabled´ nas tarefas feitas: todo botão desligado, por esse ou por outro motivo, fica com metade da opacidade e o cursor de proibido (´not-allowed´).
 
 Mobile first, como na tela anterior.`,
-          contexto: c`Os testes medem o formulário a 390 e 639 px (o campo em cima, o botão 8 px abaixo, os dois da borda à borda de dentro do formulário) e a 640 e 1024 px (na mesma linha, o campo começando na borda esquerda, o botão terminando na direita, 8 px entre eles, e o botão com menos de um terço da largura). Focam o campo e conferem o contorno; do campo, vão com o Tab até o botão e conferem o contorno dele. O hover, eles simulam no CSS gerado (o mouse dos testes não liga o ´:hover´): o botão Adicionar, e o cartão de Pagar a conta de luz, com a borda e o título. Leem o risco, a cor do título, a opacidade e o cursor do botão de Comprar pão (feita) e de Pagar a conta de luz (aberta). Por fim, conferem que nada do celular se desfaz numa tela maior (nenhum ´max-sm:´ ou ´max-md:´) e, no código, que não há ´style={{…}}´ nem valores entre colchetes, e que o console fica sem avisos do React.`,
+          contexto: c`Os testes medem o formulário a 390 e 639 px (o campo em cima, o botão 8 px abaixo, os dois da borda à borda de dentro do formulário) e a 640 e 1024 px (na mesma linha, o campo começando na borda esquerda, o botão terminando na direita, 8 px entre eles, e o botão com menos de um terço da largura). Focam o campo e conferem o contorno, o ´outline´ (um ´ring´ é outra coisa, uma sombra); do campo, vão com o Tab até o botão e conferem o contorno dele. O hover, eles simulam no CSS gerado (o mouse dos testes não liga o ´:hover´): o botão Adicionar, e o cartão de Pagar a conta de luz, com a borda e o título. Leem o risco, a cor do título, a opacidade e o cursor do botão de Comprar pão (feita) e de Pagar a conta de luz (aberta); depois, desligam o botão da aberta e religam o da feita, e leem de novo: o estilo acompanha o atributo ´disabled´. Por fim, conferem que nada do celular se desfaz numa tela maior (nenhum ´max-sm:´ ou ´max-md:´) e, na página, que não há atributo ´style´, tag ´<style>´ ou classe com colchetes, e que o console fica sem avisos do React.`,
           dicas: [
             'Vá por partes, com o botão 390 da prévia aberto: primeiro o formulário (o responsivo, depois o foco e o hover), depois o cartão (o hover, a tarefa feita e o botão desligado). Cada estado é um prefixo na frente de uma classe comum.',
             'No formulário, a `<div>` em volta do campo e do botão vira um flex em coluna, com o espaço entre eles, e um prefixo de 640 px muda a direção; o campo só fica com a sobra a partir de 640 px. O contorno é `outline-2` com uma cor de `outline-` (e, no botão, um `outline-offset-2`): no campo, com o prefixo de qualquer foco; no botão, com o do foco do teclado.',
@@ -1834,16 +1869,21 @@ test('a partir de 640 px, lado a lado, com o campo na sobra', async () => {
 test('o campo com foco ganha um contorno teal de 2 px', () => {
   const { campo } = partes();
   ok(campo, estrutura);
+  const sombraSemFoco = css(campo, 'box-shadow');
   campo.focus();
-  let estilo, largura2, cor;
+  let estilo, largura2, cor, sombraComFoco;
   try {
+    parado(campo);
     estilo = css(campo, 'outline-style');
     largura2 = css(campo, 'outline-width');
     cor = css(campo, 'outline-color');
+    sombraComFoco = css(campo, 'box-shadow');
   } finally {
     campo.blur();
+    parado(campo);
   }
   ok(estilo !== 'auto', 'com foco, o campo mostra o contorno padrão do navegador: o contorno de 2 px vem de focus:outline-2, e a cor, de focus:outline-teal-600');
+  ok(estilo === 'solid' || sombraComFoco === sombraSemFoco, 'com foco, o campo ganhou um anel (o ring, que é uma box-shadow), e não um contorno: o pedido é o outline, focus:outline-2 e focus:outline-teal-600. O ring desenha o foco com uma sombra; aqui, o exercício é o outline');
   ok(estilo === 'solid' && largura2 === '2px', 'com foco, o contorno do campo é ' + estilo + ' de ' + largura2 + ': são 2 px, focus:outline-2');
   ok(cor === PALETA['teal-600'], 'com foco, o contorno do campo está em ' + nomeDaCor(cor) + ': focus:outline-teal-600');
   ok(css(campo, 'outline-style') === 'none', 'sem foco, o campo continua com um contorno ' + css(campo, 'outline-style') + ': ele só aparece com o prefixo focus:');
@@ -1852,24 +1892,29 @@ test('o campo com foco ganha um contorno teal de 2 px', () => {
 test('o botão Adicionar: mais escuro com o mouse e com contorno no foco do teclado', async () => {
   const { campo, botao } = partes();
   ok(campo && botao, estrutura);
-  const antes = css(botao, 'background-color');
+  // semHover: o estado de antes não depende de onde o cursor de verdade parou.
+  const antes = await semHover(() => css(botao, 'background-color'));
   ok(antes === PALETA['teal-600'], 'o botão Adicionar perdeu o fundo teal-600 do código inicial (agora está ' + nomeDaCor(antes) + ')');
   ok(matchMedia('(hover: hover)').matches, semMouse);
-  const com = await comHover(botao, () => css(botao, 'background-color'));
+  const com = await emHover(botao, () => css(botao, 'background-color'));
   ok(com === PALETA['teal-700'], com === antes ? 'com o mouse em cima, o botão continua ' + nomeDaCor(com) + ': hover:bg-teal-700' : 'com o mouse em cima, o botão fica ' + nomeDaCor(com) + ': o pedido é teal-700, hover:bg-teal-700');
   // Do campo, o Tab leva ao botão: o foco que veio do teclado.
   campo.focus();
   await userEvent.tab();
   ok(document.activeElement === botao, 'do campo, o Tab não chegou ao botão Adicionar: ele vem logo depois do campo');
-  let estilo, larg, cor, afasta;
+  let estilo, larg, cor, afasta, sombraComFoco;
   try {
+    parado(botao);
     estilo = css(botao, 'outline-style');
     larg = css(botao, 'outline-width');
     cor = css(botao, 'outline-color');
     afasta = css(botao, 'outline-offset');
+    sombraComFoco = css(botao, 'box-shadow');
   } finally {
     botao.blur();
+    parado(botao);
   }
+  ok(estilo === 'solid' || sombraComFoco === css(botao, 'box-shadow'), 'com o foco do teclado, o botão ganhou um anel (o ring, que é uma box-shadow), e não um contorno: o pedido é o outline, focus-visible:outline-2, com a cor e o afastamento dele');
   ok(estilo === 'solid' && larg === '2px', 'com o foco do teclado, o contorno do botão é ' + estilo + ' de ' + larg + ': são 2 px, focus-visible:outline-2');
   ok(cor === PALETA['teal-600'], 'com o foco do teclado, o contorno do botão está em ' + nomeDaCor(cor) + ': focus-visible:outline-teal-600');
   ok(afasta === '2px', 'com o foco do teclado, o contorno do botão está afastado ' + afasta + ': são 2 px, focus-visible:outline-offset-2');
@@ -1880,10 +1925,10 @@ test('o cartão reage ao mouse: a borda e o título', async () => {
   ok(li, 'não achei o cartão de ' + ABERTA + ': o CartaoDeTarefa devolve um <li>, como no código inicial');
   const h2 = li.querySelector('h2');
   ok(h2, 'o cartão de ' + ABERTA + ' perdeu o <h2> do título');
-  const borda = css(li, 'border-top-color'), cor = css(h2, 'color');
+  const [borda, cor] = await semHover(() => [css(li, 'border-top-color'), css(h2, 'color')]);
   ok(borda === PALETA['slate-200'], 'o cartão perdeu a borda slate-200 do código inicial (agora está ' + nomeDaCor(borda) + ')');
   ok(matchMedia('(hover: hover)').matches, semMouse);
-  const [b, t] = await comHover(li, () => [css(li, 'border-top-color'), css(h2, 'color')]);
+  const [b, t] = await emHover(li, () => [css(li, 'border-top-color'), css(h2, 'color')]);
   ok(b === PALETA['teal-500'], b === borda ? 'com o mouse em cima do cartão, a borda não muda: hover:border-teal-500 no <li>' : 'com o mouse em cima do cartão, a borda fica ' + nomeDaCor(b) + ': o pedido é teal-500');
   ok(t === PALETA['teal-700'], t === cor ? 'com o mouse no cartão, fora do título, o título não muda de cor: o <li> leva a classe group, e o título, group-hover:text-teal-700 (um hover: no título só vale com o mouse no próprio título)' : 'com o mouse no cartão, o título fica ' + nomeDaCor(t) + ': o pedido é teal-700');
 });
@@ -1910,9 +1955,27 @@ test('o botão desligado: metade da opacidade e o cursor de proibido', () => {
   const bf = within(feita).queryByRole('button'), ba = within(aberta).queryByRole('button');
   ok(bf && ba, 'os cartões perderam o botão Concluir');
   ok(bf.disabled && !ba.disabled, 'o botão continua com disabled={feita}, como no código inicial');
-  ok(css(bf, 'opacity') === '0.5', 'o botão desligado de ' + FEITA + ' está com opacidade ' + css(bf, 'opacity') + ': disabled:opacity-50');
-  ok(css(bf, 'cursor') === 'not-allowed', 'o botão desligado de ' + FEITA + ' está com o cursor ' + css(bf, 'cursor') + ': disabled:cursor-not-allowed');
-  ok(css(ba, 'opacity') === '1', 'o botão de ' + ABERTA + ', que não está desligado, está com opacidade ' + css(ba, 'opacity') + ': ela só cai com o disabled, pelo prefixo disabled:');
+  const estado = (b) => [css(parado(b), 'opacity'), css(b, 'cursor')];
+  const [op, cursor] = estado(bf);
+  ok(op === '0.5', 'o botão desligado de ' + FEITA + ' está com opacidade ' + op + ': disabled:opacity-50');
+  ok(cursor === 'not-allowed', 'o botão desligado de ' + FEITA + ' está com o cursor ' + cursor + ': disabled:cursor-not-allowed');
+  ok(estado(ba)[0] === '1', 'o botão de ' + ABERTA + ', que não está desligado, está com opacidade ' + estado(ba)[0] + ': ela só cai com o disabled, pelo prefixo disabled:');
+  // O estilo segue o atributo, e não a tarefa: o teste troca o disabled dos dois botões, lê de novo e devolve.
+  let desligado, religado;
+  ba.disabled = true;
+  bf.disabled = false;
+  try {
+    desligado = estado(ba);
+    religado = estado(bf);
+  } finally {
+    ba.disabled = false;
+    bf.disabled = true;
+    parado(ba);
+    parado(bf);
+  }
+  const peloAtributo = 'o estilo do botão desligado vem do prefixo disabled:, que olha o atributo disabled do botão, e não de uma condição com feita no className';
+  ok(desligado[0] === '0.5' && desligado[1] === 'not-allowed', 'o teste desligou o botão de ' + ABERTA + ' (com o atributo disabled), e ele ficou com opacidade ' + desligado[0] + ' e cursor ' + desligado[1] + ': ' + peloAtributo);
+  ok(religado[0] === '1' && religado[1] !== 'not-allowed', 'o teste religou o botão de ' + FEITA + ' (sem o atributo disabled), e ele ficou com opacidade ' + religado[0] + ' e cursor ' + religado[1] + ': ' + peloAtributo);
 });
 
 test('mobile first: nada do celular se desfaz numa tela maior', async () => {
@@ -1921,12 +1984,12 @@ test('mobile first: nada do celular se desfaz numa tela maior', async () => {
 });
 
 test('só utilitários, no className, e nenhum aviso no console', () => {
-  const a = atalho(['FormNovaTarefa.jsx', 'CartaoDeTarefa.jsx']);
+  const a = atalho();
   ok(!a, a);
   const e = avisoNoConsole();
   ok(!e, e);
 });`,
-          explain: c`No formulário, a ´<div>´ é um flex em coluna com ´gap-2´ (os itens esticam e ocupam a largura toda) e ´sm:flex-row´ a partir de 640 px, quando o ´sm:flex-1´ dá a sobra ao campo. O campo tem ´focus:outline-2 focus:outline-teal-600´, e o botão, ´hover:bg-teal-700´ e o contorno com ´focus-visible:´. No cartão, o ´<li>´ é o ´group´ e tem o próprio ´hover:border-teal-500´; o título da aberta tem ´group-hover:text-teal-700´, e o ternário escolhe entre as duas strings inteiras. O botão desligado usa ´disabled:opacity-50 disabled:cursor-not-allowed´. ´focus:´ no lugar de ´focus-visible:´ no contorno do botão também passa, porque o teste chega ao botão pelo Tab. Uma classe montada, como ´text-§{feita ? 'slate-400' : 'slate-900'}´, não gera CSS, e o teste aponta qual.` },
+          explain: c`No formulário, a ´<div>´ é um flex em coluna com ´gap-2´ (os itens esticam e ocupam a largura toda) e ´sm:flex-row´ a partir de 640 px, quando o ´sm:flex-1´ dá a sobra ao campo. O campo tem ´focus:outline-2 focus:outline-teal-600´, e o botão, ´hover:bg-teal-700´ e o contorno com ´focus-visible:´. No cartão, o ´<li>´ é o ´group´ e tem o próprio ´hover:border-teal-500´; o título da aberta tem ´group-hover:text-teal-700´, e o ternário escolhe entre as duas strings inteiras. O botão desligado usa ´disabled:opacity-50 disabled:cursor-not-allowed´. ´focus:´ no lugar de ´focus-visible:´ no contorno do botão também passa, porque o teste chega ao botão pelo Tab, e ´enabled:hover:´ ou ´md:hover:´ no lugar do ´hover:´ também. Um ´ring´ no campo (´focus:ring-2´) desenha o foco com uma sombra, e não com o ´outline´ pedido, e o teste diz isso. A opacidade escolhida com ´feita´ no ´className´ (´feita ? 'opacity-50' : ''´) não passa: o teste desliga e religa os botões, e o estilo tem de seguir o atributo. Uma classe montada, como ´text-§{feita ? 'slate-400' : 'slate-900'}´, não gera CSS, e o teste aponta qual.` },
       ],
     },
 

@@ -283,6 +283,120 @@ test('bloco até 768 px, flex a partir dele', async () => {
   eq([r.fatal, r.stderr, passaram(r)], [undefined, undefined, true], JSON.stringify(r));
 });
 
+// emHover e semHover: o :hover do CSS gerado pelo Tailwind 4, simulado sem mouse. O hover: fica dentro de
+// @media (hover: hover), que vale no Chromium sem cabeça; o enabled:hover: e o md:hover: trazem um \:hover escapado no
+// nome da classe, que não pode virar outra coisa.
+const HOVER_APP = `export default function App() {
+  return (
+    <main>
+      <span data-ref className="bg-teal-600 text-slate-900" />
+      <span data-ref-hover className="bg-teal-700 text-teal-700" />
+      <button className="bg-teal-600 hover:bg-teal-700">Simples</button>
+      <button className="bg-teal-600 enabled:hover:bg-teal-700">Ligado</button>
+      <button disabled className="bg-teal-600 enabled:hover:bg-teal-700">Desligado</button>
+      <button className="bg-teal-600 md:hover:bg-teal-700">Largo</button>
+      <button className="bg-teal-600 transition-colors duration-1000 hover:bg-teal-700">Lento</button>
+      <a href="#c" className="group block">
+        <h2 className="text-slate-900 group-hover:text-teal-700">Título</h2>
+        <p>Resumo</p>
+      </a>
+      <div className="rolagem h-8 overflow-auto"><p className="h-20">rola</p></div>
+    </main>
+  );
+}
+`;
+const HOVER_CSS = `@import "tailwindcss";
+.rolagem::-webkit-scrollbar-thumb:hover { background: red; }
+`;
+const HOVER_TESTES = `
+const botao = (nome) => screen.getByRole('button', { name: nome });
+const fundo = (el) => css(el, 'background-color');
+const base = () => css($('[data-ref]'), 'background-color');
+const escuro = () => css($('[data-ref-hover]'), 'background-color');
+const seletores = () => {
+  const todos = [];
+  const andar = (lista) => { for (const r of lista) { if (r.selectorText) todos.push(r.selectorText); if (r.cssRules) andar(r.cssRules); } };
+  for (const f of document.styleSheets) andar(f.cssRules);
+  return todos;
+};
+const ORIGINAIS = seletores();
+const intacta = () => {
+  eq(seletores(), ORIGINAIS, 'os seletores voltaram');
+  eq($$('[data-trilha-hover]').length, 0, 'nenhum elemento ficou marcado');
+};
+test('a página tem as regras com o \\\\:hover escapado', () => {
+  ok(ORIGINAIS.some((s) => s.includes('enabled\\\\:hover\\\\:bg-teal-700:enabled:hover')), ORIGINAIS.join(' | '));
+  ok(ORIGINAIS.some((s) => s.includes('md\\\\:hover\\\\:bg-teal-700:hover')), ORIGINAIS.join(' | '));
+  ok(matchMedia('(hover: hover)').matches, 'o Chromium dos testes tem hover');
+});
+test('hover: simples; semHover lê o estado de antes; o vizinho não muda', async () => {
+  const b = botao('Simples');
+  eq(await semHover(() => fundo(b)), base());
+  eq(await emHover(b, () => [fundo(b), fundo(botao('Ligado'))]), [escuro(), base()]);
+  eq(fundo(b), base());
+  intacta();
+});
+test('group-hover: com o mouse no <p>, o título do grupo muda', async () => {
+  const h2 = $('h2'), p = $('a p');
+  const cor = await emHover(p, () => css(h2, 'color'));
+  eq(cor, css($('[data-ref-hover]'), 'color'));
+  eq(css(h2, 'color'), css($('[data-ref]'), 'color'));
+  intacta();
+});
+test('enabled:hover: vale no botão ligado e não no desligado', async () => {
+  eq(await emHover(botao('Ligado'), () => fundo(botao('Ligado'))), escuro());
+  eq(await emHover(botao('Desligado'), () => fundo(botao('Desligado'))), base());
+  intacta();
+});
+test('md:hover: vale a 1024 e não a 390', async () => {
+  const b = botao('Largo');
+  await largura(1024);
+  eq(await emHover(b, () => fundo(b)), escuro());
+  await largura(390);
+  eq(await emHover(b, () => fundo(b)), base());
+  await largura(1024);
+  intacta();
+});
+test('transition-colors: o valor final já dentro, e o de antes logo depois', async () => {
+  const b = botao('Lento');
+  eq(await emHover(b, () => fundo(b)), escuro());
+  eq(fundo(b), base());
+  intacta();
+});
+test('o :hover de um pseudo-elemento fica de fora, sem erro', async () => {
+  const b = botao('Simples');
+  eq(await emHover(b, () => ORIGINAIS.some((s) => s.includes('::-webkit-scrollbar-thumb:hover')) && seletores().some((s) => s.includes('::-webkit-scrollbar-thumb:hover'))), true);
+  intacta();
+});
+test('um erro na função passa adiante, e tudo volta', async () => {
+  let msg = '';
+  try {
+    await emHover(botao('Simples'), () => { throw new Error('quebrou dentro'); });
+  } catch (err) { msg = err.message; }
+  eq(msg, 'quebrou dentro');
+  intacta();
+  eq(await emHover(botao('Simples'), () => fundo(botao('Simples'))), escuro());
+});
+test('um dentro do outro, e um el que não é elemento: erro claro', async () => {
+  let msg = '';
+  try { await emHover(botao('Simples'), () => semHover(() => 1)); } catch (err) { msg = err.message; }
+  ok(msg.includes('um não vai dentro do outro'), msg);
+  intacta();
+  msg = '';
+  try { await emHover(null, () => 1); } catch (err) { msg = err.message; }
+  ok(msg.startsWith('emHover(el, fn): el é um elemento da página'), msg);
+  msg = '';
+  try { await semHover(); } catch (err) { msg = err.message; }
+  ok(msg.startsWith('semHover: falta a função'), msg);
+  intacta();
+});
+`;
+test('emHover e semHover: hover:, group-hover:, enabled:hover:, md:hover: e transition-colors; tudo volta, até com erro', comNavegador, async () => {
+  const r = await rodar(projeto(HOVER_APP, HOVER_CSS), HOVER_TESTES, { tailwind: true });
+  eq([r.fatal, r.stderr, passaram(r)], [undefined, undefined, true], JSON.stringify(r));
+  eq(r.results?.length, 9);
+});
+
 // O onSubmit do React com preventDefault não é envio (o navegador não enviaria); um form sem onSubmit é.
 test('<form onSubmit> do React com preventDefault não aparece em envios()', comNavegador, async () => {
   const r = await rodar(projeto(`import { useState } from 'react';
