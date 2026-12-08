@@ -182,7 +182,9 @@ const CABECALHO_USOS = c`// Usos dos componentes que o tsc confere. Este arquivo
 // existe para o tsc, que confere todos os arquivos da tela.
 // Cada linha embaixo de um @ts-expect-error é um uso errado, e precisa dar erro de tipo.
 // Se uma delas compila, o "Tipos (tsc)" aponta a linha do @ts-expect-error (TS2578):
-// o tipo daquela prop aceita mais do que devia. O motivo vem no próprio comentário.`;
+// o tipo daquela prop aceita mais do que devia. O motivo vem no próprio comentário.
+// Um erro numa linha sem @ts-expect-error (um uso certo) quer dizer que o tipo de uma prop
+// falta no componente ou é estreito demais: conserte o componente, e não este arquivo.`;
 
 // Os tipos do app (lição 1).
 const TIPOS = c`// Os tipos do app de tarefas.
@@ -323,6 +325,8 @@ export const errados = (
     <ItemDeTarefa tarefa={{ id: 11, titulo: 'Arquivar', status: 'arquivada' }} />
     {/* @ts-expect-error: destaque é um boolean, e não um texto */}
     <ItemDeTarefa tarefa={tarefa} destaque="sim" />
+    {/* @ts-expect-error: uma prop que o ItemDeTarefa não declara */}
+    <ItemDeTarefa tarefa={tarefa} urgente />
     {/* @ts-expect-error: os números do resumo são number, e não texto */}
     <Resumo pendentes="1" total={3} />
     {/* @ts-expect-error: o resumo sem o total */}
@@ -467,6 +471,8 @@ export const errados = (
     <Painel titulo={3}>Nada por aqui.</Painel>
     {/* @ts-expect-error: um objeto não aparece na tela, então não serve de rodapé */}
     <Painel titulo="Hoje" rodape={{ texto: '2 feitas' }}>Nada por aqui.</Painel>
+    {/* @ts-expect-error: nem de conteúdo entre as tags */}
+    <Painel titulo="Hoje">{{ texto: '2 feitas' }}</Painel>
     {/* @ts-expect-error: aoRemover recebe o id da tarefa, e não a tarefa */}
     <ItemDeTarefa tarefa={tarefa} aoConcluir={() => {}} aoRemover={(t: Tarefa) => console.log(t.titulo)} />
     {/* @ts-expect-error: aoConcluir é uma função, e não um texto */}
@@ -573,6 +579,10 @@ ${estados}
     setTarefas(tarefas.map((t) => (t.id === id ? { ...t, status: t.status === 'feita' ? 'aberta' : 'feita' } : t)));
   }
 
+  function limparFeitas() {
+    setTarefas(tarefas.filter((t) => t.status !== 'feita'));
+  }
+
   const visiveis = tarefas.filter((t) =>
     filtro === 'todas' ? true : filtro === 'feitas' ? t.status === 'feita' : t.status !== 'feita',
   );
@@ -599,6 +609,11 @@ ${estados}
           ))}
         </ul>
       )}
+      <p className="barra">
+        <button type="button" onClick={limparFeitas}>
+          Limpar feitas
+        </button>
+      </p>
 ${detalhes}
     </main>
   );
@@ -1107,22 +1122,22 @@ interface CaixaProps {
 - ´ReactElement´ (ou ´JSX.Element´) aceita só um elemento: um texto entre as tags vira erro. Para conteúdo, prefira ´ReactNode´.
 - ´PropsWithChildren<{ titulo: string }>´ acrescenta a um tipo um ´children´ opcional, do tipo ´ReactNode´.
 
-Uma prop que não é ´children´ também pode ser ´ReactNode´, como um ´rodape´ ou um ´icone´.
+Uma prop que não é ´children´ também pode ser ´ReactNode´, como um ´icone´ ou uma ´legenda´.
 
 ### Props de função
 
 Um componente que avisa o pai recebe uma função, e o tipo dela diz o que ela recebe e o que devolve:
 
 ´´´tsx
-interface CartaoDeTarefaProps {
-  tarefa: Tarefa;
-  aoArquivar: (id: number) => void;
+interface ComentarioProps {
+  comentario: Comentario;
+  aoResponder: (texto: string) => void;
 }
 ´´´
 
-- No uso, a arrow escrita ali mesmo ganha o tipo do parâmetro sem anotação: em ´aoArquivar={(id) => arquivar(id)}´, ´id´ é ´number´.
-- Uma função com menos parâmetros também serve (´aoArquivar={() => setAberto(false)}´), e uma que devolve alguma coisa também: o ´void´ diz que o componente não usa o retorno.
-- Uma função com o parâmetro de outro tipo não serve. Com ´function arquivar(tarefa: Tarefa)´ no pai, ´aoArquivar={arquivar}´ dá ´Type '(tarefa: Tarefa) => void' is not assignable to type '(id: number) => void'.´.
+- No uso, a arrow escrita ali mesmo ganha o tipo do parâmetro sem anotação: em ´aoResponder={(texto) => enviar(texto.trim())}´, ´texto´ é ´string´.
+- Uma função com menos parâmetros também serve (´aoResponder={() => setAberto(false)}´), e uma que devolve alguma coisa também: o ´void´ diz que o componente não usa o retorno.
+- Uma função com o parâmetro de outro tipo não serve. Com ´function destacar(c: Comentario)´ no pai, ´aoResponder={destacar}´ dá ´Type '(c: Comentario) => void' is not assignable to type '(texto: string) => void'.´.
 - ´Function´ aceita qualquer função e deixa chamá-la com qualquer argumento, com retorno ´any´. E ela não entra num ´onClick´: ´Type 'Function' is not assignable to type 'MouseEventHandler<HTMLButtonElement>'.´.
 
 ### Os usos que não podem compilar
@@ -1563,9 +1578,24 @@ function mudarOrdem(e: ChangeEvent<HTMLSelectElement>) {
 }
 ´´´
 
-- ´setOrdem(e.target.value as Ordem)´ compila e não confere nada: um valor fora da lista entra no estado.
-- Confira contra a lista dos valores válidos. Com ´const ORDENS = ['recentes', 'antigas'] as const´ e ´type Ordem = (typeof ORDENS)[number]´, o par do módulo Tipos, interfaces e narrowing, ´ORDENS.find((o) => o === e.target.value)´ devolve ´Ordem | undefined´: só um valor da lista sai dali, e um ´if´ decide o que fazer quando não sai nenhum.
-- O ´ORDENS.includes(e.target.value)´ não compila, pela mesma pegadinha daquele módulo: o ´includes´ de uma lista de ´Ordem´ só aceita ´Ordem´. Um type guard, ´function ehOrdem(v: string): v is Ordem´, também resolve.
+´setOrdem(e.target.value as Ordem)´ compila e não confere nada: um valor fora da lista entra no estado. O que resolve é conferir o valor contra a lista dos válidos, com o par ´as const´ e tipo derivado do módulo Tipos, interfaces e narrowing, e um type guard:
+
+´´´tsx
+const ORDENS = ['recentes', 'antigas'] as const;
+type Ordem = (typeof ORDENS)[number];
+
+function ehOrdem(v: string): v is Ordem {
+  return ORDENS.some((o) => o === v);
+}
+
+function mudarOrdem(e: ChangeEvent<HTMLSelectElement>) {
+  if (ehOrdem(e.target.value)) setOrdem(e.target.value);
+}
+´´´
+
+- Dentro do ´if´, ´e.target.value´ é ´Ordem´. Um valor fora da lista não passa, e o estado fica como estava.
+- Um ´find´ na lista também estreita: ele devolve um item dela, que já tem o tipo dos itens, ou ´undefined´ quando não acha.
+- O ´ORDENS.includes(e.target.value)´ não compila, pela mesma pegadinha daquele módulo: o ´includes´ de uma lista de ´Ordem´ só aceita ´Ordem´.
 `,
       exercises: [
         { id: 'ts-03-l2-x1', type: 'exemplo', nivel: 1, stack: 'react',
@@ -1733,13 +1763,13 @@ export default function Marcadores() {
 
         { id: 'ts-03-l2-t1', type: 'tela', nivel: 2, stack: 'react', tipos: true,
           refs: [R.usandoTs('useState'), R.tipos('Non-null Assertion Operator (Postfix !)'), R.useState()],
-          prompt: c`O ´App´ desta tela começa sem tarefas: as sugestões acrescentam, os filtros escolhem o que aparece, e clicar no título de uma tarefa a escolhe. Os três estados foram criados sem tipo, e o tsc acusa o uso de cada um. Dê o tipo a eles:
+          prompt: c`O ´App´ desta tela começa sem tarefas: as sugestões acrescentam, os filtros escolhem o que aparece, clicar no título de uma tarefa a escolhe, e o Limpar feitas tira as concluídas da lista. Os três estados foram criados sem tipo, e o tsc acusa o uso de cada um. Dê o tipo a eles:
 
 - ´tarefas´ começa vazia e guarda ´Tarefa´s;
 - ´filtro´ só aceita os valores do tipo ´Filtro´, do ´tipos.ts´;
 - ´escolhidaId´ guarda o id da tarefa escolhida, ou ´null´ quando não há nenhuma.
 
-Depois, no lugar do comentário do fim, mostre os ´Detalhes´ da tarefa escolhida (o Fechar dele volta a não ter nenhuma); sem nenhuma escolhida, um parágrafo com "Escolha uma tarefa para ver os detalhes.".
+Depois, no lugar do comentário do fim, mostre os ´Detalhes´ da tarefa escolhida (o Fechar dele volta a não ter nenhuma); sem nenhuma escolhida, ou com a escolhida fora da lista, um parágrafo com "Escolha uma tarefa para ver os detalhes.".
 
 Os componentes prontos (´BarraDeFiltros´, ´Sugestoes´ e ´Detalhes´) já têm tipo, e não mudam. Nada de ´any´, nem de calar o tsc (´@ts-ignore´, ´@ts-expect-error´, ´!´).`,
           contexto: c`| Ação | Lista | Detalhes |
@@ -1750,12 +1780,13 @@ Os componentes prontos (´BarraDeFiltros´, ´Sugestoes´ e ´Detalhes´) já t�
 | Concluir em Alongar | as duas | Alongar, Status: feita |
 | Fechar | as duas | "Escolha uma tarefa para ver os detalhes." |
 | Feitas, Abertas, Todas | Alongar; Beber água; as duas | o mesmo parágrafo |
+| clique em Alongar, Limpar feitas | Beber água | "Escolha uma tarefa para ver os detalhes." |
 
-Os testes clicam com o ´userEvent´, leem a lista, os ´Detalhes´ (a região com o rótulo Detalhes) e o parágrafo, e conferem que o console ficou sem aviso. Eles também leem o ´App.tsx´, sem os comentários: um ´useState([])´, ´useState(null)´ ou ´useState('todas')´ sem tipo, e um ´any´, não passam.`,
+Os testes clicam com o ´userEvent´, leem a lista, os ´Detalhes´ (a região com o rótulo Detalhes) e o parágrafo, e conferem que o console ficou sem aviso. Eles também leem o ´App.tsx´, sem os comentários: um ´useState([])´, ´useState(null)´ ou ´useState('todas')´ sem tipo, um ´string´ no tipo de um estado e um ´any´ não passam.`,
           dicas: [
             'Os três erros do tsc vêm do valor inicial: um array vazio vira `never[]`, um `null` só aceita `null`, e um texto vira `string`. O tipo de cada estado vai entre `<` e `>`, logo depois do `useState`.',
             'O `Filtro` vem do `tipos.ts`, no mesmo `import type` da `Tarefa`. O estado que guarda um id ou nada leva os dois tipos, separados por `|`.',
-            'O `escolhida` do código é uma `Tarefa` ou `undefined` (é o que o `find` devolve). No lugar do comentário, use um ternário sobre ele: com uma tarefa, os `Detalhes`, com um `aoFechar` que volta o id a `null`; sem, o parágrafo.',
+            'O `escolhida` do código é uma `Tarefa` ou `undefined` (é o que o `find` devolve; o Limpar feitas pode tirar da lista a tarefa do id escolhido). No lugar do comentário, use um ternário sobre ele: com uma tarefa, os `Detalhes`, com um `aoFechar` que volta o id a `null`; sem, o parágrafo.',
           ],
           arquivos: projeto(
             { nome: 'App.tsx', starter: L2T1_APP_INICIO, solucao: L2T1_APP_FIM },
@@ -1817,12 +1848,26 @@ test('os filtros escolhem o que aparece', async () => {
   }
 });
 
+test('o Limpar feitas tira também a escolhida', async () => {
+  const b = linhaDe('Alongar') && linhaDe('Alongar').querySelector('button');
+  ok(b, 'não achei Alongar na lista');
+  await userEvent.click(b);
+  ok(detalhes() && texto(detalhes().querySelector('h2')) === 'Alongar', 'escolhi Alongar, e os Detalhes não mostraram Alongar');
+  ok(botao('Limpar feitas'), 'não achei o botão Limpar feitas');
+  await userEvent.click(botao('Limpar feitas'));
+  ok($('#root').childElementCount, vazia());
+  ok(titulos().join() === 'Beber água', 'depois do Limpar feitas, a lista mostra ' + (titulos().join(', ') || 'nada') + ', e o esperado é só Beber água');
+  ok(!detalhes(), 'o Limpar feitas tirou Alongar da lista, e os Detalhes continuam na página: o escolhida vem do find na lista, e sem a tarefa na lista ele é undefined. Mostre os Detalhes só quando o escolhida existir');
+  ok(pagina().includes(ESCOLHA), 'com a escolhida fora da lista, a página precisa dizer "' + ESCOLHA + '"');
+});
+
 test('o estado tem tipo, sem nada calado', () => {
   const app = fonte('App.tsx');
   const calado = ' Se o "Tipos (tsc)" não acusa nada, alguma linha está calada (um @ts-ignore, um @ts-expect-error, um as ou um any): tire o que cala, e dê o tipo ao estado';
   ok(!/useState\(\s*\[\s*\]\s*\)/.test(app), 'o App ainda tem useState([]) sem tipo: um array vazio sem tipo vira never[], e nenhuma tarefa cabe nele. Diga o tipo dos itens entre < e >.' + calado);
   ok(!/useState\(\s*null\s*\)/.test(app), 'o App ainda tem useState(null) sem tipo: o estado só aceita null, e um id não cabe nele. Diga os dois tipos que ele aceita.' + calado);
   ok(!/useState\(\s*(['"])todas\1\s*\)/.test(app), "o App ainda tem useState('todas') sem tipo: o filtro fica string, e aceita qualquer texto (um 'feitass' passaria). Use o tipo Filtro do tipos.ts." + calado);
+  ok(!/useState\s*<[^>]*\bstring\b/.test(app) && !/\bas\s+string\b/.test(app), "um estado do App tem string no tipo: o filtro como string aceita qualquer texto (um 'feitass' passaria), e o tsc acusa a BarraDeFiltros, que só aceita um Filtro. Use o tipo Filtro do tipos.ts no useState, e não um as Filtro ou um @ts-expect-error na BarraDeFiltros." + calado);
   ok(!/\bany\b/.test(app), 'o App usa any, que desliga a conferência: troque pelo tipo de verdade (Tarefa, Filtro, number)');
 });
 
@@ -1830,7 +1875,7 @@ test('sem aviso do React no console', () => {
   const aviso = avisoGeral();
   ok(!aviso, aviso);
 });`,
-          explain: c`Os três estados levam o tipo entre ´<>´: ´useState<Tarefa[]>([])´, ´useState<Filtro>('todas')´ e ´useState<number | null>(null)´. O ´escolhida´ do ´find´ é ´Tarefa | undefined´, e o ternário confere antes de entregar a tarefa aos ´Detalhes´: ´{escolhida ? <Detalhes tarefa={escolhida} aoFechar={() => setEscolhidaId(null)} /> : <p>…</p>}´. Um ´escolhida && …´ com o parágrafo à parte também passa, assim como ´useState<Tarefa['id'] | null>(null)´. Um ´<Detalhes tarefa={escolhida!} />´ compila e quebra a página logo na primeira renderização, porque ainda não há nenhuma escolhida.` },
+          explain: c`Os três estados levam o tipo entre ´<>´: ´useState<Tarefa[]>([])´, ´useState<Filtro>('todas')´ e ´useState<number | null>(null)´. O ´escolhida´ do ´find´ é ´Tarefa | undefined´, e o ternário confere antes de entregar a tarefa aos ´Detalhes´: ´{escolhida ? <Detalhes tarefa={escolhida} aoFechar={() => setEscolhidaId(null)} /> : <p>…</p>}´. Um ´escolhida && …´ com o parágrafo à parte também passa, assim como ´useState<Tarefa['id'] | null>(null)´. Um ´<Detalhes tarefa={escolhida!} />´ compila e quebra a página logo na primeira renderização, porque ainda não há nenhuma escolhida; conferindo só o id (´escolhidaId !== null´), ele quebra quando o Limpar feitas tira a escolhida da lista.` },
 
         { id: 'ts-03-l2-t2', type: 'tela', nivel: 3, stack: 'react', tipos: true,
           refs: [R.usandoTs('DOM Events'), R.select(), R.narrowing('Using type predicates')],
@@ -1911,9 +1956,13 @@ test('um valor fora da lista não vira status', async () => {
   const li = ultima();
   ok(li && tituloDe(li) === 'Ligar para a Ana', 'depois de Adicionar, a lista precisa terminar com Ligar para a Ana');
   const st = statusDe(li);
-  ok(st !== 'arquivada', 'o <select> entregou "arquivada", que não está em STATUS, e a tarefa entrou com ele: o e.target.value de um <select> é string, e um as Status (ou um @ts-ignore) só cala o tsc. Procure o valor na lista STATUS, e troque o status só quando ele estiver lá');
+  ok(st !== 'arquivada', 'o <select> entregou "arquivada", que não está em STATUS, e a tarefa entrou com ele: o e.target.value de um <select> é string, e um as Status, um any (num e: any ou num ChangeEvent<any>) ou um @ts-ignore só calam o tsc. Procure o valor na lista STATUS, e troque o status só quando ele estiver lá');
   ok(st !== undefined, 'com "arquivada" escolhida, a tarefa entrou sem status: o find não achou nada e devolveu undefined, e um ! depois dele só cala o tsc. Troque o status só quando o find achar um valor');
   ok(st === 'feita', 'com "arquivada" escolhida depois de feita, a tarefa entrou como ' + st + ': um valor fora da lista não muda o status, que continua o último válido (feita)');
+});
+
+test('o status sai da lista, sem as', () => {
+  ok(!/\bas\s+(?:Status\b|\(?\s*typeof\b)/.test(fonte('FormularioDeTarefa.tsx')), 'o FormularioDeTarefa usa um as para dizer que o valor é um Status: o as não confere nada, só cala o tsc. Deixe a conferência dar o tipo: o find em STATUS devolve um Status (ou undefined), e um type guard estreita o valor dentro do if');
 });
 
 test('sem aviso do React no console', () => {
@@ -2334,6 +2383,10 @@ test('o Tentar de novo sincroniza de novo', async () => {
   ok(texto(s).includes('Tudo sincronizado.'), 'o alerta de sucesso precisa dizer "Tudo sincronizado."');
   ok(css(s, 'background-color') === 'rgb(230, 244, 234)', 'o alerta de sucesso está sem a cor de sucesso: as classes dele são alerta e sucesso (saíram "' + s.className + '"). Confira o tipo que o App passa: com a union nas props, o tsc acusa um tipo que não existe');
   ok(!within(s).queryByRole('button'), 'o alerta de sucesso não tem botão: o Tentar de novo é só do erro');
+});
+
+test('o App passa só tipos que existem', () => {
+  ok(!/(['"])sucess\1/.test(fonte('App.tsx')), 'o App ainda passa tipo="sucess" ao Alerta. O tipo é "sucesso", e com a union nas props o tsc acusa essa grafia; a página não mostra a diferença, porque o Alerta trata como sucesso tudo o que não é erro. Se o "Tipos (tsc)" não acusa nada, alguma linha está calada (um @ts-expect-error ou um @ts-ignore): tire o que cala e conserte o tipo no App');
 });
 
 test('sem aviso do React no console', () => {
