@@ -217,6 +217,11 @@ const avisoDeKey = (onde) => {
 };
 const texto = (el) => el.textContent.replace(/\s+/g, ' ').trim();`;
 
+// Trecho dos testes das telas com dados.js ou avisos.js: os módulos locais que um arquivo importa, sem os comentários.
+// './dados' e './dados.js' dão os dois 'dados'. Só o App importa os dados e os avisos: os filhos recebem por props.
+const IMPORTADOS = c`// Os módulos locais que o arquivo importa (de './dados' ou './dados.js', 'dados'), fora dos comentários.
+const importados = (arquivo) => [...fonte(arquivo).matchAll(/['"]\.\/([\w-]+)(?:\.jsx?)?['"]/g)].map((m) => m[1]);`;
+
 // ── Lição 1, tela: o HTML colado vira JSX e componentes ──
 const HTML_COLADO = c`// A página antiga, colada do HTML como veio. Ela ainda não é JSX:
 // faça o App montar, e depois tire o cabeçalho para o Cabecalho.jsx.
@@ -386,7 +391,7 @@ export default defineModule({
     // ─────────────────────────────── Lição 1 ───────────────────────────────
     {
       id: 'react-01-l1', title: 'Componentes e JSX', minutes: 40,
-      refs: [R.componente(), R.importar(), R.jsx(), R.chaves(), R.strictMode()],
+      refs: [R.inicio(), R.componente(), R.importar(), R.jsx(), R.chaves(), R.strictMode()],
       theory: c`
 Até aqui, a página era HTML escrito à mão, e o JavaScript mexia nela depois. No React, a tela sai de funções: cada **componente** é uma função que devolve, em JSX, o pedaço da tela que ele desenha, e o React cuida do DOM.
 
@@ -404,7 +409,7 @@ export default function Rodape() {
 
 - O nome começa com maiúscula. No JSX, ´<footer>´ (minúscula) é uma tag do HTML, e ´<Rodape />´ (maiúscula) é o seu componente. Com ´<rodape />´, o React cria uma tag ´<rodape>´ vazia e avisa: ´The tag <rodape> is unrecognized in this browser. If you meant to render a React component, start its name with an uppercase letter.´
 - O JSX do ´return´ vai entre parênteses. Um ´return´ sozinho na linha devolve ´undefined´, e o componente não desenha nada, sem erro nenhum.
-- Uma tag sem nada dentro fecha com ´/>´, inclusive a de um componente: ´<Rodape />´.
+- Toda tag fecha. Uma tag sem nada dentro pode fechar nela mesma, com ´/>´, inclusive a de um componente: ´<Rodape />´ é o mesmo que ´<Rodape></Rodape>´. As tags do HTML que não têm fechamento, como ´<input>´, ´<img>´ e ´<br>´, no JSX precisam do ´/>´: ´<input />´.
 
 ### Um arquivo por componente
 
@@ -611,10 +616,10 @@ export default function App() {
   );
 }`,
           options: [
-            'Embrulhar as duas tags num Fragment, `<>` e `</>` (ou numa `<div>`): o componente devolve uma raiz só',
-            'Pôr um `;` depois do `</h1>`, para separar as duas tags',
-            'Escrever dois `return`, um para cada tag',
-            'Trocar os parênteses do `return` por chaves',
+            'Embrulhar as duas tags num Fragment, `<>` e `</>`, ou numa `<div>`',
+            'Pôr um `;` depois do `</h1>`, para o JSX separar as duas tags',
+            'Escrever dois `return`, um para cada tag, um depois do outro',
+            'Trocar os parênteses do `return` por chaves, que agrupam as tags',
           ],
           answer: 0,
           explain: c`Cada tag do JSX vira uma chamada de função, e um ´return´ devolve um valor só: duas tags irmãs soltas não formam uma expressão. O Fragment agrupa as duas sem deixar nada no HTML; uma ´<div>´ também resolve, mas acrescenta um elemento na página. O ´;´ dentro dos parênteses continua sendo erro de sintaxe, o segundo ´return´ nunca rodaria, e chaves depois do ´return´ abririam um objeto, que não aceita tags.` },
@@ -929,29 +934,29 @@ h1 { margin: 0 0 12px; font-size: 1.4rem; }
         { id: 'react-01-l2-q2', type: 'quiz', nivel: 2, lang: 'jsx',
           refs: [R.props('Passing JSX as children')],
           q: 'O que aparece na tela?',
-          code: c`function Cartao({ titulo }) {
+          code: c`function Receita({ nome }) {
   return (
-    <section>
-      <h2>{titulo}</h2>
-    </section>
+    <article>
+      <h3>{nome}</h3>
+    </article>
   );
 }
 
 export default function App() {
   return (
-    <Cartao titulo="Hoje">
-      <p>Comprar pão</p>
-    </Cartao>
+    <Receita nome="Bolo de cenoura">
+      <p>3 cenouras e 2 xícaras de farinha</p>
+    </Receita>
   );
 }`,
           options: [
-            'O título Hoje e, embaixo, Comprar pão: o conteúdo entre as tags entra no cartão sozinho',
-            'Só o título Hoje: o parágrafo chega na prop `children`, e o Cartao não a usa',
-            'Só Comprar pão: o conteúdo entre as tags toma o lugar do que o Cartao devolve',
-            'Nada: um componente com conteúdo entre as tags precisa receber `children`, senão a montagem falha',
+            'O nome Bolo de cenoura e, embaixo, os ingredientes: o que vem entre as tags entra sozinho',
+            'Só o nome Bolo de cenoura: o parágrafo chega na prop `children`, e a Receita não a usa',
+            'Só os ingredientes: o que vem entre as tags toma o lugar do que a Receita devolve',
+            'Nada: com algo entre as tags, a Receita precisa receber `children`, senão a montagem falha',
           ],
           answer: 1,
-          explain: c`O ´<p>´ entre ´<Cartao>´ e ´</Cartao>´ vira a prop ´children´, e só aparece onde o componente a puser. Este ´Cartao´ nem a desestrutura: o parágrafo some, sem erro e sem aviso. Para mostrar, ´function Cartao({ titulo, children })´ e ´{children}´ dentro do ´<section>´.` },
+          explain: c`O ´<p>´ entre ´<Receita>´ e ´</Receita>´ vira a prop ´children´, e só aparece onde o componente a puser. Esta ´Receita´ nem a desestrutura: o parágrafo some, sem erro e sem aviso. Para mostrar, ´function Receita({ nome, children })´ e ´{children}´ dentro do ´<article>´.` },
 
         { id: 'react-01-l2-g1', type: 'lacuna', nivel: 2, lang: 'jsx',
           refs: [R.props(), R.listas('Keeping list items in order with key')],
@@ -1025,7 +1030,7 @@ export default function Compras({ itens }) {
 
         { id: 'react-01-l2-t1', type: 'tela', nivel: 2, stack: 'react',
           refs: [R.props('Passing JSX as children'), R.props('Specifying a default value for a prop')],
-          prompt: c`O painel tem três cartões, e o ´Cartao´ ainda mostra sempre o mesmo título e nada dentro. O ´App.jsx´ já usa o cartão do jeito certo; escreva o ´Cartao.jsx´ para que ele:
+          prompt: c`O painel tem três cartões, e o ´Cartao´ ainda mostra sempre o mesmo título e nada dentro. O ´App.jsx´, somente leitura, já usa o cartão do jeito certo; escreva o ´Cartao.jsx´ para que ele:
 
 - mostre no ´<h2>´ o ´titulo´ que recebeu;
 - mostre, entre o título e o rodapé, o conteúdo escrito entre ´<Cartao>´ e ´</Cartao>´;
@@ -1065,7 +1070,7 @@ export default function Cartao() {
   );
 }
 ` },
-            { nome: 'App.jsx', starter: CARTAO_APP, solucao: CARTAO_APP },
+            pronto('App.jsx', CARTAO_APP),
           ),
           tests: c`${AVISOS}
 const cartao = (titulo) => screen.queryByRole('heading', { level: 2, name: titulo })?.closest('section') ?? null;
@@ -1108,12 +1113,12 @@ test('sem aviso do React no console: className', () => {
 
         { id: 'react-01-l2-t2', type: 'tela', nivel: 3, stack: 'react',
           refs: [R.props(), R.listas(), R.pensar(), R.importar()],
-          prompt: c`A tela de tarefas tem três componentes, cada um no seu arquivo, e nenhum recebe nada ainda. As tarefas estão no ´dados.js´, que o ´App´ já importa. Ligue as partes com props:
+          prompt: c`A tela de tarefas tem três componentes, cada um no seu arquivo, e nenhum recebe nada ainda. As tarefas estão no ´dados.js´, que o ´App´ já importa, e só ele: os outros recebem tudo por props. Ligue as partes com props:
 
 - o ´Cabecalho´ recebe ´titulo´ e ´total´, e mostra o título no ´<h1>´ e, num parágrafo, "N tarefas". O ´App´ passa ´titulo="Minhas tarefas"´ e o total da lista;
 - a ´ListaDeTarefas´ recebe ´tarefas´ e desenha, com ´map´, um ´ItemDeTarefa´ para cada uma, na ordem, com a ´key´ no ´id´;
 - o ´ItemDeTarefa´ recebe ´titulo´ e ´lista´ e mostra os dois. A ´lista´ tem o padrão "Sem lista", para a tarefa que não tem.`,
-          contexto: c`Os testes conferem a página: o ´<h1>´ Minhas tarefas e "4 tarefas" no ´<header>´; quatro ´<li>´ na ´<ul>´, cada um começando pelo título da tarefa, na ordem dos dados; e, no ´<span className="etiqueta">´ de cada item, a lista dele: Casa, Trabalho, Sem lista (Comprar pão) e Estudos. Eles também leem o console, onde o React avisa de uma ´key´ que falta ou se repete e de um ´class´ no lugar de ´className´: a página certa não deixa aviso. E, no código, conferem que o ´App´ usa ´<Cabecalho>´ e ´<ListaDeTarefas>´ e que a lista desenha cada tarefa com um ´<ItemDeTarefa>´.`,
+          contexto: c`Os testes conferem a página: o ´<h1>´ Minhas tarefas e "4 tarefas" no ´<header>´; quatro ´<li>´ na ´<ul>´, cada um começando pelo título da tarefa, na ordem dos dados; e, no ´<span className="etiqueta">´ de cada item, a lista dele: Casa, Trabalho, Sem lista (Comprar pão) e Estudos. Eles também leem o console, onde o React avisa de uma ´key´ que falta ou se repete e de um ´class´ no lugar de ´className´: a página certa não deixa aviso. E, no código, conferem que o ´App´ usa ´<Cabecalho>´ e ´<ListaDeTarefas>´, que a lista desenha cada tarefa com um ´<ItemDeTarefa>´ e que só o ´App´ importa o ´dados.js´.`,
           dicas: [
             'Siga os dados de cima para baixo: primeiro o que o `App` passa em cada tag, depois o que cada componente desestrutura e mostra. O total é uma propriedade do array de tarefas.',
             'Na `ListaDeTarefas`, o `map` vai entre chaves dentro da `<ul>` e devolve um `<ItemDeTarefa>` por tarefa. Se a lista sair vazia, confira se a arrow devolve o JSX: com chaves, ela precisa de `return`.',
@@ -1199,6 +1204,7 @@ export default function ListaDeTarefas({ tarefas }) {
             pronto('dados.js', LISTA_DADOS),
           ),
           tests: c`${AVISOS}
+${IMPORTADOS}
 const TAREFAS = [
   ['Pagar a conta de luz', 'Casa'],
   ['Responder o e-mail da Ana', 'Trabalho'],
@@ -1253,11 +1259,18 @@ test('cabeçalho, lista e item ficam cada um no seu componente', () => {
   ok(/<ItemDeTarefa\b/.test(listaJsx) && !/<li\b/.test(listaJsx), 'a ListaDeTarefas escreve os <li> ela mesma: cada tarefa vem de um <ItemDeTarefa … /> dentro do map');
 });
 
+test('só o App importa o dados.js: o resto chega por props', () => {
+  const recebe = { 'Cabecalho.jsx': 'o Cabecalho recebe o total na prop total', 'ListaDeTarefas.jsx': 'a ListaDeTarefas recebe a lista na prop tarefas', 'ItemDeTarefa.jsx': 'o ItemDeTarefa recebe titulo e lista' };
+  for (const [arquivo, como] of Object.entries(recebe)) {
+    ok(!importados(arquivo).includes('dados'), 'o ' + arquivo + ' importa o dados.js: só o App importa as tarefas, e elas descem por props (' + como + ', que o App passa)');
+  }
+});
+
 test('sem aviso do React no console: className', () => {
   const aviso = avisoDoHtml();
   ok(!aviso, aviso);
 });`,
-          explain: c`Os dados descem: o ´App´ passa ´titulo´ e ´total={tarefas.length}´ ao ´Cabecalho´ e a lista inteira à ´ListaDeTarefas´, que desenha um ´<ItemDeTarefa>´ por tarefa, com a ´key´ no elemento que o ´map´ devolve. O ´ItemDeTarefa´ só mostra o que recebeu, e o padrão de ´lista´ cobre o Comprar pão, que não tem o campo. Espalhar a tarefa, ´<ItemDeTarefa key={tarefa.id} {...tarefa} />´, também passa: o item recebe ´id´, ´titulo´ e ´lista´ como props. Sem a ´key´, ou com ela só no ´<li>´ de dentro do item, a tela aparece igual, e o React avisa no console; o teste lê esse aviso.` },
+          explain: c`Os dados descem: o ´App´ passa ´titulo´ e ´total={tarefas.length}´ ao ´Cabecalho´ e a lista inteira à ´ListaDeTarefas´, que desenha um ´<ItemDeTarefa>´ por tarefa, com a ´key´ no elemento que o ´map´ devolve. O ´ItemDeTarefa´ só mostra o que recebeu, e o padrão de ´lista´ cobre o Comprar pão, que não tem o campo. Espalhar a tarefa, ´<ItemDeTarefa key={tarefa.id} {...tarefa} />´, também passa: o item recebe ´id´, ´titulo´ e ´lista´ como props. Sem a ´key´, ou com ela só no ´<li>´ de dentro do item, a tela aparece igual, e o React avisa no console; o teste lê esse aviso. Um ´import { tarefas } from './dados'´ na ´ListaDeTarefas´ também desenharia a lista, mas pula as props, e ela só serviria para essa lista: o teste confere que só o ´App´ importa os dados.` },
       ],
     },
 
@@ -1539,9 +1552,9 @@ export default function CaixaDeEntrada({ mensagens }) {
           q: 'Um `console.log` no corpo do componente `ItemDeTarefa` aparece duas vezes para cada tarefa no console da prévia, e o de dentro do `onClick` aparece uma vez por clique. Por quê?',
           options: [
             'O React desenha cada componente duas vezes para comparar os resultados, e só escreve no DOM o que mudou',
-            'No desenvolvimento, o `StrictMode` do `main.jsx` chama a função de cada componente duas vezes, para pegar código que não é puro; os handlers de evento ele não repete',
-            'A lista tem uma `key` repetida, e o React desenha duas vezes os itens repetidos',
-            'O console da prévia mostra cada linha duas vezes; no navegador de verdade, ela aparece uma vez',
+            'No desenvolvimento, o `StrictMode` do `main.jsx` chama cada componente duas vezes; os handlers, não',
+            'A lista tem uma `key` repetida, e o React desenha de novo cada item que repete a `key` de um irmão',
+            'O console da prévia mostra cada linha duas vezes; no navegador de verdade, ela aparece uma vez só',
           ],
           answer: 1,
           explain: c`O ´<StrictMode>´ do ´main.jsx´ do Vite, só no desenvolvimento, chama duas vezes a função de cada componente: um componente puro devolve o mesmo JSX nas duas, e um que muda algo de fora enquanto desenha se denuncia. Os handlers de evento não precisam ser puros, e o React nunca os chama duas vezes. No build de produção, o corpo roda uma vez. Por isso nenhum teste da trilha conta quantas vezes um componente desenhou.` },
@@ -1555,7 +1568,7 @@ export default function CaixaDeEntrada({ mensagens }) {
 - o campo, a cada tecla, chama ´aoBuscar´ com o texto que está nele;
 - nada é avisado antes de um clique ou de uma tecla.
 
-O ´avisos.js´ faz o papel de uma biblioteca de avisos (os "toasts" dos apps): ´avisar(texto)´ mostra a mensagem num balão no canto da tela. Ele vem pronto porque mexe no DOM direto, fora do React.`,
+A ´BarraDeFiltros´ não importa o ´avisos.js´: ela só chama as funções que recebe. O ´avisos.js´ faz o papel de uma biblioteca de avisos (os "toasts" dos apps): ´avisar(texto)´ mostra a mensagem num balão no canto da tela. Ele vem pronto porque mexe no DOM direto, fora do React.`,
           contexto: c`| Ação | Aviso no balão |
 |---|---|
 | clique em Abertas | Filtro: abertas |
@@ -1563,7 +1576,7 @@ O ´avisos.js´ faz o papel de uma biblioteca de avisos (os "toasts" dos apps): 
 | clique em Todas | Filtro: todas |
 | digitar "pão" no campo | Busca: pão |
 
-Os testes leem o texto do balão (o ´.aviso´): vazio antes de qualquer ação, e o da tabela depois de cada uma, feita com o ´userEvent´. Eles também leem o console: um ´onclick´ com o nome do HTML faz o React avisar, e a página certa não deixa aviso.`,
+Os testes leem o texto do balão (o ´.aviso´): vazio antes de qualquer ação, e o da tabela depois de cada uma, feita com o ´userEvent´. Eles também leem o console: um ´onclick´ com o nome do HTML faz o React avisar, e a página certa não deixa aviso. E, no código, conferem que a ´BarraDeFiltros´ não importa o ´avisos.js´.`,
           dicas: [
             'No App, cada função vai para a barra como qualquer outra prop: entre chaves e sem parênteses (com eles, você passaria o que ela devolve). Na BarraDeFiltros, receba as duas na desestruturação.',
             'O `onClick` recebe uma função, que o React chama no clique. Como cada botão precisa mandar o nome do seu filtro, a função dele é uma arrow sem parâmetros que chama a `aoEscolher` com esse nome.',
@@ -1623,6 +1636,7 @@ export default function App() {
             pronto('avisos.js', AVISOS_JS),
           ),
           tests: c`${AVISOS}
+${IMPORTADOS}
 const aviso = () => ($('.aviso')?.textContent ?? '').trim();
 const botao = (nome) => screen.queryByRole('button', { name: nome });
 const campo = () => screen.queryByRole('searchbox', { name: 'Buscar tarefas' });
@@ -1654,21 +1668,27 @@ test('a busca avisa o texto a cada tecla', async () => {
   ok(depois === 'Busca: pão', 'depois de digitar "pão", o aviso é "' + depois + '": a cada tecla, a aoBuscar recebe o texto inteiro do campo (e.target.value)');
 });
 
+test('a barra só chama as funções que recebe do App', () => {
+  ok(!importados('BarraDeFiltros.jsx').includes('avisos'), 'a BarraDeFiltros importa o avisos.js: quem avisa é o App. A barra só chama as funções que recebe nas props aoEscolher e aoBuscar, e o App passa escolherFiltro e buscar');
+});
+
 test('sem aviso do React no console: onClick e onChange', () => {
   const aviso = avisoDoHtml();
   ok(!aviso, aviso);
 });`,
-          explain: c`O ´App´ passa as duas funções como props, sem chamá-las, e a ´BarraDeFiltros´ as recebe na desestruturação. Cada botão tem a sua arrow, que só chama ´aoEscolher´ no clique e manda o nome do filtro; o campo passa ´e.target.value´ a cada tecla. Uma lista de filtros com ´map´ (´[['Todas', 'todas'], …].map(([rotulo, valor]) => <button key={valor} onClick={() => aoEscolher(valor)}>{rotulo}</button>)´) também passa, assim como ´onInput´ no lugar de ´onChange´. Com ´onClick={aoEscolher('abertas')}´, o aviso aparece antes de qualquer clique; com ´onChange={aoBuscar}´, a função recebe o evento, e o aviso sai "Busca: [object Object]".` },
+          explain: c`O ´App´ passa as duas funções como props, sem chamá-las, e a ´BarraDeFiltros´ as recebe na desestruturação: ela não sabe o que cada ação faz, e por isso não importa o ´avisos.js´. Cada botão tem a sua arrow, que só chama ´aoEscolher´ no clique e manda o nome do filtro; o campo passa ´e.target.value´ a cada tecla. Uma lista de filtros com ´map´ (´[['Todas', 'todas'], …].map(([rotulo, valor]) => <button key={valor} onClick={() => aoEscolher(valor)}>{rotulo}</button>)´) também passa, assim como ´onInput´ no lugar de ´onChange´. Com ´onClick={aoEscolher('abertas')}´, o aviso aparece antes de qualquer clique; com ´onChange={aoBuscar}´, a função recebe o evento, e o aviso sai "Busca: [object Object]".` },
 
         { id: 'react-01-l3-t2', type: 'tela', nivel: 3, stack: 'react',
           refs: [R.condicional(), R.eventos('Passing event handlers as props'), R.listas(), R.props()],
           prompt: c`A tela de tarefas mostra uma lista só, com todas as tarefas, sem diferença entre as feitas e as abertas. As tarefas vêm do ´dados.js´, pronto. Faça a tela separar, marcar e agir:
 
 - no ´App.jsx´, três listas no lugar da de agora: "Para fazer" (as tarefas que não estão feitas), "Feitas" e "Atrasadas" (as que têm ´atrasada: true´; com estes dados, nenhuma). Cada uma recebe o critério numa prop ´filtro´: uma função que recebe uma tarefa e devolve ´true´ para as que entram;
-- a ´ListaDeTarefas´ mostra só as tarefas que passam no ´filtro´. Quando nenhuma passa, ela mostra só o título e o parágrafo "Nenhuma tarefa aqui.", sem a ´<ul>´;
+- a ´ListaDeTarefas´ mostra só as tarefas que passam no ´filtro´. Quando nenhuma passa, ela devolve o mesmo ´<section className="cartao">´ só com o título e o parágrafo "Nenhuma tarefa aqui.", sem a ´<ul>´;
 - o ´<li>´ de uma tarefa feita leva a classe ´feita´ além de ´tarefa´ (o ´index.css´ risca);
 - com comentários, o item mostra "N comentários" num ´<span className="comentarios">´. Sem nenhum, não mostra nada, nem um 0;
-- as tarefas abertas têm um botão Concluir, que chama a ´concluir´ do ´App´ com a tarefa. Ela chega ao item numa prop ´aoConcluir´, passando pela lista. As feitas não têm o botão.`,
+- as tarefas abertas têm um botão Concluir, que chama a ´concluir´ do ´App´ com a tarefa. Ela chega ao item numa prop ´aoConcluir´, passando pela lista. As feitas não têm o botão.
+
+Só o ´App´ importa o ´dados.js´ e o ´avisos.js´: a lista e o item recebem tudo por props.`,
           contexto: c`| Tarefa | Feita | Comentários | Aparece em |
 |---|---|---|---|
 | Pagar a conta de luz | não | 2 | Para fazer, com "2 comentários" e Concluir |
@@ -1677,7 +1697,7 @@ test('sem aviso do React no console: onClick e onChange', () => {
 | Responder o e-mail da Ana | sim | 3 | Feitas, riscada, com "3 comentários" |
 | Estudar eventos | não | 4 | Para fazer, com "4 comentários" e Concluir |
 
-Os testes acham cada lista pelo ´<h2>´ dentro do ´<section>´ e cada tarefa pelo começo do texto do ´<li>´. As feitas precisam estar riscadas (o ´text-decoration-line´ calculado), e nenhuma aberta. Antes de qualquer clique, o balão de aviso fica vazio; o clique no Concluir de Marcar o dentista mostra "Concluída: Marcar o dentista". Eles também leem o console: um ´class´ no lugar de ´className´ ou uma lista sem ´key´ fazem o React avisar, e a página certa não deixa aviso.`,
+Os testes acham cada lista pelo ´<h2>´ dentro do ´<section>´ e cada tarefa pelo começo do texto do ´<li>´. As feitas precisam estar riscadas (o ´text-decoration-line´ calculado), e nenhuma aberta. Antes de qualquer clique, o balão de aviso fica vazio; o clique no Concluir de Marcar o dentista mostra "Concluída: Marcar o dentista". Eles também leem o console: um ´class´ no lugar de ´className´ ou uma lista sem ´key´ fazem o React avisar, e a página certa não deixa aviso. E, no código, conferem que a lista e o item não importam o ´dados.js´ nem o ´avisos.js´.`,
           dicas: [
             'Comece pelo App: três `<ListaDeTarefas>`, cada uma com o seu `titulo` e o seu `filtro`, uma arrow que recebe a tarefa e devolve a condição. Depois, na lista, o `map` passa a andar só pelas tarefas que passam no filtro.',
             'Na lista, guarde as tarefas que passam numa `const`, antes do `return`; se ela estiver vazia, devolva logo o outro JSX, com o título e o aviso. No item, a classe sai de um ternário com `tarefa.feita`, e cada parte que só às vezes aparece (o número, o botão) é um `&&` com uma condição que dá `true` ou `false`.',
@@ -1810,12 +1830,14 @@ export default function ListaDeTarefas({ titulo, tarefas, filtro, aoConcluir }) 
             pronto('avisos.js', AVISOS_JS),
           ),
           tests: c`${AVISOS}
+${IMPORTADOS}
 const aviso = () => ($('.aviso')?.textContent ?? '').trim();
 const ABERTAS = ['Pagar a conta de luz', 'Marcar o dentista', 'Estudar eventos'];
 const FEITAS = ['Comprar pão', 'Responder o e-mail da Ana'];
 const COMENTARIOS = { 'Pagar a conta de luz': 2, 'Comprar pão': 0, 'Marcar o dentista': 0, 'Responder o e-mail da Ana': 3, 'Estudar eventos': 4 };
 const TITULOS = Object.keys(COMENTARIOS);
-const secao = (titulo) => screen.queryByRole('heading', { level: 2, name: titulo })?.closest('section') ?? null;
+const tituloDe = (titulo) => screen.queryByRole('heading', { level: 2, name: titulo });
+const secao = (titulo) => tituloDe(titulo)?.closest('section') ?? null;
 const itemDe = (titulo) => $$('#root li').find((li) => texto(li).startsWith(titulo)) ?? null;
 const titulosEm = (sec) => [...sec.querySelectorAll('li')].map((li) => TITULOS.find((t) => texto(li).startsWith(t)) ?? texto(li));
 
@@ -1823,6 +1845,7 @@ test('as abertas em "Para fazer" e as feitas em "Feitas"', () => {
   ok($('#root').childElementCount, 'a página ficou vazia: confira em "Erros" o que o React avisou');
   for (const [titulo, esperadas] of [['Para fazer', ABERTAS], ['Feitas', FEITAS]]) {
     const sec = secao(titulo);
+    ok(sec || !tituloDe(titulo), 'a lista ' + titulo + ' perdeu o <section className="cartao">: a ListaDeTarefas devolve o <h2> e a <ul> dentro dele');
     ok(sec, 'não achei a lista ' + titulo + ': no App, uma <ListaDeTarefas titulo="' + titulo + '" … />');
     const vistas = titulosEm(sec);
     ok(vistas.length < TITULOS.length, 'a lista ' + titulo + ' mostra todas as tarefas: a ListaDeTarefas recebe o filtro e desenha só as tarefas para as quais ele devolve true');
@@ -1832,6 +1855,7 @@ test('as abertas em "Para fazer" e as feitas em "Feitas"', () => {
 
 test('uma lista sem tarefas mostra só o aviso', () => {
   const sec = secao('Atrasadas');
+  ok(sec || !tituloDe('Atrasadas'), 'a lista Atrasadas, vazia, perdeu o <section className="cartao">: sem tarefas, a ListaDeTarefas devolve o mesmo <section>, só com o <h2> e o parágrafo "Nenhuma tarefa aqui."');
   ok(sec, 'não achei a lista Atrasadas: no App, uma <ListaDeTarefas titulo="Atrasadas" … /> com o filtro das que têm atrasada: true');
   ok(!sec.querySelector('li'), 'a lista Atrasadas mostra tarefas, e nenhuma tem atrasada: true: o filtro dela devolve tarefa.atrasada');
   ok(texto(sec).includes('Nenhuma tarefa aqui.'), 'a lista Atrasadas, vazia, precisa mostrar "Nenhuma tarefa aqui.": antes do return, confira se alguma tarefa passou no filtro');
@@ -1849,6 +1873,7 @@ test('as feitas aparecem riscadas, e as abertas não', () => {
     const riscada = css(li, 'text-decoration-line').includes('line-through');
     if (FEITAS.includes(t)) ok(riscada, 'a tarefa feita ' + t + ' não está riscada: o <li> dela leva a classe feita além de tarefa, escolhida com tarefa.feita');
     else ok(!riscada, 'a tarefa aberta ' + t + ' está riscada: só as feitas levam a classe feita');
+    ok(li.classList.contains('tarefa'), 'o <li> de ' + t + ' perdeu a classe tarefa (ele tem "' + li.className + '"): a feita leva as duas, "tarefa feita", e a aberta, só "tarefa"');
   }
 });
 
@@ -1879,8 +1904,16 @@ test('Concluir só nas abertas, e o clique avisa o App', async () => {
   await userEvent.click(within(itemDe('Marcar o dentista')).getByRole('button', { name: 'Concluir' }));
   const a = aviso();
   ok(a !== '', 'o clique em Concluir não avisou nada: o App passa concluir a cada lista (na prop aoConcluir), a lista repassa a cada ItemDeTarefa, e o onClick do botão chama aoConcluir com a tarefa');
-  ok(a !== 'Concluída: undefined', 'o aviso saiu "Concluída: undefined": a concluir do App recebeu o evento do clique, e não a tarefa. Dê ao onClick uma arrow que chama aoConcluir(tarefa)');
+  ok(a !== 'Concluída: undefined', 'o aviso saiu "Concluída: undefined": a concluir do App recebeu outra coisa no lugar da tarefa (o evento do clique, ou só o título). Dê ao onClick uma arrow que chama aoConcluir(tarefa), com a tarefa inteira');
   ok(a === 'Concluída: Marcar o dentista', 'depois do clique no Concluir de Marcar o dentista, o aviso é "' + a + '"');
+});
+
+test('só o App importa os dados e os avisos: a lista e o item recebem por props', () => {
+  for (const arquivo of ['ListaDeTarefas.jsx', 'ItemDeTarefa.jsx']) {
+    const de = importados(arquivo);
+    ok(!de.includes('avisos'), 'o ' + arquivo + ' importa o avisos.js: quem avisa é a concluir do App. Ela desce na prop aoConcluir, do App à lista e da lista ao item, e o botão só a chama');
+    ok(!de.includes('dados'), 'o ' + arquivo + ' importa o dados.js: só o App importa as tarefas, e elas descem por props (a lista recebe tarefas, e o item, a tarefa dele)');
+  }
 });
 
 test('sem aviso do React no console: className e uma key em cada item', () => {
@@ -1889,14 +1922,14 @@ test('sem aviso do React no console: className e uma key em cada item', () => {
   const key = avisoDeKey('A key vai no <ItemDeTarefa> de dentro do map, com o id da tarefa: key={tarefa.id}');
   ok(!key, key);
 });`,
-          explain: c`Cada ´ListaDeTarefas´ recebe o mesmo array e um critério diferente, e desenha ´tarefas.filter(filtro)´; com o resultado vazio, o ´if´ antes do ´return´ devolve só o título e o aviso. No item, o ternário escolhe a classe, ´tarefa.comentarios > 0 && …´ nunca deixa um ´0´ solto, e ´!tarefa.feita && …´ mostra o botão só nas abertas. A ´concluir´ desce do ´App´ à lista e da lista ao item, e o botão a chama numa arrow, com a tarefa. Um ternário no JSX da lista (´{visiveis.length === 0 ? <p>…</p> : <ul>…</ul>}´) também passa, assim como a classe numa template string. Com ´{tarefa.comentarios && …}´, Comprar pão e Marcar o dentista mostram um ´0´; com ´onClick={aoConcluir(tarefa)}´, o balão mostra um aviso antes de qualquer clique.` },
+          explain: c`Cada ´ListaDeTarefas´ recebe o mesmo array e um critério diferente, e desenha ´tarefas.filter(filtro)´; com o resultado vazio, o ´if´ antes do ´return´ devolve o mesmo ´<section>´, só com o título e o aviso. No item, o ternário escolhe a classe, ´tarefa.comentarios > 0 && …´ nunca deixa um ´0´ solto, e ´!tarefa.feita && …´ mostra o botão só nas abertas. A ´concluir´ desce do ´App´ à lista e da lista ao item, e o botão a chama numa arrow, com a tarefa. Um ternário no JSX da lista (´{visiveis.length === 0 ? <p>…</p> : <ul>…</ul>}´) também passa, assim como a classe numa template string. Com ´{tarefa.comentarios && …}´, Comprar pão e Marcar o dentista mostram um ´0´; com ´onClick={aoConcluir(tarefa)}´, o balão mostra um aviso antes de qualquer clique.` },
       ],
     },
 
     // ─────────────────────────────── Lição 4 (opcional) ───────────────────────────────
     {
       id: 'react-01-l4', opcional: true, title: 'Criar o projeto com Vite', minutes: 15,
-      refs: [R.doZero(), R.instalacao(), R.createRoot()],
+      refs: [R.doZero(), R.instalacao(), R.createRoot(), R.ferramentas()],
       theory: c`
 As telas deste módulo imitam um projeto criado com o Vite, a ferramenta que a documentação do React indica para começar um app sem framework. O Create React App, que muitos tutoriais antigos usam, foi descontinuado pelo time do React. Para o projeto do módulo, você cria o seu.
 
@@ -1913,6 +1946,7 @@ npm run dev
 - ´react´ é o template em JavaScript; ´react-ts´ é o mesmo em TypeScript. O TypeScript com React é o assunto do módulo Tipando props e eventos.
 - O Vite 8 pede o Node 20.19 ou o 22.12 em diante.
 - ´npm run dev´ sobe o servidor de desenvolvimento em ´http://localhost:5173´. Ao salvar um arquivo, a página se atualiza sozinha.
+- Com a extensão React Developer Tools (para Chrome, Firefox e Edge), o DevTools do navegador ganha a aba Components, que mostra a árvore de componentes da página e as props de cada um.
 
 ### O que vem na pasta
 

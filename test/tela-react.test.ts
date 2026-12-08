@@ -209,6 +209,34 @@ test('o bloco com os arquivos sai da página', () => ok(!document.getElementById
   ok(passaram(r), JSON.stringify(r));
 });
 
+// O fonte() lê o arquivo como JavaScript. No texto do JSX, o // de uma URL (depois de :) e o apóstrofo colado numa
+// letra (d'água) não abrem comentário nem texto entre aspas: o resto da linha continua lá, e o comentário sai.
+test('fonte(): no texto do JSX, a URL e o apóstrofo não confundem os comentários', comNavegador, async () => {
+  const r = await rodar(projeto(`export default function App() {
+  const fim = 'ok'; // este sai
+  return (
+    <main>
+      <p>Ajuda: https://react.dev</p><p>depois da URL</p>
+      <p>Copo d'água {/* este também */}</p>
+      <p title="d'água">{fim}</p>
+    </main>
+  );
+}
+`), `
+test('URL no texto', () => ok(fonte('App.jsx').includes('<p>Ajuda: https://react.dev</p><p>depois da URL</p>'), fonte('App.jsx')));
+test('apóstrofo no texto', () => {
+  const f = fonte('App.jsx');
+  ok(f.includes("<p>Copo d'água { }</p>") && !f.includes('este também'), f);
+});
+test('o resto continua como JavaScript', () => {
+  const f = fonte('App.jsx');
+  ok(f.includes("const fim = 'ok'; \\n") && !f.includes('este sai'), f);
+  ok(f.includes('<p title="d\\'água">{fim}</p>'), f);
+});
+`);
+  ok(passaram(r), JSON.stringify(r));
+});
+
 // Review Focus 2: o componente que lança ao renderizar não trava a página: o erro vai para "Erros" e os testes rodam
 // (e falham, porque a tela ficou vazia). Num clique, o mesmo: o teste segue e o erro aparece.
 test('Review Focus 2: erro ao renderizar vai para o stderr, sem travar a página', comNavegador, async () => {
