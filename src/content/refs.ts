@@ -12,6 +12,8 @@ export const learn = (caminho: string, titulo: string): Atalho => (busca) => ({ 
 export const express = (caminho: string, titulo: string): Atalho => (busca) => ({ t: `Express 5 · ${titulo}`, u: `https://expressjs.com/${caminho}`, busca });
 /** O handbook do TypeScript: `tsdoc('2/narrowing.html', 'Narrowing')`. */
 export const tsdoc = (caminho: string, titulo: string): Atalho => (busca) => ({ t: `TypeScript · ${titulo}`, u: `https://www.typescriptlang.org/docs/handbook/${caminho}`, busca });
+/** A documentação do React: `reactdoc('learn/rendering-lists', 'Rendering Lists')`. */
+export const reactdoc = (caminho: string, titulo: string): Atalho => (busca) => ({ t: `React · ${titulo}`, u: `https://react.dev/${caminho}`, busca });
 
 export const R = {
   process: node('process', 'process'), util: node('util', 'util'), modules: node('modules', 'Módulos CommonJS'), esm: node('esm', 'Módulos ESM'),

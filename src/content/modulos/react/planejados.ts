@@ -4,19 +4,6 @@ import { planejados } from '../../helpers.ts';
 import type { PlannedModule } from '../../schema.ts';
 const planned: Omit<PlannedModule, 'tecnologia' | 'planned'>[] = [
   {
-    id: 'react-01', num: 1, title: 'Componentes, props e eventos',
-    summary: 'Quebrar a tela em componentes e passar dados e ações de um para o outro.',
-    topics: [
-      'Componente como função que devolve JSX, com um arquivo por componente',
-      'Props para dados e ´children´ para conteúdo aninhado',
-      'Eventos: ´onClick´, ´onChange´ e funções passadas como prop',
-      'Renderização condicional com ´&&´, ternário e retorno antecipado',
-      'Compor componentes: ´Lista´, ´Item´ e ´Cabecalho´ numa tela',
-      'Criar o projeto com Vite e a estrutura de pastas',
-    ],
-    project: { title: 'Tela do app de tarefas em React', brief: 'Monte a tela do app de tarefas como componentes (´Cabecalho´, ´ListaDeTarefas´, ´ItemDeTarefa´) recebendo tudo por props, com um botão que dispara uma ação passada pelo pai.' },
-  },
-  {
     id: 'react-02', num: 2, title: 'Estado, listas e formulários',
     summary: 'Fazer a tela reagir: estado local, listas com key e formulários controlados.',
     topics: [
