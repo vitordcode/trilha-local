@@ -616,7 +616,7 @@ export default function App() {
   );
 }`,
           options: [
-            'Embrulhar as duas tags num Fragment, `<>` e `</>`, ou numa `<div>`',
+            'Embrulhar as duas num Fragment, `<>` e `</>`, ou numa `<div>`',
             'Pôr um `;` depois do `</h1>`, para o JSX separar as duas tags',
             'Escrever dois `return`, um para cada tag, um depois do outro',
             'Trocar os parênteses do `return` por chaves, que agrupam as tags',
