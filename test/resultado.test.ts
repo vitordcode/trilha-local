@@ -37,7 +37,8 @@ test('textoDoFatal: o prefixo "Seu código não rodou:" só no fatal do aluno', 
     'O TypeScript (tsc) não está instalado: rode npm install na pasta da trilha.',
     'Tempo esgotado (10 s) na conferência de tipos: o tsc não terminou. Tente de novo.',
     'Tempo esgotado (10 s) na montagem do CSS: o Tailwind não terminou. Tente de novo.',
-    'Não consegui montar o projeto no servidor local (HTTP 500). Ele está rodando? Se a trilha acabou de ser atualizada, pare o npm run dev e rode de novo.',
+    'Não consegui montar o projeto (Erro interno): o servidor local falhou ao montar; veja o terminal onde ele roda.',
+    'A montagem parou de repente; isso costuma acontecer com código aninhado demais (milhares de níveis de tags, parênteses ou operações). Simplifique o trecho e rode de novo.',
     'Não consegui falar com o servidor local (Failed to fetch). Ele está rodando?',
   ]) eq(textoDoFatal({ fatal, infra: true, logs: [] }), fatal);
   eq(textoDoFatal({ results: [], logs: [] }), undefined);

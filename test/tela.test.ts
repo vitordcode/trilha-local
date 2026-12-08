@@ -136,6 +136,34 @@ test('caso que nunca resolve falha em 4 s', comNavegador, async () => {
   eq(r.results?.[1], { name: 'segue', pass: true });
 });
 
+// Um emHover que passa do limite do caso: o finally dele só roda depois, já no meio do caso seguinte. O harness desfaz
+// a simulação no fim do caso, e o finally atrasado não desfaz a simulação do caso seguinte. O limite do primeiro caso
+// cai de 4 s para 200 ms: o harness pede o timer dele ao setTimeout global, na hora.
+test('emHover que passa do limite do caso: o caso seguinte começa sem hover, e o finally atrasado não mexe no hover dele', comNavegador, async () => {
+  const pagina = '<style>button { background: rgb(0, 0, 255) } button:hover { background: rgb(255, 0, 0) }</style><button>Ok</button>';
+  const r = await rodar([html(pagina)], `
+    const setTimeoutOriginal = setTimeout;
+    let encurtar = true;
+    globalThis.setTimeout = (f, ms, ...args) => {
+      if (ms === 4000 && encurtar) { encurtar = false; ms = 200; }
+      return setTimeoutOriginal(f, ms, ...args);
+    };
+    const b = () => $('button');
+    const fundo = () => css(b(), 'background-color');
+    test('lento', () => emHover(b(), () => sleep(500)));
+    test('outro emHover, vivo quando o finally do lento roda', () => emHover(b(), async () => { await sleep(600); eq(fundo(), 'rgb(255, 0, 0)'); }));
+    test('semHover', () => semHover(() => eq(fundo(), 'rgb(0, 0, 255)')));
+    test('css() sem nada', () => eq(fundo(), 'rgb(0, 0, 255)'));
+    test('nenhuma marca', () => eq($$('[data-trilha-hover]').length, 0));
+  `);
+  eq(r.results?.[0]?.pass, false, JSON.stringify(r));
+  ok(r.results?.[0]?.error?.includes('passou de 4 s'), JSON.stringify(r));
+  eq(r.results?.slice(1).map((c) => [c.name, c.pass, c.error]), [
+    ['outro emHover, vivo quando o finally do lento roda', true, undefined],
+    ['semHover', true, undefined], ['css() sem nada', true, undefined], ['nenhuma marca', true, undefined],
+  ]);
+});
+
 test('console.log vai para logs', comNavegador, async () => {
   const r = await rodar([html('<p>oi</p>'), { nome: 'app.js', codigo: "console.log('carregou', 1, { a: 2 });\nconsole.error('ops');" }], `
     test('loga', () => { console.info('no teste'); console.log($('p')); });
@@ -152,6 +180,25 @@ test('console com %s, %d, %o e %c: os argumentos entram no texto', comNavegador,
   }], `test('nada', () => {});`);
   eq(r.logs, ['Ana tem 30 anos e 2 gatos sobra', '{"a":1} e [2]', 'estilo', '100% certo x', 'só um %s fica']);
   eq(r.stderr, 'Faltou a key.');
+});
+
+// O console do aluno nunca quebra por causa do formato da trilha: o Symbol no %d, o valueOf que lança, o objeto sem
+// toString e que se referencia, o Proxy que lança em tudo. O código segue depois de cada linha. (O '%s' de um objeto
+// sem toString lança no próprio console do Chromium, como num navegador sem a trilha: esse fica como está.)
+test('console com valores que não viram texto nem número: uma linha sem erro, e o código segue', comNavegador, async () => {
+  const r = await rodar([html('<p>oi</p>'), {
+    nome: 'app.js',
+    codigo: [
+      "console.log('%d %i %f', Symbol('s'), Symbol('t'), Symbol('u'));",
+      "console.log('%d', { valueOf() { throw new Error('v'); } });",
+      'const o = Object.create(null);\no.o = o;',
+      'console.log(o, o);',
+      "const lanca = () => { throw new Error('p'); };",
+      'console.log(new Proxy({}, { get: lanca, getPrototypeOf: lanca, ownKeys: lanca, has: lanca }));',
+      "console.log('depois');",
+    ].join('\n'),
+  }], `test('nada', () => {});`);
+  eq([r.logs, r.stderr], [['NaN NaN NaN', 'NaN', '[object Object] [object Object]', '[valor que não dá para mostrar]', 'depois'], undefined]);
 });
 
 test('erro da Testing Library vem curto, sem o DOM da página', comNavegador, async () => {
@@ -533,6 +580,7 @@ const servidor = createServer(async (req, res) => {
   const { pathname } = new URL(req.url ?? '/', 'http://127.0.0.1');
   const arquivo = pathname.startsWith('/sandbox/') ? await arquivoSandbox(pathname.slice('/sandbox/'.length)) : null;
   if (arquivo) res.writeHead(200, { 'content-type': arquivo.tipo }).end(arquivo.corpo);
+  else if (pathname.startsWith('/sandbox/')) res.writeHead(404).end();
   else res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end('<!doctype html><body></body>');
 });
 let navHost: Browser | undefined;
@@ -796,6 +844,23 @@ describe('host.ts e o aviso de pronto', { ...comNavegador, concurrency: true }, 
       return { logs, travou };
     }));
     eq(r, { logs: [{ nivel: 'log', texto: 'oi' }], travou: false });
+  });
+
+  // Na prévia de uma tela React, o React de /sandbox/vendor/ que não chega (404): uma linha em português no console.
+  test('mostrarPrevia de uma tela React sem o React (404 no vendor): uma linha em português no console', async () => {
+    const r = await comPagina((page) => page.evaluate(() => new Promise<unknown[]>((resolve) => {
+      const { mostrarPrevia } = (globalThis as unknown as { __host: typeof Host }).__host;
+      document.body.innerHTML = '<iframe sandbox="allow-scripts allow-forms"></iframe>';
+      const logs: unknown[] = [];
+      const fim = setTimeout(() => resolve(logs), 3000);
+      const mapa = { react: '/sandbox/vendor/nao-existe.js' };
+      mostrarPrevia(document.querySelector('iframe')!, [{ nome: 'index.html', codigo: '<div id="root"></div>' }, { nome: 'montagem.js', codigo: "import { createElement } from 'react';\nconsole.log(typeof createElement);" }], (l) => {
+        logs.push(l);
+        clearTimeout(fim);
+        setTimeout(() => resolve(logs), 300); // e mais nada depois dela
+      }, undefined, mapa);
+    })));
+    eq(r, [{ nivel: 'erro', texto: 'O React da trilha não carregou (o servidor local não entregou os arquivos dele): reinicie o servidor e atualize a página.' }]);
   });
 
   test('mostrarPrevia desligada não avisa nada', async () => {

@@ -5,6 +5,7 @@
 // React montam antes, neste processo (construirTela).
 // Uso: npm run verificar                          (tudo)
 //      npm run verificar -- m03                   (só um módulo)
+//      npm run verificar -- m03 m04               (só esses módulos)
 //      npm run verificar -- --sem-navegador       (pula as telas, sem abrir o Chromium)
 import { execFile } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -66,7 +67,8 @@ if (errada) {
   process.exit(1);
 }
 const semNavegador = opcoes.includes(SEM_NAVEGADOR);
-const only = args.find((a) => !a.startsWith('--'));
+const ids = args.filter((a) => !a.startsWith('--'));
+const only = ids.length ? ids : undefined;
 
 // O Chromium abre no primeiro runTela; sem ele instalado, o verificador para com o aviso.
 class SemChromium extends Error {}
@@ -81,9 +83,11 @@ async function runTela(i: Parameters<VerifyCtx['runTela']>[0]) {
 // buildTela: a montagem das telas React direto, sem o servidor (o /api/tela/build chama a mesma função)
 const ctx: VerifyCtx = { runChallenge, runScript, checkSyntax, checkTypes: (code, files) => checkTypes({ code, files }), runTela, buildTela: construirTela };
 
-if (only !== undefined && !idsDoModulo(CONTEUDO, only)) {
+const faltam = ids.filter((id) => !idsDoModulo(CONTEUDO, id));
+if (faltam.length) {
   const escritos = CONTEUDO.modulos.filter((m) => !m.planned).map((m) => m.id);
-  console.error(`O módulo ${only} não existe. Use o id de um módulo, como ${escritos[0] ?? 'm00'} (escritos: ${escritos.join(', ')}).`);
+  const quais = faltam.length === 1 ? `O módulo ${faltam[0]} não existe` : `Os módulos ${faltam.join(', ')} não existem`;
+  console.error(`${quais}. Use o id de um módulo, como ${escritos[0] ?? 'm00'} (escritos: ${escritos.join(', ')}).`);
   process.exit(1);
 }
 

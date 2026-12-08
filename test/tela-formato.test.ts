@@ -138,6 +138,14 @@ test('tela React: solução que não monta é problema, com o erro da montagem',
 test('tela React: código inicial que não monta vale como código que falha', async () => {
   eq(await verify(react({ starter: 'quebra', solucao: 'App() ok' }), ctxReact()), []);
 });
+// A falha da trilha (o tsc ou o Tailwind que passou do tempo) no código inicial não prova que ele falha: é problema.
+test('tela React: código inicial que esbarra numa falha da trilha (infra) é problema, e não código que falha', async () => {
+  const ctx = ctxReact();
+  const infra = 'Tempo esgotado (10 s) na conferência de tipos: o tsc não terminou. Tente de novo.';
+  const montarAntes = ctx.buildTela;
+  ctx.buildTela = async (p) => (p.arquivos.some((a) => a.codigo === 'inicial') ? { js: '', css: '', erros: [], infra } : montarAntes(p));
+  eq(await verify(react({ starter: 'inicial', solucao: 'App() ok' }), ctx), [`o código inicial não rodou, por uma falha da trilha (e não do código): ${infra}`]);
+});
 test('tela React aceita .jsx, .ts e .tsx; a de HTML, não', async () => {
   const comArquivo = (t: TelaEx) => ({ ...t, arquivos: [...t.arquivos, { nome: 'Item.tsx', starter: 'x', solucao: 'x' }] });
   eq(await verify(comArquivo(react({ starter: 'App()', solucao: 'App() ok' })), ctxReact()), []);

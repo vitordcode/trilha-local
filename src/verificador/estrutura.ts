@@ -28,10 +28,10 @@ export function idsDoModulo(c: Conteudo, id: string): Set<string> | null {
 }
 
 /**
- * Regras de estrutura do conteúdo inteiro. Com `only` (npm run verificar -- m03), ficam só os problemas
- * com ids desse módulo; as regras continuam olhando o conjunto todo (um id repetido em outro módulo aparece).
+ * Regras de estrutura do conteúdo inteiro. Com `only` (npm run verificar -- m03, ou -- m03 m04), ficam só os
+ * problemas com ids desses módulos; as regras continuam olhando o conjunto todo (um id repetido em outro módulo aparece).
  */
-export function verificarEstrutura(c: Conteudo, only?: string): Problema[] {
+export function verificarEstrutura(c: Conteudo, only?: string | string[]): Problema[] {
   const out: Problema[] = [];
   const fail = (id: string, msg: string) => out.push({ id, msg });
   const tecs = new Map(c.tecnologias.map((t) => [t.slug, t]));
@@ -88,6 +88,6 @@ export function verificarEstrutura(c: Conteudo, only?: string): Problema[] {
     if (n > 1) fail(m.id, `módulo em mais de uma etapa (${n})`);
   }
   if (only === undefined) return out;
-  const doModulo = idsDoModulo(c, only) ?? new Set<string>();
-  return out.filter((p) => doModulo.has(p.id));
+  const dosModulos = new Set([only].flat().flatMap((id) => [...(idsDoModulo(c, id) ?? [])]));
+  return out.filter((p) => dosModulos.has(p.id));
 }

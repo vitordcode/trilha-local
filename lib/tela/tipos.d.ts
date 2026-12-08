@@ -15,13 +15,20 @@ export type ConferenciaDeTipos =
  * e que sai disso vira o erro da montagem, com a posição; depois, se ele leu algo fora disso, um erro só, sem nenhuma
  * linha dele. `infra`: o tsc que falta, que quebra ou que passa de 10 s, em português (a falha é da trilha, não do aluno).
  */
-export function conferirTipos(arquivos: ArquivoBuild[]): Promise<ConferenciaDeTipos>;
+export function conferirTipos(arquivos: ArquivoBuild[], analise?: AnaliseParaOTsc): Promise<ConferenciaDeTipos>;
+
+/**
+ * O que o tsc precisa do parser do rolldown: as referências recusadas (a primeira camada, em português, com a posição)
+ * e os lugares do JSX de cada .tsx (nome → [[posição, lugar], …]). Na tela, vem do processo da montagem.
+ */
+export interface AnaliseParaOTsc { recusadas: string[]; lugares: Record<string, [number, 'elemento' | 'atributo'][]> }
+export function analisarParaOTsc(arquivos: ArquivoBuild[]): Promise<AnaliseParaOTsc>;
 
 /**
  * Só a segunda camada de conferirTipos: o tsc roda sem a conferência das referências antes, e a lista do que ele leu
  * decide (o teste prova que ela sozinha barra o que vem de fora).
  */
-export function tiposNoTsc(arquivos: ArquivoBuild[]): Promise<ConferenciaDeTipos>;
+export function tiposNoTsc(arquivos: ArquivoBuild[], lugares?: AnaliseParaOTsc['lugares']): Promise<ConferenciaDeTipos>;
 
 /** A lacuna tsx (checkSyntax do verificador): null quando o trecho compila como main.tsx; senão os erros, um por linha. */
 export function conferirTsx(codigo: string): Promise<string | null>;

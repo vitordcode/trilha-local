@@ -5,17 +5,12 @@
 // resultado ("Tipos (tsc)", comTipos), como no desafio TS.
 import type { ChallengeResult, TestResult } from '../../lib/runner.d.ts';
 import type { PedidoBuild, ResultadoBuild } from '../../lib/tela/build.d.ts';
+import { IMPORT_MAP } from '../../lib/tela/pacotes.js';
 import { TIPOS } from '../../lib/tipos-tsc.js';
 import type { ArquivoTela } from './documento.ts';
 
-/** O IMPORT_MAP de lib/tela/build.js, que é do servidor e não entra no navegador (um teste confere que são iguais). */
-export const IMPORT_MAP_TELA: Record<string, string> = {
-  react: '/sandbox/vendor/react.js',
-  'react-dom': '/sandbox/vendor/react-dom.js',
-  'react-dom/client': '/sandbox/vendor/react-dom-client.js',
-  'react/jsx-runtime': '/sandbox/vendor/react-jsx-runtime.js',
-  'react/jsx-dev-runtime': '/sandbox/vendor/react-jsx-dev-runtime.js',
-};
+/** O import map do iframe: o do registro dos pacotes (lib/tela/pacotes.js), o mesmo que o servidor usa. */
+export const IMPORT_MAP_TELA: Record<string, string> = IMPORT_MAP;
 
 /** `tipos`: confere os .ts e .tsx com o tsc (só para rodar os testes: a prévia não pede). */
 export interface OpcoesMontagem { entrada?: string; tailwind?: boolean; tipos?: boolean }
@@ -45,14 +40,15 @@ function falhaDaMontagem(erros: string[]): ChallengeResult {
 // falta ou quebrou): a mensagem já vem em português, e não conta erro.
 const falhaDaTrilha = (fatal: string): ChallengeResult => ({ fatal, infra: true, logs: [] });
 
-// O servidor que não respondeu, que caiu (HTTP 500) ou que não tem a rota: a falha é da trilha, não do aluno.
+// O servidor que não respondeu, que falhou ao montar (HTTP 500) ou que não tem a rota: a falha é da trilha, não do
+// aluno. O 500 vem de um servidor que está de pé (o ErroHttp da api.ts traz o status): o motivo fica no terminal dele.
 function falhaDoServidor(err: unknown): ChallengeResult {
   const motivo = err instanceof Error ? err.message : String(err);
-  return {
-    fatal: `Não consegui montar o projeto no servidor local (${motivo}). Ele está rodando? Se a trilha acabou de ser atualizada, pare o npm run dev e rode de novo.`,
-    infra: true,
-    logs: [],
-  };
+  const status = (err as { status?: unknown } | null)?.status;
+  const fatal = typeof status === 'number' && status >= 500
+    ? `Não consegui montar o projeto (${motivo}): o servidor local falhou ao montar; veja o terminal onde ele roda.`
+    : `Não consegui montar o projeto no servidor local (${motivo}). Ele está rodando? Se a trilha acabou de ser atualizada, pare o npm run dev e rode de novo.`;
+  return { fatal, infra: true, logs: [] };
 }
 
 /**

@@ -245,6 +245,19 @@ test('o never: o campo de um item de useState([]) (TS2339) e o default de um swi
   eq(explicarErroReact({ codigo: 2339, mensagem: "Property 'nome' does not exist on type 'Tarefa'." }), explicarErroTs(2339));
 });
 
+// O spread { ...t } de um item de useState([]) sem tipo (o código inicial do ts-03 L2-t1): o tsc 7.0.2 diz só
+// "Spread types may only be created from object types.", sem o tipo; numa tela, o never é a causa de quase sempre.
+test('TS2698: o spread de um item never (useState([]) sem tipo) na tela; no desafio TS, a explicação das causas de sempre', async () => {
+  const app = "import { useState } from 'react';\nexport default function App() {\n  const [tarefas] = useState([]);\n  const feitas = tarefas.map((t) => ({ ...t, feita: true }));\n  return <p>{feitas.length}</p>;\n}\n";
+  const spread = 'Spread types may only be created from object types.';
+  const tipos = await tiposDe(tipar(app));
+  eq(tipos, [linha('App.tsx:4:40', 2698, spread)]);
+  ok(/never\[\]/.test(tipos![0]!) && /useState<Tarefa\[\]>\(\[\]\)/.test(tipos![0]!), tipos![0]);
+  // no desafio TS, sem o React: as causas de sempre (o tsc 7.0.2 dá o 2698 para número, texto, booleano, unknown e never)
+  const geral = explicarErroTs(2698) ?? '';
+  ok(/objeto/.test(geral) && /unknown/.test(geral) && !/useState/.test(geral), geral);
+});
+
 test('TS2561 (o campo com o nome quase certo) e TS2739/TS2740 (faltam vários campos, ou várias props)', async () => {
   const T2561 = 'o objeto tem um campo que o tipo não declara, e o nome parece um erro de digitação: confira o nome que o tsc sugere (Did you mean to write …?)';
   const T2739 = 'faltam propriedades obrigatórias no objeto: a mensagem do tsc lista quais';

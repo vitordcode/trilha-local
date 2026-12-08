@@ -133,6 +133,40 @@ test('tag JSX não fechada: erro de sintaxe com App.jsx:L:C e a mensagem origina
   eq(r, { js: '', css: '', erros: ["App.jsx:5:7 — erro de sintaxe: confira se as tags, os parênteses e as chaves abrem e fecham (Expected corresponding JSX closing tag for 'p'.)"] });
 });
 
+// As sondas da revisão final: o rolldown é código nativo, e um código aninhado demais estoura a pilha dele, bem abaixo
+// do limite de 300 KB, sem exceção que dê para pegar (SIGILL ou SIGSEGV). Antes, isso derrubava o servidor inteiro.
+// Agora o rolldown roda num processo à parte por montagem: cai só ele, e a falha é da trilha (infra), sem caminho.
+const PAROU = 'A montagem parou de repente; isso costuma acontecer com código aninhado demais (milhares de níveis de tags, parênteses ou operações). Simplifique o trecho e rode de novo.';
+const ANINHADOS: Record<string, string> = {
+  '2000 <div> aninhados no JSX': `export default function App() { return ${'<div>'.repeat(2000)}${'</div>'.repeat(2000)}; }\n`,
+  '5000 parênteses': `export default ${'('.repeat(5000)}1${')'.repeat(5000)};\n`,
+  'uma soma de 20 000 termos': `export default 1${'+1'.repeat(20_000)};\n`,
+};
+test('código aninhado demais (milhares de tags, parênteses ou operações): falha da trilha em português, e a montagem seguinte funciona', async () => {
+  for (const [caso, app] of Object.entries(ANINHADOS)) {
+    const r = await montar([arq('main.jsx', "import App from './App';\nconsole.log(App);\n"), arq('App.jsx', app)]);
+    eq(r, { js: '', css: '', erros: [], infra: PAROU }, caso);
+    ok(!JSON.stringify(r).includes(ROOT), caso);
+    eq((await montar(CONTADOR)).erros, [], `depois de ${caso}`);
+  }
+  // com tipos, o parser também lê os .ts e .tsx que a montagem não alcança (as referências e os lugares do JSX, para o
+  // tsc): no mesmo processo à parte
+  const solto = await construirTela({
+    arquivos: [arq('main.tsx', 'export default 1;\n'), arq('Solto.tsx', `export default ${'('.repeat(20_000)}1${')'.repeat(20_000)};\n`)], entrada: 'main.tsx', tipos: true,
+  });
+  eq(solto, { js: '', css: '', erros: [], infra: PAROU });
+});
+
+test('o rolldown roda num processo à parte, com tempo limite: estourou, a montagem para (infra)', async () => {
+  process.env.TRILHA_LIMITE_MONTAGEM_MS = '1';
+  try {
+    eq(await montar(CONTADOR), { js: '', css: '', erros: [], infra: 'Tempo esgotado (1 ms) na montagem do JS: ela não terminou. Tente de novo.' });
+  } finally {
+    delete process.env.TRILHA_LIMITE_MONTAGEM_MS;
+  }
+  eq((await montar(CONTADOR)).erros, []);
+});
+
 test('nomes e tamanhos inválidos são recusados na validação, antes da montagem', async () => {
   const nomes = ['../x.jsx', 'a\\b.jsx', '.env', 'x.exe', 'App.jsx/', 'pasta//App.jsx', 'App .jsx'];
   for (const nome of nomes) {
@@ -241,6 +275,19 @@ describe('Tailwind', () => {
     eq(await pastasCom(marca), []);
   });
 
+  // As mensagens do Tailwind 4.3.5 trazem a regra entre crases (`@variant`, `@utility "x"`, `@custom-variant `): o erro
+  // aponta para ela, e não para o começo do arquivo, também quando ela tem um bloco { }.
+  test('erro do Tailwind numa at-rule com bloco (@variant, @utility) ou vazia (@custom-variant;): a linha e a coluna dela', async () => {
+    const app = 'export default () => <p className="p-4">oi</p>;\n';
+    const casos: Array<[string, string]> = [
+      ['@import "tailwindcss";\n.x { @variant nope { color: red; } }\n', 'index.css:2:6 — o Tailwind não conseguiu montar o CSS (Cannot use `@variant` with unknown variant: nope)'],
+      ['@import "tailwindcss";\n\n@utility "x" { color: red; }\n', 'index.css:3:1 — o Tailwind não conseguiu montar o CSS (`@utility "x"` defines an invalid utility name. Utilities should be alphanumeric and start with a lowercase letter.)'],
+      ['@import "tailwindcss";\n.a { color: red; }\n@utility a b { color: red; }\n', 'index.css:3:1 — o Tailwind não conseguiu montar o CSS (`@utility a b` defines an invalid utility name. Utilities should be alphanumeric and start with a lowercase letter.)'],
+      ['@import "tailwindcss";\n@custom-variant;\n', 'index.css:2:1 — o Tailwind não conseguiu montar o CSS (`@custom-variant ` defines an invalid variant name. Variants should only contain alphanumeric, dashes, or underscore characters and start with a lowercase letter or number.)'],
+    ];
+    for (const [css, erro] of casos) eq((await tw(app, css)).erros, [erro], css);
+  });
+
   test('erro de sintaxe no CSS: arquivo, linha e coluna', async () => {
     const r = await tw('export default () => <p>oi</p>;\n', '@import "tailwindcss";\n.a {\n  color: red;\n');
     eq(r, { js: '', css: '', erros: ['index.css:2:1 — erro de sintaxe no CSS: confira se as chaves abrem e fecham e se cada declaração termina com ; (Unclosed block)'] });
@@ -257,6 +304,21 @@ describe('Tailwind', () => {
     // numa tela sem Tailwind, o @import "tailwindcss" também é erro
     const semTw = await montar([arq('main.jsx', "import './index.css';\n"), arq('index.css', '@import "tailwindcss";\n')]);
     eq(semTw.erros, ['index.css:1:1 — esta tela não usa o Tailwind: tire o @import (@import "tailwindcss")']);
+  });
+
+  // Um pacote no @import (uma parte do Tailwind, um nome sem .css, um escopo, o node_modules/): a dica não sugere um
+  // import './tailwindcss/x.css' no JS, que a montagem também recusa; diz que a tela não importa pacotes.
+  test('@import de um pacote no CSS: só o @import "tailwindcss"; existe, e a tela não importa outros pacotes', async () => {
+    const app = 'export default () => <p>oi</p>;\n';
+    const PACOTE = 'no CSS, só o @import "tailwindcss"; está disponível: a tela não importa outros pacotes';
+    for (const alvo of ['tailwindcss/preflight.css', 'bootstrap', '@fontsource/inter', 'node_modules/bootstrap/dist/css/bootstrap.css']) {
+      eq((await tw(app, `@import "tailwindcss";\n@import "${alvo}";\n`)).erros, [`index.css:2:1 — ${PACOTE} (@import "${alvo}")`], alvo);
+    }
+    const semTw = await montar([arq('main.jsx', "import './index.css';\n"), arq('index.css', '@import "bootstrap";\n')]);
+    eq(semTw.erros, ['index.css:1:1 — o CSS da tela não importa pacotes: ele vem só dos arquivos do exercício (@import "bootstrap")']);
+    // um .css da tela, mesmo sem o ./, continua com a dica do import pelo JS
+    const local = await tw(app, '@import "tailwindcss";\n@import "outro.css";\n', [arq('outro.css', '.o {}')]);
+    eq(local.erros, ['index.css:2:1 — no CSS, o @import só traz o Tailwind: importe os outros .css pelo JS, como import \'./outro.css\' (@import "outro.css")']);
   });
 
   test('as regras do CSS valem com qualquer mistura de maiúsculas (@IMPORT, @PLUGIN, @Source)', async () => {

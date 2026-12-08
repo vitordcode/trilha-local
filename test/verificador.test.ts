@@ -402,3 +402,22 @@ test('npm run verificar -- <id que não existe>: mostra o erro e sai com 1, sem 
   ok(/zz99/.test(r.stderr) && /não existe/.test(r.stderr), r.stderr);
   ok(!/exercícios conferidos/.test(r.stdout), r.stdout);
 });
+// npm run verificar -- m01 m02: os dois módulos, e não só o primeiro.
+test('verificar com vários módulos: a execução e a estrutura ficam com os de todos eles', async () => {
+  const c = structuredClone(CONTEUDO);
+  const lacuna = (id: string): Exercise => ({ id, type: 'lacuna', lang: 'html', code: '<p>{{0}}{{1}}</p>', answers: [['a']], nivel: 1, refs: [] });
+  for (const id of ['m01', 'm02', 'm03']) {
+    const m = escrito(c, id);
+    m.lessons = [{ ...m.lessons[0]!, exercises: [lacuna(`${id}-g`)] }];
+  }
+  const r = await verificarExecucao(c, ctxFalso({}), ['m01', 'm02']);
+  eq([r.modules, r.checked, r.problems.map((p) => p.id)], [2, 2, ['m01-g', 'm02-g']]);
+  for (const e of c.etapas) e.modulos = e.modulos.filter((x) => !['m01', 'm02', 'm03'].includes(x));
+  eq(verificarEstrutura(c, ['m01', 'm02']).filter((p) => /etapa/.test(p.msg)).map((p) => p.id), ['m01', 'm02']);
+});
+test('npm run verificar -- m01 zz98 zz99: avisa dos ids que não existem e sai com 1, sem rodar nada', () => {
+  const r = spawnSync(process.execPath, ['scripts/verificar.ts', 'm01', 'zz98', 'zz99'], { cwd: path.join(import.meta.dirname, '..'), encoding: 'utf8' });
+  eq(r.status, 1);
+  ok(r.stderr.startsWith('Os módulos zz98, zz99 não existem. Use o id de um módulo'), r.stderr);
+  ok(!/exercícios conferidos/.test(r.stdout), r.stdout);
+});

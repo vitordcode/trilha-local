@@ -185,6 +185,32 @@ test('POST /api/tela/build monta: 200 com o js, e o erro de montagem também é 
   eq(((await ruim.json()) as { erros: string[] }).erros, ["main.jsx:1:15 — o import de 'lodash' não é permitido: só dá para importar os seus arquivos e o react (Could not resolve 'lodash' in main.jsx)"]);
 });
 
+// As sondas da revisão final: código aninhado demais estourava a pilha do rolldown (nativo) e derrubava o servidor,
+// sem log; depois, todo pedido dava "Failed to fetch". Agora cai só o processo da montagem.
+test('POST /api/tela/build com código aninhado demais: 200 com a falha da trilha em português, e o servidor segue de pé', async () => {
+  const PAROU = 'A montagem parou de repente; isso costuma acontecer com código aninhado demais (milhares de níveis de tags, parênteses ou operações). Simplifique o trecho e rode de novo.';
+  const aninhados = [
+    `export default function App() { return ${'<div>'.repeat(2000)}${'</div>'.repeat(2000)}; }\n`,
+    `export default ${'('.repeat(5000)}1${')'.repeat(5000)};\n`,
+    `export default 1${'+1'.repeat(20_000)};\n`,
+  ];
+  for (const app of aninhados) {
+    const r = await montar({ ...PEDIDO, arquivos: [PEDIDO.arquivos[0], { nome: 'App.jsx', codigo: app }] });
+    eq(r.status, 200);
+    const corpo = await r.text();
+    eq(JSON.parse(corpo), { js: '', css: '', erros: [], infra: PAROU });
+    ok(!corpo.includes(ROOT), corpo);
+    // a montagem seguinte funciona
+    const normal = await montar(PEDIDO);
+    eq([normal.status, ((await normal.json()) as { erros: string[] }).erros], [200, []]);
+  }
+  eq((await fetch(`${base}/api/health`)).status, 200);
+});
+
+test('POST /api/tela/build com Origin null → 403', async () => {
+  eq((await montar(PEDIDO, { 'x-trilha': '1', origin: 'null' })).status, 403);
+});
+
 test('/sandbox/vendor/react.js com CORS aberto', async () => {
   const r = await fetch(`${base}/sandbox/vendor/react.js`);
   eq(r.status, 200);

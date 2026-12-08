@@ -2,6 +2,7 @@ import { describe, test } from 'node:test';
 import { deepStrictEqual as eq, ok, rejects } from 'node:assert/strict';
 import type { PedidoBuild } from '../lib/tela/build.d.ts';
 import { IMPORT_MAP } from '../lib/tela/build.js';
+import { PACOTES_DE_TIPOS } from '../lib/tela/pacotes.js';
 import { langDe, montarDocumento } from '../src/tela/documento.ts';
 import { arquivosMontados, IMPORT_MAP_TELA, linhasDaFalha, montar } from '../src/tela/montagem.ts';
 
@@ -162,7 +163,12 @@ test('arquivosMontados junta o corpo, o CSS e o JS da montagem', () => {
   ok(d.includes('<style>\n/* css */\n</style>') && d.includes('<script type="module">\n// js\n</script>') && d.includes('<body>\n<div id="root"></div>\n</body>'), d);
 });
 
-test('o import map da página é o mesmo do servidor', () => eq(IMPORT_MAP_TELA, IMPORT_MAP));
+// Um registro só (lib/tela/pacotes.js): a página e o servidor usam o mesmo objeto, sem cópia para manter igual.
+test('o import map da página é o mesmo do servidor', () => {
+  ok(IMPORT_MAP_TELA === IMPORT_MAP);
+  eq(Object.keys(IMPORT_MAP_TELA).sort(), ['react', 'react-dom', 'react-dom/client', 'react/jsx-dev-runtime', 'react/jsx-runtime']);
+  eq(PACOTES_DE_TIPOS, ['@types/react', '@types/react-dom']);
+});
 
 describe('montar: a tela React passa pelo servidor antes do iframe', () => {
   const arquivos = [
@@ -200,6 +206,19 @@ describe('montar: a tela React passa pelo servidor antes do iframe', () => {
   test('falha do servidor (rede, HTTP 500, rota que não existe) não é do aluno: infra', async () => {
     const m = await montar(arquivos, {}, async () => { throw new Error('HTTP 500'); });
     ok('falha' in m && m.falha.infra === true && m.falha.fatal?.includes('HTTP 500'), JSON.stringify(m));
+  });
+  // O servidor que respondeu com 500 está rodando: a mensagem manda ver o terminal dele, e não pergunta se ele está de pé.
+  test('HTTP 500 (o servidor respondeu, mas falhou ao montar) e erro de rede: cada um com a sua mensagem', async () => {
+    const http = (status: number) => Object.assign(new Error('Erro interno'), { status });
+    eq(await montar(arquivos, {}, async () => { throw http(500); }), {
+      falha: { fatal: 'Não consegui montar o projeto (Erro interno): o servidor local falhou ao montar; veja o terminal onde ele roda.', infra: true, logs: [] },
+    });
+    eq(await montar(arquivos, {}, async () => { throw new TypeError('Failed to fetch'); }), {
+      falha: { fatal: 'Não consegui montar o projeto no servidor local (Failed to fetch). Ele está rodando? Se a trilha acabou de ser atualizada, pare o npm run dev e rode de novo.', infra: true, logs: [] },
+    });
+    // a rota que não existe (um servidor de antes da atualização) fica com a mensagem de reiniciar
+    const antigo = await montar(arquivos, {}, async () => { throw Object.assign(new Error('Rota não encontrada'), { status: 404 }); });
+    ok('falha' in antigo && /pare o npm run dev/.test(antigo.falha.fatal ?? ''), JSON.stringify(antigo));
   });
   test('cancelada no meio: o erro sobe, sem resultado', async () => {
     const ac = new AbortController();

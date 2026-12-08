@@ -5,16 +5,17 @@ import { VERIFIERS } from '../formats/verifiers.ts';
 import type { Problema } from './estrutura.ts';
 
 /**
- * Roda o verificador de cada exercício escrito (ou só do módulo `only`). Com `semNavegador`, os exercícios que
- * precisam da tela ficam de fora e são contados em `pulados` (o resto roda igual).
+ * Roda o verificador de cada exercício escrito (ou só dos módulos de `only`: um id ou vários). Com `semNavegador`, os
+ * exercícios que precisam da tela ficam de fora e são contados em `pulados` (o resto roda igual).
  */
 export async function verificarExecucao(
   c: Conteudo,
   ctx: VerifyCtx,
-  only?: string,
+  only?: string | string[],
   opts: { semNavegador?: boolean } = {},
 ): Promise<{ checked: number; modules: number; problems: Problema[]; pulados: number }> {
-  const modulos = c.modulos.filter((m): m is WrittenModule => !m.planned && (!only || m.id === only));
+  const ids = only === undefined ? undefined : [only].flat();
+  const modulos = c.modulos.filter((m): m is WrittenModule => !m.planned && (!ids || ids.includes(m.id)));
   const problems: Problema[] = [];
   let checked = 0;
   let pulados = 0;

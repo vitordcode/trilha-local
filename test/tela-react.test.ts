@@ -484,6 +484,19 @@ test('form.reset() no onSubmit e o reset do <form action> do React 19: o segundo
   }
 });
 
+// O React de /sandbox/vendor/ que não chega (o servidor responde 404): a página fica em branco, e os testes falhariam
+// como erro do aluno. A falha é da trilha: fatal com infra, que não conta erro.
+test('o React da trilha que não carrega (404 no vendor): fatal com infra, sem resultados de teste', comNavegador, async () => {
+  const arquivos = projeto(CONTADOR);
+  const m = await montar(arquivos, {}, construirTela);
+  if ('falha' in m) throw new Error(m.falha.fatal);
+  for (const pacote of ['react', 'react-dom/client']) {
+    const importMap = { ...IMPORT_MAP_TELA, [pacote]: '/sandbox/vendor/nao-existe.js' };
+    const r = await nav!.runTela({ arquivos: m.arquivos, fontes: arquivos, tests: CONTADOR_TESTES, importMap });
+    eq([r.fatal, r.infra, r.results], ['O React da trilha não carregou (o servidor local não entregou os arquivos dele), e os testes não rodaram: reinicie o servidor e rode de novo.', true, undefined], pacote);
+  }
+});
+
 const exemplo = (app: string): ExemploEx => ({ id: 'e', type: 'exemplo', stack: 'react', tela: projeto(app) });
 test('exemplo React: monta e carrega sem erro no console; com aviso do React, é problema', comNavegador, async () => {
   eq(await verificarExemplo(exemplo(CONTADOR), ctx), []);

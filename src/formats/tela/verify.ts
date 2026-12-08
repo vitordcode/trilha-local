@@ -51,8 +51,10 @@ export async function verify(ex: TelaEx, ctx: VerifyCtx): Promise<string[]> {
   }
 
   // O código inicial que não monta vale como código que falha (o aluno vê o erro e corrige), e o que só erra nos
-  // tipos também ("Tipos (tsc)" vermelho).
+  // tipos também ("Tipos (tsc)" vermelho). A falha da trilha (infra: o tsc ou o Tailwind que passou do tempo) não
+  // prova nada: o código inicial nem rodou.
   const st = await rodar('starter');
-  if (!st.fatal && st.results?.length && st.results.every((r) => r.pass)) out.push('o código inicial já passa em todos os testes');
+  if (st.infra) out.push(`o código inicial não rodou, por uma falha da trilha (e não do código): ${st.fatal}`);
+  else if (!st.fatal && st.results?.length && st.results.every((r) => r.pass)) out.push('o código inicial já passa em todos os testes');
   return out;
 }

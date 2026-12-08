@@ -26,9 +26,10 @@ export interface ResultadoBuild {
    */
   tipos?: string[];
   /**
-   * A falha da trilha, e não do código do aluno, em português: o Tailwind que passou de 10 s, o tsc que falta, que
-   * quebrou ou que passou de 10 s. Com ela, `js` e `css` vêm vazios e `erros`, []: a página mostra a mensagem como
-   * fatal com `infra: true` (montagem.ts), sem contar um erro.
+   * A falha da trilha, e não do código do aluno, em português: a montagem do JS que caiu (o rolldown, com um código
+   * aninhado demais) ou que passou de 10 s, o Tailwind que passou de 10 s, o tsc que falta, que quebrou ou que passou
+   * de 10 s. Com ela, `js` e `css` vêm vazios e `erros`, []: a página mostra a mensagem como fatal com `infra: true`
+   * (montagem.ts), sem contar um erro.
    */
   infra?: string;
 }
@@ -37,9 +38,16 @@ export interface ResultadoBuild {
  * Monta os arquivos do aluno em memória: os imports relativos (com ou sem extensão, ou uma pasta com index, como no
  * Vite) e os pacotes do IMPORT_MAP. Qualquer outro import, um arquivo que não existe, um erro de sintaxe (JS ou CSS)
  * e um @import no CSS que não seja o do Tailwind viram `erros`, com arquivo, linha e coluna. Um pedido fora da forma
- * (problemaNoPedido) também, sem montar nada. O tempo esgotado do Tailwind e a falha do tsc vêm em `infra`.
+ * (problemaNoPedido) também, sem montar nada. O rolldown roda num processo à parte, por montagem: o processo que cai
+ * (um código aninhado demais), o tempo esgotado dele ou do Tailwind e a falha do tsc vêm em `infra`.
  */
 export function construirTela(p: PedidoBuild): Promise<ResultadoBuild>;
+
+/**
+ * A montagem do JS em memória (`mapa`: nome → código), sem validação. Só para o processo da montagem (montar-js.js):
+ * o rolldown com o código do aluno nunca roda no processo do servidor.
+ */
+export function montarJs(mapa: Map<string, string>, entrada: string): Promise<{ codigo: string; css: string[]; erros: string[] }>;
 
 /**
  * O primeiro problema na forma do pedido (tipos, nomes, quantidade, tamanho, entrada), em português; undefined se está
